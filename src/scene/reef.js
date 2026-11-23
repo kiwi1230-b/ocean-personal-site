@@ -1,6 +1,7 @@
 // 珊瑚礁：把各种珊瑚、海绵、海葵、礁石成簇地撒在旅途两侧，形成连续礁带（深海段逐渐稀少）
 import * as THREE from 'three';
-import { groundHeight, depthFactor, TRAVEL_LENGTH } from '../core/env.js';
+import { groundHeight, depthFactor } from '../core/env.js';
+import { forEachZoneCount, randomZ, pickWeighted } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, rock } from './coral-shapes.js';
@@ -41,35 +42,23 @@ const ANEMONE_SWAY = /* glsl */ `
   transformed.z += cos(uTime * 1.3 + ip.z + position.x * 3.0) * 0.12 * b * b;
 `;
 
+// 珊瑚种类；各区域出现哪些、比例多少由 core/zones.js 的 coralTypes 决定
 const TYPES = [
-  { name: 'branchA', weight: 0.16, colors: PALETTE.branch, scale: [0.9, 1.8], geo: () => branchCoral(3, { depth: 3, baseLen: 0.95 }) },
-  { name: 'branchB', weight: 0.12, colors: PALETTE.branch, scale: [0.9, 1.7], geo: () => branchCoral(19, { depth: 3, baseLen: 1 }) },
-  { name: 'fan', weight: 0.1, colors: PALETTE.fan, scale: [1.1, 2], geo: () => branchCoral(42, { flat: true, depth: 4, baseLen: 0.7, baseRad: 0.07 }) },
-  { name: 'brain', weight: 0.16, colors: PALETTE.brain, scale: [0.6, 1.6], geo: () => brainCoral(5) },
-  { name: 'tube', weight: 0.14, colors: PALETTE.tube, scale: [0.7, 1.4], geo: () => tubeSponge(8) },
-  { name: 'vase', weight: 0.1, colors: PALETTE.vase, scale: [0.6, 1.3], geo: () => vaseSponge() },
-  { name: 'table', weight: 0.1, colors: PALETTE.table, scale: [0.9, 1.8], geo: () => tableCoral(12) },
-  { name: 'anemone', weight: 0.12, colors: PALETTE.anemone, scale: [0.8, 1.4], geo: () => anemone(21), sway: true },
+  { name: 'branchA', colors: PALETTE.branch, scale: [0.9, 1.8], geo: () => branchCoral(3, { depth: 3, baseLen: 0.95 }) },
+  { name: 'branchB', colors: PALETTE.branch, scale: [0.9, 1.7], geo: () => branchCoral(19, { depth: 3, baseLen: 1 }) },
+  { name: 'fan', colors: PALETTE.fan, scale: [1.1, 2], geo: () => branchCoral(42, { flat: true, depth: 4, baseLen: 0.7, baseRad: 0.07 }) },
+  { name: 'brain', colors: PALETTE.brain, scale: [0.6, 1.6], geo: () => brainCoral(5) },
+  { name: 'tube', colors: PALETTE.tube, scale: [0.7, 1.4], geo: () => tubeSponge(8) },
+  { name: 'vase', colors: PALETTE.vase, scale: [0.6, 1.3], geo: () => vaseSponge() },
+  { name: 'table', colors: PALETTE.table, scale: [0.9, 1.8], geo: () => tableCoral(12) },
+  { name: 'anemone', colors: PALETTE.anemone, scale: [0.8, 1.4], geo: () => anemone(21), sway: true },
 ];
 
-function pickType(rand) {
-  let r = rand();
-  for (const t of TYPES) {
-    if ((r -= t.weight) <= 0) return t;
-  }
-  return TYPES[0];
-}
-
-// 珊瑚簇中心：靠两侧更密，避开镜头正下方的通道（|x| < 2.5）
-function clusterCenter(rand) {
-  for (let tries = 0; tries < 20; tries++) {
-    const z = rand.range(-TRAVEL_LENGTH - 40, 40);
-    if (rand() < depthFactor(z) * 0.9) continue; // 深海段稀疏
-    const x = rand.sign() * (2.8 + Math.pow(rand(), 1.3) * 28);
-    return { x, z };
-  }
-  return { x: rand.sign() * 10, z: rand.range(-200, 0) };
-}
+// 礁壁区（wallL 很大）的珊瑚贴着左侧礁壁长
+const sideX = (zone, rand) => {
+  if (zone.wallL > 2 && rand() < 0.7) return -(6 + rand() * 12);
+  return rand.sign() * (2.8 + Math.pow(rand(), 1.3) * 28);
+};
 
 export function createReef(quality) {
   const rand = createRandom(2024);
@@ -77,21 +66,23 @@ export function createReef(quality) {
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
-  // 先决定每个珊瑚的位置与类型
-  const placements = new Map(TYPES.map((t) => [t, []]));
-  let placed = 0;
-  while (placed < quality.coral) {
-    const c = clusterCenter(rand);
-    const n = rand.int(5, 14);
-    for (let i = 0; i < n && placed < quality.coral; i++, placed++) {
-      const x = c.x + rand.range(-3.5, 3.5);
-      if (Math.abs(x) < 2.2) continue;
-      placements.get(pickType(rand)).push({ x, z: c.z + rand.range(-3.5, 3.5) });
+  // 先按区域决定每个珊瑚的位置与类型（成簇分布，避开镜头正下方的通道）
+  const placements = new Map(TYPES.map((t) => [t.name, []]));
+  forEachZoneCount(quality.coral, 'coral', (zone, count) => {
+    let placed = 0;
+    while (placed < count) {
+      const cx = sideX(zone, rand);
+      const cz = randomZ(zone, rand);
+      for (let i = rand.int(5, 14); i > 0 && placed < count; i--, placed++) {
+        const x = cx + rand.range(-3.5, 3.5);
+        if (Math.abs(x) < 2.2) continue;
+        placements.get(pickWeighted(rand, zone.coralTypes)).push({ x, z: cz + rand.range(-3.5, 3.5) });
+      }
     }
-  }
+  });
 
   for (const type of TYPES) {
-    const list = placements.get(type);
+    const list = placements.get(type.name);
     if (!list.length) continue;
     const material = patchMaterial(
       new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, side: THREE.DoubleSide }),
@@ -120,10 +111,13 @@ export function createReef(quality) {
     new THREE.MeshStandardMaterial({ roughness: 0.95 }),
     { key: 'rock', selfLit: 0.03, fragmentColor: 'diffuseColor.rgb *= 0.75 + 0.4 * vnoise(vCWorldPos * 3.0) * vnoise(vCWorldPos * 11.0);' },
   );
-  const rocks = new THREE.InstancedMesh(rock(77), rockMat, quality.rocks);
-  for (let i = 0; i < quality.rocks; i++) {
-    const z = rand.range(-TRAVEL_LENGTH - 60, 40);
-    const x = rand.sign() * (4 + Math.pow(rand(), 0.6) * 40);
+  const rockList = [];
+  forEachZoneCount(quality.rocks, 'rocks', (zone, count) => {
+    for (let i = 0; i < count; i++) rockList.push({ z: randomZ(zone, rand), x: rand.sign() * (4 + Math.pow(rand(), 0.6) * 40) });
+  });
+  const rocks = new THREE.InstancedMesh(rock(77), rockMat, Math.max(1, rockList.length));
+  rocks.count = rockList.length;
+  rockList.forEach(({ x, z }, i) => {
     const s = rand.range(1, 4.5) * (1 + depthFactor(z) * 0.8) * (Math.abs(x) > 18 ? 1.5 : 1);
     dummy.position.set(x, groundHeight(x, z) - s * 0.25, z);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
@@ -131,7 +125,7 @@ export function createReef(quality) {
     dummy.updateMatrix();
     rocks.setMatrixAt(i, dummy.matrix);
     rocks.setColorAt(i, color.set(rand.pick(PALETTE.rock)));
-  }
+  });
   rocks.instanceMatrix.needsUpdate = true;
   rocks.instanceColor.needsUpdate = true;
   rocks.computeBoundingSphere();

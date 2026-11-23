@@ -31,6 +31,7 @@
   white-space: nowrap;
 }
 .station-label.is-visible { visibility: visible; }
+.hero-on .station-label.is-visible { visibility: hidden; }
 .station-label.is-hovered {
   background: rgba(255, 255, 255, 0.3);
   box-shadow: 0 0 24px rgba(127, 232, 255, 0.6);
@@ -177,6 +178,28 @@
 .skill-bar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
 .skill-fill { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--accent), var(--accent-warm)); }
 
+/* —— 首屏 —— */
+.hero {
+  position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
+  width: min(720px, 90vw); text-align: center;
+  text-shadow: 0 2px 18px rgba(0, 50, 100, 0.45);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.hero.is-hidden { opacity: 0; transform: translate(-50%, -58%); pointer-events: none; }
+.hero-name { font-size: clamp(40px, 7vw, 76px); font-weight: 800; letter-spacing: 0.06em; line-height: 1.1; }
+.hero-tagline { margin-top: 12px; font-size: clamp(16px, 2.2vw, 22px); color: rgba(255, 255, 255, 0.88); letter-spacing: 0.1em; }
+.hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.hero-btn {
+  padding: 11px 24px; border-radius: 999px; font-size: 15px; letter-spacing: 0.06em; color: #fff;
+  background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: background 0.2s, transform 0.2s;
+}
+.hero-btn:hover { background: rgba(255, 255, 255, 0.3); transform: translateY(-2px); }
+.hero-btn.is-primary { background: var(--accent-warm); color: #13304d; border-color: var(--accent-warm); font-weight: 700; text-shadow: none; }
+.hero-scroll { margin-top: 26px; font-size: 13px; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.7); animation: hero-bob 1.8s ease-in-out infinite; }
+@keyframes hero-bob { 50% { transform: translateY(5px); } }
+
 /* —— 跳转转场薄幕 —— */
 .veil {
   position: fixed; inset: 0; z-index: 15; pointer-events: none;
@@ -196,5 +219,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel, .toc, .gauge-pop, .card { transition: none; }
+  .panel, .toc, .gauge-pop, .card, .hero { transition: none; }
+  .hero-scroll { animation: none; }
 }

@@ -3,8 +3,15 @@
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
 ## 当前状态
-- **阶段**：第二阶段已完成；**方向调整（2026-11-23）**：改为风格化写实 + 分区主题 + 缩短路程 + 首屏身份信息（见 `docs/需求确认.md`），尚未开始实施
+- **阶段**：分区改造与首屏已完成（2026-11-23），等站主确认画面并填写内容
 - 站主如何改内容：见 `content/README.md`
+
+## 分区改造（2026-11-23）
+- `core/zones.js`：区域预设（sandbar / meadow / garden / wall / kelp / abyss），每个定义水色、雾、光照、海床深度、沙丘、两侧礁壁、沙色、珊瑚种类与密度、海草/海带、海星、螃蟹、鱼种权重、大型生物、水母、地标；`buildZoneLayout(sections)` 计算各区域位置与总长度（`world.length`，6 个板块约 354），板块停靠点 = 区域起点 + 35%
+- `core/env.js` 的地形高度、水色、光照都从区域插值（边界 ±12 平滑过渡）；原 `TRAVEL_LENGTH` 常量已删除，改用 `world.length`
+- 按区域生成：珊瑚与礁石（`scene/reef.js`）、海草与海带（`scene/plants.js`，原 seagrass.js）、海星与螃蟹（`creatures/critters.js`）、水母（`jellyfish.js`）；鱼群按区域鱼种权重决定是否出现（`fish-school.js` 中 `s.hidden`）；海龟/蝠鲼只在 `wanderers` 列表包含它们的区域出现（`wanderer.js` 的 `kind`）
+- 地标（`scene/props.js`）：草甸区沉船、礁壁区岩拱（站点物件后方作背景框景）
+- 首屏（`ui/hero.js`）：名字、一句话、`site.json` 的 `actions` 按钮；起点镜头在水面下方，前 28 单位潜到海底（`core/camera-rig.js`）
 
 ## 第二阶段：导航与内容（2026-11-23）
 - 内容：`content/site.json` + `content/sections/NN-xxx.json`（文件名数字决定顺序）+ `content/posts/*.md`；`src/content/loader.js` 用 `import.meta.glob` 打包读取，整理成树（一级板块 / 二级 / 三级），未写 `distance` 的板块沿旅程均匀分布，最后一个在深海；Markdown 用 `marked` 渲染
@@ -38,12 +45,8 @@
 - 性能分级 + 帧率过低时自动降低分辨率（`core/quality.js`），照顾“减少动态效果”
 
 ## 下一步（接手者直接从这里开始）
-1. [ ] **分区改造**（下一步要做的，按顺序）：
-   - `TRAVEL_LENGTH` 缩短到约 300；站点间距约 50
-   - 新增"区域"概念：每个一级板块可在 `content/sections/*.json` 里用 `zone` 字段选场景（sandbar / meadow / garden / wall / kelp / abyss），不写时按顺序自动分配；`content/README.md` 同步说明
-   - 每个区域定义：水色、地形起伏、植被与珊瑚组合、主题物件（如沉船、洞穴、海带）、生物种类；区域之间短距离渐变过渡
-   - 珊瑚/海草/生物不再全程均匀撒，而是按区域生成（生物数量保持丰富）
-2. [ ] **首屏**：水面附近显示 `site.json` 的名字与一句话，加"看项目 / 看简历 / 开始潜水"按钮（链接可在 site.json 配置）
+1. [ ] 站主确认分区画面；可能需要微调各区域参数（都在 `core/zones.js` 的 `ZONE_PRESETS`）
+2. [ ] 沉船目前在镜头停靠点左后方，不一定入镜，可考虑调整位置
 3. [ ] 站主填写真实内容（进行中）
 4. [ ] ~~写实化（换写实模型）~~ 已取消，改为风格化写实打磨
 5. [ ] 第三阶段：海马；深海段减少热带鱼、加深海鱼；声音开关；手机端适配；打包体积拆分（目前 three 打包 >500KB 警告）
@@ -67,6 +70,8 @@
 | 2026-11-23 | 用 hash 路由（#/a/b/c） | 静态托管无需服务器重写规则，链接可分享 |
 
 ## 工作日志
+### 2026-11-23 · Claude Code（第五次）
+- 目录跳转改转场瞬移；方向调整后完成分区改造与首屏，`npm run build` 通过
 ### 2026-11-23 · Claude Code（第四次）
 - 气泡减量；完成第二阶段导航与内容系统，`npm run build` 通过
 ### 2026-11-23 · Claude Code（第三次）

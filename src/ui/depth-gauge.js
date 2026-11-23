@@ -1,5 +1,5 @@
 // 深度计：右侧竖条，显示当前深度与各板块位置；悬停刻度展开二级菜单，点击直接游过去
-import { TRAVEL_LENGTH } from '../core/env.js';
+import { world } from '../core/zones.js';
 import { el, treeList } from './dom.js';
 
 const MAX_DEPTH_M = 60; // 终点显示的深度（米）
@@ -15,7 +15,7 @@ export function createDepthGauge(root, sections) {
 
   const stops = sections.map((s) => {
     const stop = el('div', 'gauge-stop');
-    stop.style.top = `${(s.distance / TRAVEL_LENGTH) * 100}%`;
+    stop.style.top = `${(s.distance / world.length) * 100}%`;
     const dot = el('a', 'gauge-dot');
     dot.href = `#/${s.route}`;
     dot.setAttribute('aria-label', s.title);

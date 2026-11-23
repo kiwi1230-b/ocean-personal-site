@@ -1,10 +1,12 @@
 // 通用"漫游者"：大型生物（海龟、蝠鲼）在镜头前方缓慢巡游，被甩到身后时在前方重新出现
 import * as THREE from 'three';
 import { groundHeight } from '../core/env.js';
+import { zoneAt } from '../core/zones.js';
 
 export class Wanderer {
   /**
    * @param {object} opt
+   * @param {string} opt.kind      生物名，对应区域的 wanderers 列表（如 'turtle'）
    * @param {number} opt.speed     基础速度
    * @param {number[]} opt.height  离海底高度范围
    * @param {number[]} opt.ahead   在镜头前方多远出现
@@ -31,6 +33,8 @@ export class Wanderer {
     this.dir.set(Math.cos(a), 0, Math.sin(a));
     this.heading = Math.atan2(-this.dir.z, this.dir.x);
     this.active = true;
+    // 只在区域的 wanderers 列表包含自己时出现
+    this.object.visible = zoneAt(-z).wanderers.includes(this.opt.kind);
   }
 
   update(dt, ctx, t) {

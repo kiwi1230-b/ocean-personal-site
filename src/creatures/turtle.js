@@ -71,7 +71,7 @@ export function createTurtles(count = 2) {
     const t = buildTurtle();
     t.group.scale.setScalar(rand.range(0.9, 1.2));
     root.add(t.group);
-    t.wander = new Wanderer(t.group, { rand, speed: 1.1, height: [3, 7], ahead: [70, 150], spreadX: 20 });
+    t.wander = new Wanderer(t.group, { kind: 'turtle', rand, speed: 1.1, height: [3, 7], ahead: [25, 70], spreadX: 14 });
     t.phase = rand() * 6;
     return t;
   });

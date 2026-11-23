@@ -2,5 +2,10 @@
   "title": "浅海 · 我的个人网站",
   "name": "你的名字",
   "tagline": "从设计走向 AI 的探索者",
-  "hint": "滚动滚轮，向前游"
+  "hint": "滚动滚轮，向下潜 ↓",
+  "actions": [
+    { "label": "看项目", "route": "projects" },
+    { "label": "看简历", "route": "resume" },
+    { "label": "开始潜水", "route": "" }
+  ]
 }

@@ -4,6 +4,7 @@
 // - 被镜头甩在身后的鱼群会在前方重新出现
 import * as THREE from 'three';
 import { groundHeight, shared } from '../core/env.js';
+import { zoneAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { buildFishGeometry } from './fish-geometry.js';
@@ -34,6 +35,7 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YZX');
 const _s = new THREE.Vector3(1, 1, 1);
 const _m = new THREE.Matrix4();
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
 class Species {
   constructor(def, count, rand) {
@@ -87,6 +89,8 @@ class Species {
     const z = initial ? camZ + 8 - rand() * 150 : camZ - rand.range(45, 140);
     // 一部分鱼群出现在镜头附近（近景），其余分布在两侧礁区
     const x = rand() < def.near ? rand.range(-7, 7) : rand.sign() * rand.range(4, 26);
+    // 按所在区域的鱼种权重决定这群鱼是否出现（不出现的鱼群在镜头经过后再重新抽签）
+    s.hidden = rand() >= (zoneAt(-z).fish[def.name] || 0);
     s.yOff = rand.range(def.yOff[0], def.yOff[1]);
     s.center.set(x, groundHeight(x, z) + s.yOff, z);
     // 多数鱼群大致朝前方（-z）游，少数随机方向
@@ -124,6 +128,10 @@ class Species {
     const turnRate = 1 - Math.exp(-dt * 6);
     for (let i = 0; i < this.count; i++) {
       const s = this.schools[this.schoolOf[i]];
+      if (s.hidden) {
+        this.mesh.setMatrixAt(i, HIDDEN);
+        continue;
+      }
       const i3 = i * 3;
       const wob = Math.sin(t * 0.6 + i) * 0.35;
       // 朝鱼群内的目标点游

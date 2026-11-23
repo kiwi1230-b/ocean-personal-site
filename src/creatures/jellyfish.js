@@ -1,6 +1,7 @@
 // 水母：半透明的伞盖一张一缩地漂浮，拖着飘动的触须；越往深海越亮（生物荧光）
 import * as THREE from 'three';
-import { shared, groundHeight, depthFactor, TRAVEL_LENGTH } from '../core/env.js';
+import { shared, groundHeight, depthFactor } from '../core/env.js';
+import { world, randomZ } from '../core/zones.js';
 import { createRandom } from '../core/random.js';
 
 const COLORS = ['#ff7ad9', '#7af0ff', '#b48cff', '#ffb36b', '#8affc1'];
@@ -91,7 +92,9 @@ export function createJellyfish(count = 16) {
     28,
   );
   const jellies = [];
-  for (let i = 0; i < count; i++) {
+  // 每个区域放 count × 该区域 jelly 密度 只水母（主要在深海）
+  const spots = world.zones.flatMap((zone) => Array.from({ length: Math.round(count * zone.jelly) }, () => randomZ(zone, rand)));
+  for (const z of spots) {
     const color = rand.pick(COLORS);
     const g = new THREE.Group();
     const bellMat = bellMaterial(color);
@@ -99,8 +102,6 @@ export function createJellyfish(count = 16) {
     const bell = new THREE.Mesh(bellGeo, bellMat);
     g.add(bell);
     tentacleGeometry(rand).forEach((tg) => g.add(new THREE.Mesh(tg, tentMat)));
-    // 分布在旅途后半段（中层到深海）
-    const z = -rand.range(TRAVEL_LENGTH * 0.42, TRAVEL_LENGTH + 20);
     const x = rand.sign() * rand.range(2, 18);
     g.position.set(x, groundHeight(x, z) + rand.range(3, 12), z);
     g.scale.setScalar(rand.range(0.6, 1.4));

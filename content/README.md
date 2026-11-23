@@ -6,7 +6,7 @@
 
 ```
 content/
-  site.json            网站标题、你的名字、一句话介绍
+  site.json            网站标题、你的名字、一句话介绍、首屏按钮
   sections/            每个文件 = 一个一级板块（沿途的一个"站点"）
     01-about.json      文件名开头的数字决定先后顺序
     02-resume.json
@@ -45,7 +45,15 @@ content/
 |---|---|
 | `marker` | 海底的站点物件：`bottle` 漂流瓶 / `chest` 宝箱 / `sign` 木牌 / `shell` 贝壳 / `lantern` 发光灯 |
 | `filters` | `true` 时按子项的 `category` 显示筛选按钮 |
-| `distance` | 站点在旅程中的位置（0–820，越大越深）。不填则自动均匀分布，最后一个板块在深海 |
+| `zone` | 这个板块所在的海底场景：`sandbar` 阳光沙洲 / `meadow` 海草草甸（有沉船）/ `garden` 珊瑚花园 / `wall` 礁壁岩拱 / `kelp` 海带森林 / `abyss` 发光深海。不填则按顺序自动分配，最后一个板块默认是深海 |
+
+## 首屏（site.json）
+
+| 字段 | 说明 |
+|---|---|
+| `name` / `tagline` | 首屏大字显示的名字和一句话介绍 |
+| `hint` | 首屏底部的滚动提示 |
+| `actions` | 首屏按钮：`[{ "label": "看项目", "route": "projects" }]`，`route` 填板块的 `id`；留空 `""` 表示"开始潜水"，游到第一个站点 |
 
 ## 文件放哪里
 

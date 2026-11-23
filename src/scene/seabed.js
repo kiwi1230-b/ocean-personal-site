@@ -1,11 +1,13 @@
 // 海底沙床：按 groundHeight 起伏，偶白珊瑚沙 + 细沙粒与沙纹 + 焦散光斑 + 接收阴影
 import * as THREE from 'three';
-import { groundHeight } from '../core/env.js';
+import { groundHeight, world } from '../core/env.js';
+import { zoneColor } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 
 const WIDTH = 140;
-const LENGTH = 960;
-const Z_OFFSET = -420; // 覆盖 z = +60 ~ -900
+const BEHIND = 60; // 起点后方多铺的长度
+const BEYOND = 120; // 终点前方多铺的长度
+const REF_LENGTH = 960; // quality.terrain 的分段数是按这个长度设定的
 
 // 沙纹（水流冲刷出的细长波纹）+ 细沙粒
 const SAND_DETAIL = /* glsl */ `
@@ -21,16 +23,18 @@ const SAND_DETAIL = /* glsl */ `
 `;
 
 export function createSeabed(quality) {
-  const [segX, segZ] = quality.terrain;
-  const geo = new THREE.PlaneGeometry(WIDTH, LENGTH, segX, segZ);
+  const length = world.length + BEHIND + BEYOND;
+  const [segX, segZRef] = quality.terrain;
+  const segZ = Math.ceil((segZRef * length) / REF_LENGTH);
+  const geo = new THREE.PlaneGeometry(WIDTH, length, segX, segZ);
   geo.rotateX(-Math.PI / 2);
-  geo.translate(0, 0, Z_OFFSET);
+  geo.translate(0, 0, BEHIND - length / 2);
 
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const sand = new THREE.Color('#efe6d4');
-  const sandWarm = new THREE.Color('#e6d6b8');
-  const sandPale = new THREE.Color('#fbf7ee');
+  const sand = new THREE.Color();
+  const WHITE = new THREE.Color('#ffffff');
+  const WARM = new THREE.Color('#d9b98a');
   const reefStone = new THREE.Color('#a99a8e');
   const c = new THREE.Color();
 
@@ -39,9 +43,10 @@ export function createSeabed(quality) {
     const z = pos.getZ(i);
     pos.setY(i, groundHeight(x, z));
 
-    // 低频斑块 + 两侧礁壁颜色偏石色
+    // 区域沙色 + 低频斑块 + 两侧礁壁颜色偏石色
+    zoneColor(-z, 'sand', sand);
     const n = Math.sin(x * 0.21 + z * 0.13) * Math.sin(z * 0.07 - x * 0.05) + 0.3 * Math.sin(x * 1.3 + z * 0.9);
-    c.copy(sand).lerp(n > 0 ? sandPale : sandWarm, Math.min(1, Math.abs(n) * 0.7));
+    c.copy(sand).lerp(n > 0 ? WHITE : WARM, Math.min(1, Math.abs(n) * 0.7) * 0.35);
     const wall = Math.min(1, Math.max(0, Math.abs(x) - 18) / 14);
     c.lerp(reefStone, wall * 0.6);
     colors[i * 3] = c.r;

@@ -10,7 +10,10 @@ import { createPostFX } from './core/postfx.js';
 import { createWaterVolume } from './scene/surface.js';
 import { createSeabed } from './scene/seabed.js';
 import { createReef } from './scene/reef.js';
-import { createSeagrass } from './scene/seagrass.js';
+import { createPlants } from './scene/plants.js';
+import { createProps } from './scene/props.js';
+import { buildZoneLayout } from './core/zones.js';
+import { createHero } from './ui/hero.js';
 import { createGodRays } from './scene/godrays.js';
 import { createParticles } from './scene/particles.js';
 import { createBubbles } from './scene/bubbles.js';
@@ -67,6 +70,7 @@ if (quality.shadows) {
 
 // —— 场景模块：每个模块返回 { object, update? } ——
 const content = loadContent();
+buildZoneLayout(content.sections); // 先算出各区域位置，地形和生物都依赖它
 document.title = content.site.title || document.title;
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
@@ -75,7 +79,8 @@ const modules = [
   water,
   createSeabed(quality),
   createReef(quality),
-  createSeagrass(quality),
+  createPlants(quality),
+  createProps(),
   createCritters(quality),
   createGodRays(quality),
   createParticles(quality),
@@ -96,19 +101,15 @@ const pointer = new Pointer(renderer.domElement);
 const rig = createCameraRig(camera, travel, pointer, quality);
 const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion, time: 0 };
 
-const hint = document.getElementById('hint');
-hint.firstChild.textContent = `${content.site.hint || '滚动滚轮，向前游'} `;
-travel.onInput(() => hint.classList.add('is-hidden'));
-
 // —— 导航：网址决定打开哪个内容；近处游过去，远处转场瞬移 ——
 const SWIM_RANGE = 40; // 小于这个距离直接游过去，否则转场瞬移
 const uiRoot = document.getElementById('ui');
+const hero = createHero(uiRoot, content.site, { onDive: () => travel.flyTo(content.sections[0]?.distance ?? 30) });
 const gauge = createDepthGauge(uiRoot, content.sections);
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
 const router = createRouter(content.byRoute, (node) => {
   if (!node) { panel.close(); return; }
-  hint.classList.add('is-hidden');
   const target = node.section.distance;
   if (Math.abs(target - travel.distance) < SWIM_RANGE) travel.flyTo(target);
   else veil.cover(() => travel.jumpTo(target));
@@ -162,6 +163,7 @@ renderer.setAnimationLoop(() => {
 
   for (const m of modules) m.update?.(dt, ctx);
   gauge.update(travel);
+  hero.update(travel, panel.isOpen);
   if (postfx) postfx.render();
   else renderer.render(scene, camera);
 

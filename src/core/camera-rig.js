@@ -1,7 +1,8 @@
 // 镜头：沿旅程前进 + 静止时的轻微漂浮 + 游动时的划水起伏 + 鼠标视差 + 速度感（视野变宽）
-import { baseHeight, CAMERA_HEIGHT } from './env.js';
+import { baseHeight, CAMERA_HEIGHT, SURFACE_Y, smoothstep } from './env.js';
 
 const BASE_FOV = 60;
+const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
 
 export function createCameraRig(camera, travel, pointer, quality) {
   const calm = quality.reducedMotion ? 0.25 : 1;
@@ -21,11 +22,14 @@ export function createCameraRig(camera, travel, pointer, quality) {
       const strokeY = Math.sin(stroke * 2) * 0.32 * swim * calm;
       const strokeX = Math.sin(stroke) * 0.28 * swim * calm;
 
-      camera.position.set(driftX + strokeX, baseHeight(z) + CAMERA_HEIGHT + driftY + strokeY, z);
+      // 起点在水面下方不远，往前游的过程中潜到海底附近
+      const dive = smoothstep(0, DIVE_LENGTH, travel.distance);
+      const y = SURFACE_Y - 3 + (baseHeight(z) + CAMERA_HEIGHT - (SURFACE_Y - 3)) * dive;
+      camera.position.set(driftX + strokeX, y + driftY + strokeY, z);
 
-      // 下潜时镜头随坡度低头
+      // 下潜时镜头随坡度低头；在水面附近略微俯视
       const slope = (baseHeight(z - 6) - baseHeight(z + 6)) / 12;
-      const pitch = -0.06 + Math.atan(slope) * 0.9;
+      const pitch = -0.06 + Math.atan(slope) * 0.9 - (1 - dive) * 0.18;
       const parallax = quality.reducedMotion ? 0.3 : 1;
       camera.rotation.y = -pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
       camera.rotation.x = pitch + pointer.smooth.y * 0.08 * parallax + Math.sin(t * 0.27 + 0.7) * 0.022 * calm - Math.cos(stroke * 2) * 0.012 * swim;

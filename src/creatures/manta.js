@@ -66,7 +66,7 @@ export function createMantas(count = 2) {
     g.scale.setScalar(rand.range(1.3, 1.7));
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     root.add(g);
-    mantas.push(new Wanderer(g, { rand, speed: 1.6, height: [7, 12], ahead: [80, 170], spreadX: 25 }));
+    mantas.push(new Wanderer(g, { kind: 'manta', rand, speed: 1.6, height: [7, 12], ahead: [30, 80], spreadX: 18 }));
   }
   return {
     object: root,

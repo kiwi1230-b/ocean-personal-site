@@ -1,5 +1,5 @@
 // 旅程控制：滚轮 / 触摸 / 键盘 → 带惯性的前进速度与位置
-import { TRAVEL_LENGTH } from './env.js';
+import { world } from './zones.js';
 
 const MAX_SPEED = 60;
 const DAMPING = 1.6; // 越大停得越快
@@ -8,7 +8,7 @@ const WHEEL_FORCE = 0.06; // 每单位滚轮增加的速度
 
 export class Travel {
   constructor(target = window) {
-    this.distance = 0; // 已游距离 0 ~ TRAVEL_LENGTH
+    this.distance = 0; // 已游距离 0 ~ world.length（总长由区域数量决定）
     this.velocity = 0;
     this.impulse = 0;
     this.flyTarget = null; // 短距离导航时平滑游过去的目标距离
@@ -52,19 +52,19 @@ export class Travel {
 
   // 平滑游到指定距离（导航用）
   flyTo(distance) {
-    this.flyTarget = Math.max(0, Math.min(TRAVEL_LENGTH, distance));
+    this.flyTarget = Math.max(0, Math.min(world.length, distance));
   }
 
   // 瞬移到指定距离；jumps 计数变化时，各场景模块会在新位置重新布置生物
   jumpTo(distance) {
-    this.distance = Math.max(0, Math.min(TRAVEL_LENGTH, distance));
+    this.distance = Math.max(0, Math.min(world.length, distance));
     this.velocity = 0;
     this.flyTarget = null;
     this.jumps++;
   }
 
   get z() { return -this.distance; }
-  get progress() { return this.distance / TRAVEL_LENGTH; }
+  get progress() { return this.distance / world.length; }
   get speed01() { return Math.min(1, Math.abs(this.velocity) / SPEED_FOR_FULL_BOOST); }
 
   update(dt) {
@@ -79,8 +79,8 @@ export class Travel {
     }
     this.impulse = 0;
     this.distance += this.velocity * dt;
-    if (this.distance < 0 || this.distance > TRAVEL_LENGTH) {
-      this.distance = Math.max(0, Math.min(TRAVEL_LENGTH, this.distance));
+    if (this.distance < 0 || this.distance > world.length) {
+      this.distance = Math.max(0, Math.min(world.length, this.distance));
       this.velocity *= 0.5;
     }
   }

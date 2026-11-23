@@ -29,8 +29,8 @@ npm run preview  # 预览打包结果
 index.html
 src/
   main.js              # 入口：创建场景、启动循环、挂载 UI
-  core/                # 渲染器、相机、主循环、滚动控制、设备性能分级
-  scene/               # 海水、光束、焦散、海底地形、珊瑚海草、气泡
+  core/                # 相机、滚动控制、性能分级、区域定义（zones.js）、环境
+  scene/               # 海水、光束、焦散、海底地形、珊瑚、植物、地标、站点、气泡
   creatures/           # 每种生物一个文件（fish-school.js、turtle.js ...）
   ui/                  # 深度计导航、目录树、侧滑详情面板、声音开关
   content/             # 读取 /content 下的内容并生成站点

@@ -1,7 +1,8 @@
 // 海底小生物：横着走的螃蟹、静静躺在沙上的海星
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundHeight, depthFactor, TRAVEL_LENGTH } from '../core/env.js';
+import { groundHeight } from '../core/env.js';
+import { forEachZoneCount, randomZ, zoneAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 
@@ -60,16 +61,19 @@ export function createCritters(quality) {
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
-  // —— 海星（静态）——
+  // —— 海星（静态，按区域密度分布）——
+  const starList = [];
+  forEachZoneCount(quality.starfish, 'starfish', (zone, count) => {
+    for (let i = 0; i < count; i++) starList.push({ x: rand.sign() * rand.range(1, 20), z: randomZ(zone, rand) });
+  });
   const stars = new THREE.InstancedMesh(starGeometry(), patchMaterial(
     new THREE.MeshStandardMaterial({ roughness: 0.85 }),
     { key: 'starfish', selfLit: 0.12, fragmentColor: 'diffuseColor.rgb *= 0.8 + 0.35 * step(0.6, vnoise(vCWorldPos * 40.0));' },
-  ), quality.starfish);
+  ), Math.max(1, starList.length));
+  stars.count = starList.length;
   const STAR_COLORS = ['#ff6a3d', '#e8453c', '#3b6dff', '#ff9a3d', '#c0459a', '#f2c14e'];
-  for (let i = 0; i < quality.starfish; i++) {
-    let z;
-    do { z = rand.range(-TRAVEL_LENGTH, 30); } while (rand() < depthFactor(z) * 0.8);
-    const x = rand.sign() * rand.range(1, 20);
+  for (let i = 0; i < starList.length; i++) {
+    const { x, z } = starList[i];
     dummy.position.set(x, groundHeight(x, z) + 0.02, z);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
     dummy.scale.setScalar(rand.range(0.6, 1.3));
@@ -77,7 +81,7 @@ export function createCritters(quality) {
     stars.setMatrixAt(i, dummy.matrix);
     stars.setColorAt(i, color.set(rand.pick(STAR_COLORS)));
   }
-  stars.instanceColor.needsUpdate = true;
+  if (stars.instanceColor) stars.instanceColor.needsUpdate = true;
   stars.computeBoundingSphere();
   stars.receiveShadow = true;
   group.add(stars);
@@ -102,6 +106,7 @@ export function createCritters(quality) {
     c.x = rand.sign() * rand.range(1, 8);
     c.yaw = rand() * Math.PI * 2;
     c.timer = rand.range(1, 3);
+    c.hidden = !zoneAt(-c.z).crabs; // 只在有螃蟹的区域出现
   };
 
   return {
@@ -125,7 +130,7 @@ export function createCritters(quality) {
         const jitter = c.dir ? Math.abs(Math.sin(ctx.time * 16 + i)) * 0.02 : 0;
         dummy.position.set(c.x, groundHeight(c.x, c.z) + jitter, c.z);
         dummy.rotation.set(0, c.yaw, 0);
-        dummy.scale.setScalar(c.s);
+        dummy.scale.setScalar(c.hidden ? 0 : c.s);
         dummy.updateMatrix();
         crabs.setMatrixAt(i, dummy.matrix);
       });

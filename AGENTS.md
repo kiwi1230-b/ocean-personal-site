@@ -36,7 +36,7 @@ src/
   content/             # 读取 /content 下的内容并生成站点
   styles/              # CSS
 content/               # ★ 站主唯一需要编辑的地方（JSON / Markdown）
-  site.json            # 站点信息、板块顺序
+  site.json            # 站点标题、名字、一句话介绍
   sections/*.json      # 每个一级板块一个文件
   posts/*.md           # 博客文章
 public/
@@ -48,7 +48,7 @@ docs/                  # 需求、进度、决策等文档
 
 ## 4. 铁律
 1. **内容与代码分离**：所有个人文字、图片路径、板块结构只能写在 `content/` 中，代码里不准硬编码个人内容。增删板块应当只需改 `content/`，不用改代码。
-2. **板块可扩展**：板块由 `content/site.json` 的列表驱动，导航（一二三级）自动从内容生成。
+2. **板块可扩展**：板块由 `content/sections/*.json` 文件驱动（文件名开头的数字决定顺序），导航（一二三级）和沿途站点自动从内容生成。
 3. **性能分级**：所有生物数量、光影质量都要读取 `core/` 里的性能等级（high / medium / low），并照顾 `prefers-reduced-motion`。
 4. **素材合规**：只用 CC0 或允许商用的素材；每加一个模型/音频，都在 `public/models/CREDITS.md`（或对应目录的 CREDITS.md）登记来源、作者、协议。
 5. **小步提交**：每完成一个可运行的小功能就 git commit，提交信息用中文，格式为 `类型: 说明`（类型：feat / fix / style / refactor / docs / content / chore）。

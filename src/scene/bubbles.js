@@ -47,7 +47,7 @@ export function createBubbles(quality) {
   mesh.frustumCulled = false;
   mesh.count = 0;
   const bubbles = [];
-  const vents = Array.from({ length: VENT_COUNT }, () => ({ x: 0, z: 0, timer: 0, ready: false }));
+  const vents = Array.from({ length: VENT_COUNT }, () => ({ x: 0, z: 0, timer: 0, jump: -1 }));
   const dummy = new THREE.Object3D();
   let ambientTimer = 0;
   let streamTimer = rand.range(2, 4);
@@ -88,7 +88,7 @@ export function createBubbles(quality) {
 
       // 海底气泡口：一串一串往上冒
       for (const v of vents) {
-        if (!v.ready) { placeVent(v, cam.z, true); v.ready = true; }
+        if (v.jump !== ctx.travel.jumps) { placeVent(v, cam.z, true); v.jump = ctx.travel.jumps; }
         if (v.z > cam.z + 8) placeVent(v, cam.z, false);
         v.timer -= dt;
         if (v.timer <= 0) {

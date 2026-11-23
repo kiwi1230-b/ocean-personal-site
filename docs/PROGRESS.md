@@ -12,6 +12,7 @@
 - 导航：`ui/depth-gauge.js` 右侧深度计（悬停刻度展开二级）；`ui/toc.js` 右上角目录树（三级）；`ui/panel.js` 右侧内容面板（面包屑、正文、技能条、链接、子项卡片与分类筛选）；`ui/router.js` 网址 `#/板块/子项/三级` 驱动，可分享、可后退
 - 在面板/目录中滚动不会带动镜头（带 `data-ui-scroll` 的元素被 `core/travel.js` 忽略）
 - 气泡改为偶尔冒一串，参数在 `scene/bubbles.js` 顶部
+- 导航跳转：距离 < 40 时游过去，否则水色薄幕转场后瞬移（`ui/veil.js`、`travel.jumpTo()`）；各模块通过 `travel.jumps` 计数在瞬移后重新布置生物
 - 运行：`npm install` → `npm run dev` → 打开 http://localhost:5173
 - 调试：网址加 `?debug` 显示帧率/距离/深度，控制台可用 `__ocean.travel.flyTo(600)` 跳到指定距离；`?quality=low|medium|high` 强制画质；`?dof=0` 关景深；`?shadows=0` 关阴影
 

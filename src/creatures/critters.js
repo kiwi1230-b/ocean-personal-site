@@ -92,7 +92,7 @@ export function createCritters(quality) {
   const CRAB_COLORS = ['#e8452c', '#ff6a2a', '#d93a3a', '#f08a3c'];
   const crabState = Array.from({ length: quality.crabs }, (_, i) => {
     crabs.setColorAt(i, color.set(rand.pick(CRAB_COLORS)));
-    return { x: 0, z: 0, yaw: 0, dir: 1, timer: 0, ready: false, s: rand.range(0.8, 1.3) };
+    return { x: 0, z: 0, yaw: 0, dir: 1, timer: 0, jump: -1, s: rand.range(0.8, 1.3) };
   });
   crabs.instanceColor.needsUpdate = true;
   group.add(crabs);
@@ -102,7 +102,6 @@ export function createCritters(quality) {
     c.x = rand.sign() * rand.range(1, 8);
     c.yaw = rand() * Math.PI * 2;
     c.timer = rand.range(1, 3);
-    c.ready = true;
   };
 
   return {
@@ -111,7 +110,8 @@ export function createCritters(quality) {
       const camZ = ctx.camera.position.z;
       const boost = 1 + ctx.travel.speed01 * 3;
       crabState.forEach((c, i) => {
-        if (!c.ready || c.z > camZ + 4) placeCrab(c, camZ, !c.ready);
+        if (c.jump !== ctx.travel.jumps) { placeCrab(c, camZ, true); c.jump = ctx.travel.jumps; } // 首帧或瞬移后
+        else if (c.z > camZ + 4) placeCrab(c, camZ, false);
         c.timer -= dt;
         if (c.timer < 0) { // 走走停停、偶尔转向
           c.dir = rand() < 0.25 ? 0 : rand.sign();

@@ -11,7 +11,8 @@ export class Travel {
     this.distance = 0; // 已游距离 0 ~ TRAVEL_LENGTH
     this.velocity = 0;
     this.impulse = 0;
-    this.flyTarget = null; // 导航跳转的目标距离（第二阶段使用）
+    this.flyTarget = null; // 短距离导航时平滑游过去的目标距离
+    this.jumps = 0; // 瞬移次数
     this.listeners = new Set();
 
     // 在面板、目录等可滚动界面内滚动时，不带动镜头前进
@@ -52,6 +53,14 @@ export class Travel {
   // 平滑游到指定距离（导航用）
   flyTo(distance) {
     this.flyTarget = Math.max(0, Math.min(TRAVEL_LENGTH, distance));
+  }
+
+  // 瞬移到指定距离；jumps 计数变化时，各场景模块会在新位置重新布置生物
+  jumpTo(distance) {
+    this.distance = Math.max(0, Math.min(TRAVEL_LENGTH, distance));
+    this.velocity = 0;
+    this.flyTarget = null;
+    this.jumps++;
   }
 
   get z() { return -this.distance; }

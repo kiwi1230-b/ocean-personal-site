@@ -70,18 +70,19 @@ export function createGodRays(quality) {
     mesh.scale.y = SURFACE_Y - groundHeight(x, z) + 2;
   };
 
-  let initialized = false;
+  let seenJump = -1;
   return {
     object: group,
     update(dt, ctx) {
       const cam = ctx.camera.position;
+      const initial = seenJump !== ctx.travel.jumps; // 首帧或瞬移后重新布置
+      seenJump = ctx.travel.jumps;
       for (const ray of rays) {
-        if (!initialized) place(ray, cam.z, true);
+        if (initial) place(ray, cam.z, true);
         else if (ray.position.z > cam.z + 6 || ray.position.z < cam.z - 120) place(ray, cam.z, false);
         // 绕 Y 轴朝向镜头
         ray.rotation.y = Math.atan2(cam.x - ray.position.x, cam.z - ray.position.z);
       }
-      initialized = true;
     },
   };
 }

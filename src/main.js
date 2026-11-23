@@ -20,6 +20,7 @@ import { createRouter } from './ui/router.js';
 import { createPanel } from './ui/panel.js';
 import { createDepthGauge } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
+import { createVeil } from './ui/veil.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
@@ -99,14 +100,18 @@ const hint = document.getElementById('hint');
 hint.firstChild.textContent = `${content.site.hint || '滚动滚轮，向前游'} `;
 travel.onInput(() => hint.classList.add('is-hidden'));
 
-// —— 导航：网址决定打开哪个内容；打开时镜头游到对应站点 ——
+// —— 导航：网址决定打开哪个内容；近处游过去，远处转场瞬移 ——
+const SWIM_RANGE = 40; // 小于这个距离直接游过去，否则转场瞬移
 const uiRoot = document.getElementById('ui');
 const gauge = createDepthGauge(uiRoot, content.sections);
 createToc(uiRoot, content.site, content.sections);
+const veil = createVeil(uiRoot);
 const router = createRouter(content.byRoute, (node) => {
   if (!node) { panel.close(); return; }
   hint.classList.add('is-hidden');
-  travel.flyTo(node.section.distance);
+  const target = node.section.distance;
+  if (Math.abs(target - travel.distance) < SWIM_RANGE) travel.flyTo(target);
+  else veil.cover(() => travel.jumpTo(target));
   panel.open(node);
 });
 const panel = createPanel(uiRoot, { onClose: () => router.go(null) });

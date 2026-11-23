@@ -177,6 +177,15 @@
 .skill-bar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
 .skill-fill { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--accent), var(--accent-warm)); }
 
+/* —— 跳转转场薄幕 —— */
+.veil {
+  position: fixed; inset: 0; z-index: 15; pointer-events: none;
+  background: radial-gradient(circle at 50% 40%, rgba(160, 235, 255, 0.85), rgba(10, 110, 190, 0.95));
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  opacity: 0; transition: opacity 0.28s ease;
+}
+.veil.is-on { opacity: 1; }
+
 /* —— 手机 —— */
 @media (max-width: 720px) {
   .gauge { right: 8px; width: 40px; height: 50vh; }

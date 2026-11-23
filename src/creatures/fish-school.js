@@ -181,13 +181,14 @@ export function createFishSchools(quality) {
     group.add(sp.mesh);
     return sp;
   });
-  let initial = true;
+  let seenJump = -1;
   return {
     object: group,
     update(dt, ctx) {
       shared.uSwimBoost.value += (ctx.travel.speed01 - shared.uSwimBoost.value) * Math.min(1, dt * 3);
+      const initial = seenJump !== ctx.travel.jumps; // 首帧或瞬移后：在镜头周围重新布置
+      seenJump = ctx.travel.jumps;
       species.forEach((sp) => sp.update(dt, ctx, initial));
-      initial = false;
     },
   };
 }

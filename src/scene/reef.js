@@ -4,7 +4,7 @@ import { groundHeight, depthFactor } from '../core/env.js';
 import { forEachZoneCount, randomZ, pickWeighted } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
-import { modelOrFallback, createInstancedWithModel } from '../core/models.js';
+import { variantInstances } from '../core/variant-instances.js';
 import { createRandom } from '../core/random.js';
 import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, rock } from './coral-shapes.js';
 
@@ -48,14 +48,10 @@ export const ROCK_TEXTURE = 'coral_ground_02'; // 礁石与岩拱共用的珊瑚
 const MODEL_TINT = 0.7; // 使用外部模型时，色板颜色向白色靠拢的比例（越大越接近模型原色）
 const WHITE = new THREE.Color('#ffffff');
 
-// 模型下载完成替换后：把已有的色板颜色向白色靠拢，让模型贴图颜色显出来
-function tintTowardModel(mesh) {
+// 换成模型后：把已有的色板颜色向白色靠拢，让模型贴图颜色显出来
+function tintTowardModel(inst) {
   const c = new THREE.Color();
-  for (let i = 0; i < mesh.count; i++) {
-    mesh.getColorAt(i, c);
-    mesh.setColorAt(i, c.lerp(WHITE, MODEL_TINT));
-  }
-  mesh.instanceColor.needsUpdate = true;
+  for (let i = 0; i < inst.count; i++) inst.setColorAt(i, inst.getColorAt(i, c).lerp(WHITE, MODEL_TINT));
 }
 
 // 珊瑚种类；各区域出现哪些、比例多少由 core/zones.js 的 coralTypes 决定
@@ -100,33 +96,30 @@ export function createReef(quality) {
   for (const type of TYPES) {
     const list = placements.get(type.name);
     if (!list.length) continue;
-    // 有外部模型就用模型，否则用代码生成的形状；都注入焦散、渐变与（海葵的）摆动
-    const { mesh, isModel } = createInstancedWithModel(type.name, () => modelOrFallback(
-      type.name,
-      type.geo,
-      () => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
-      (m, key) => {
+    // 先用代码生成的形状，模型（可多个变体）下载完成后自动替换；都注入焦散、渐变与（海葵的）摆动
+    const inst = variantInstances(type.name, {
+      count: list.length,
+      castShadow: true,
+      receiveShadow: true,
+      geometry: type.geo,
+      material: () => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
+      patch: (m, key) => {
         m.side = THREE.DoubleSide;
         return patchMaterial(m, { key: `reef-${key}`, selfLit: 0.08, vertexHead: CORAL_VERT, vertexTransform: type.sway ? ANEMONE_SWAY : CORAL_TRANSFORM, fragmentHead: CORAL_VERT, fragmentColor: CORAL_COLOR });
       },
-    ), list.length, tintTowardModel);
+      onModel: tintTowardModel, // 模型自带贴图颜色，只轻微染色
+    });
     list.forEach((p, i) => {
       const s = rand.range(type.scale[0], type.scale[1]);
       dummy.position.set(p.x, groundHeight(p.x, p.z) - 0.08, p.z);
       dummy.rotation.set(rand.range(-0.12, 0.12), rand() * Math.PI * 2, rand.range(-0.12, 0.12));
       dummy.scale.set(s, s * rand.range(0.85, 1.2), s);
       dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      color.set(rand.pick(type.colors)).offsetHSL(rand.range(-0.025, 0.025), rand.range(-0.1, 0), rand.range(-0.06, 0.04));
-      if (isModel) color.lerp(WHITE, MODEL_TINT); // 模型自带贴图颜色，只轻微染色
-      mesh.setColorAt(i, color);
+      inst.setMatrixAt(i, dummy.matrix);
+      inst.setColorAt(i, color.set(rand.pick(type.colors)).offsetHSL(rand.range(-0.025, 0.025), rand.range(-0.1, 0), rand.range(-0.06, 0.04)));
     });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
+    inst.sync();
+    group.add(inst);
   }
 
   // 礁石：两侧更大更密，形成礁壁

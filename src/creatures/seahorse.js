@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from '../core/env.js';
 import { world, randomZ } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
-import { modelOrFallback, createInstancedWithModel, whitenInstances } from '../core/models.js';
+import { variantInstances } from '../core/variant-instances.js';
 import { createRandom } from '../core/random.js';
 
 const PER_ZONE = 6; // seahorse 密度为 1 的区域放几只
@@ -50,21 +50,20 @@ export function createSeahorses() {
     return { x, z, y: groundHeight(x, z) + rand.range(0.8, 2.8), s: rand.range(SIZE[0], SIZE[1]), phase: rand() * 6.28, yaw: rand() * Math.PI * 2 };
   }));
 
-  const { mesh, isModel } = createInstancedWithModel('seahorse', () => modelOrFallback(
-    'seahorse',
-    seahorseGeometry,
-    () => new THREE.MeshStandardMaterial({ roughness: 0.55 }),
-    (m, key) => {
+  const mesh = variantInstances('seahorse', {
+    count: spots.length,
+    dynamic: true,
+    castShadow: true,
+    geometry: seahorseGeometry,
+    material: () => new THREE.MeshStandardMaterial({ roughness: 0.55 }),
+    patch: (m, key) => {
       m.side = THREE.DoubleSide;
       return patchMaterial(m, { key, selfLit: 0.18, fragmentColor: SPECKLE });
     },
-  ), Math.max(1, spots.length), whitenInstances);
-  mesh.count = spots.length;
-  mesh.castShadow = true;
-  mesh.frustumCulled = false;
+    onModel: (inst) => inst.whiten(), // 模型保留原色
+  });
   const color = new THREE.Color();
-  spots.forEach((_, i) => mesh.setColorAt(i, isModel ? color.set('#ffffff') : color.set(rand.pick(COLORS)))); // 模型保留原色
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  spots.forEach((_, i) => mesh.setColorAt(i, color.set(rand.pick(COLORS))));
   const dummy = new THREE.Object3D();
 
   return {
@@ -78,7 +77,7 @@ export function createSeahorses() {
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       });
-      mesh.instanceMatrix.needsUpdate = true;
+      mesh.sync();
     },
   };
 }

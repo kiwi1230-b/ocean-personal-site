@@ -72,7 +72,7 @@ export function createMantas(count = 2) {
     swapGroupWhenReady('manta', g, (model) => {
       g.scale.setScalar(modelScale);
       if (model.mixer) mixers.push(model.mixer);
-    });
+    }, i); // 多只蝠鲼轮流使用不同变体
     root.add(g);
     mantas.push(new Wanderer(g, { kind: 'manta', rand, speed: 1.6, height: [7, 12], ahead: [30, 80], spreadX: 18 }));
   }

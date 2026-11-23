@@ -68,10 +68,10 @@ function buildTurtle() {
 export function createTurtles(count = 2) {
   const rand = createRandom(404);
   const root = new THREE.Group();
-  const turtles = Array.from({ length: count }, () => {
+  const turtles = Array.from({ length: count }, (_, index) => {
     // 先用代码生成的海龟；模型下载完成后替换（模型自带动画则播放，不再用代码划鳍）
     const t = buildTurtle();
-    swapGroupWhenReady('turtle', t.group, (model) => { t.fins = null; t.mixer = model.mixer; });
+    swapGroupWhenReady('turtle', t.group, (model) => { t.fins = null; t.mixer = model.mixer; }, index); // 多只海龟轮流使用不同变体
     t.group.scale.setScalar(rand.range(0.9, 1.2));
     root.add(t.group);
     t.wander = new Wanderer(t.group, { kind: 'turtle', rand, speed: 1.1, height: [3, 7], ahead: [25, 70], spreadX: 14 });

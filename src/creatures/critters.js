@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from '../core/env.js';
 import { forEachZoneCount, randomZ, zoneAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
-import { modelOrFallback, createInstancedWithModel, whitenInstances } from '../core/models.js';
+import { variantInstances } from '../core/variant-instances.js';
 import { createRandom } from '../core/random.js';
 
 function crabGeometry() {
@@ -67,11 +67,14 @@ export function createCritters(quality) {
   forEachZoneCount(quality.starfish, 'starfish', (zone, count) => {
     for (let i = 0; i < count; i++) starList.push({ x: rand.sign() * rand.range(1, 20), z: randomZ(zone, rand) });
   });
-  const star = createInstancedWithModel('starfish', () => modelOrFallback('starfish', starGeometry, () => new THREE.MeshStandardMaterial({ roughness: 0.85 }),
-    (m, key) => patchMaterial(m, { key, selfLit: 0.12, fragmentColor: 'diffuseColor.rgb *= 0.8 + 0.35 * step(0.6, vnoise(vCWorldPos * 40.0));' })),
-  Math.max(1, starList.length), whitenInstances);
-  const stars = star.mesh;
-  stars.count = starList.length;
+  const stars = variantInstances('starfish', {
+    count: starList.length,
+    receiveShadow: true,
+    geometry: starGeometry,
+    material: () => new THREE.MeshStandardMaterial({ roughness: 0.85 }),
+    patch: (m, key) => patchMaterial(m, { key, selfLit: 0.12, fragmentColor: 'diffuseColor.rgb *= 0.8 + 0.35 * step(0.6, vnoise(vCWorldPos * 40.0));' }),
+    onModel: (inst) => inst.whiten(), // 模型保留原色
+  });
   const STAR_COLORS = ['#ff6a3d', '#e8453c', '#3b6dff', '#ff9a3d', '#c0459a', '#f2c14e'];
   for (let i = 0; i < starList.length; i++) {
     const { x, z } = starList[i];
@@ -80,26 +83,26 @@ export function createCritters(quality) {
     dummy.scale.setScalar(rand.range(0.6, 1.3));
     dummy.updateMatrix();
     stars.setMatrixAt(i, dummy.matrix);
-    stars.setColorAt(i, color.set(star.isModel ? '#ffffff' : rand.pick(STAR_COLORS))); // 模型保留原色
+    stars.setColorAt(i, color.set(rand.pick(STAR_COLORS)));
   }
-  if (stars.instanceColor) stars.instanceColor.needsUpdate = true;
-  stars.computeBoundingSphere();
-  stars.receiveShadow = true;
+  stars.sync();
   group.add(stars);
 
   // —— 螃蟹（横向走动，在镜头前方循环出现）——
-  const crab = createInstancedWithModel('crab', () => modelOrFallback('crab', crabGeometry, () => new THREE.MeshStandardMaterial({ roughness: 0.6 }),
-    (m, key) => patchMaterial(m, { key, selfLit: 0.14, vertexTransform: CRAB_LEGS })),
-  quality.crabs, whitenInstances);
-  const crabs = crab.mesh;
-  crabs.frustumCulled = false;
-  crabs.castShadow = true;
+  const crabs = variantInstances('crab', {
+    count: quality.crabs,
+    dynamic: true,
+    castShadow: true,
+    geometry: crabGeometry,
+    material: () => new THREE.MeshStandardMaterial({ roughness: 0.6 }),
+    patch: (m, key) => patchMaterial(m, { key, selfLit: 0.14, vertexTransform: CRAB_LEGS }),
+    onModel: (inst) => inst.whiten(),
+  });
   const CRAB_COLORS = ['#e8452c', '#ff6a2a', '#d93a3a', '#f08a3c'];
   const crabState = Array.from({ length: quality.crabs }, (_, i) => {
-    crabs.setColorAt(i, color.set(crab.isModel ? '#ffffff' : rand.pick(CRAB_COLORS)));
+    crabs.setColorAt(i, color.set(rand.pick(CRAB_COLORS)));
     return { x: 0, z: 0, yaw: 0, dir: 1, timer: 0, jump: -1, s: rand.range(0.8, 1.3) };
   });
-  crabs.instanceColor.needsUpdate = true;
   group.add(crabs);
 
   const placeCrab = (c, camZ, initial) => {
@@ -135,7 +138,7 @@ export function createCritters(quality) {
         dummy.updateMatrix();
         crabs.setMatrixAt(i, dummy.matrix);
       });
-      crabs.instanceMatrix.needsUpdate = true;
+      crabs.sync();
     },
   };
 }

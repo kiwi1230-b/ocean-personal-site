@@ -8,7 +8,7 @@ import { zoneAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { buildFishGeometry } from './fish-geometry.js';
-import { modelOrFallback, createInstancedWithModel } from '../core/models.js';
+import { variantInstances } from '../core/variant-instances.js';
 import { createFishTexture } from './fish-textures.js';
 
 const SPECIES = [
@@ -45,24 +45,22 @@ class Species {
     this.count = count;
 
     // 有外部模型就用模型（几何 + 贴图），否则先用代码生成的鱼身与花纹，模型下载完再自动替换；都注入摆尾动画
-    ({ mesh: this.mesh } = createInstancedWithModel(def.name, () => modelOrFallback(
-      def.name,
-      () => buildFishGeometry(def.body),
-      () => new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05 }),
-      (m, key) => {
+    this.mesh = variantInstances(def.name, {
+      count,
+      dynamic: true,
+      castShadow: true,
+      geometry: () => buildFishGeometry(def.body),
+      material: () => new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05 }),
+      patch: (m, key) => {
         m.side = THREE.DoubleSide;
         return patchMaterial(m, { key: `fish-${key}`, selfLit: 0.22, vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;', vertexTransform: SWIM, uniforms: { uHalfLen: { value: def.body.length / 2 } } });
       },
-    ), count));
+    });
     const phase = new Float32Array(count);
     const rate = new Float32Array(count);
     for (let i = 0; i < count; i++) { phase[i] = rand() * 6.28; rate[i] = rand.range(0.8, 1.25); }
-    this.mesh.geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
-    this.mesh.geometry.setAttribute('aRate', new THREE.InstancedBufferAttribute(rate, 1));
-
-    this.mesh.frustumCulled = false;
-    this.mesh.castShadow = true;
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.setAttribute('aPhase', phase);
+    this.mesh.setAttribute('aRate', rate);
 
     // 每条鱼的状态
     this.pos = new Float32Array(count * 3);
@@ -182,7 +180,7 @@ class Species {
       _m.compose(_v, _q, _s);
       this.mesh.setMatrixAt(i, _m);
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.sync();
   }
 }
 

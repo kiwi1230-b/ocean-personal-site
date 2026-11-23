@@ -24,11 +24,13 @@ import { createPanel } from './ui/panel.js';
 import { createDepthGauge } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
+import { createSound } from './ui/sound.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
 import { createCritters } from './creatures/critters.js';
 import { createJellyfish } from './creatures/jellyfish.js';
+import { createSeahorses } from './creatures/seahorse.js';
 
 const quality = detectQuality();
 patchSettings.chroma = quality.chroma;
@@ -88,6 +90,7 @@ const modules = [
   createTurtles(2),
   createMantas(2),
   createJellyfish(quality.tier === 'low' ? 8 : 16),
+  createSeahorses(),
   bubbles,
   stations,
 ];
@@ -108,6 +111,7 @@ const hero = createHero(uiRoot, content.site, { onDive: () => travel.flyTo(conte
 const gauge = createDepthGauge(uiRoot, content.sections);
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
+const sound = createSound(uiRoot);
 const router = createRouter(content.byRoute, (node) => {
   if (!node) { panel.close(); return; }
   const target = node.section.distance;
@@ -120,7 +124,10 @@ stations.onLabelClick((section) => router.go(section));
 
 pointer.onClick((p) => {
   if (stations.hovered) router.go(stations.hovered);
-  else bubbles.burst(p.ray.at(7, new THREE.Vector3()));
+  else {
+    bubbles.burst(p.ray.at(7, new THREE.Vector3()));
+    sound.bubbles(4);
+  }
 });
 
 // —— 调试信息（网址加 ?debug）——
@@ -164,6 +171,7 @@ renderer.setAnimationLoop(() => {
   for (const m of modules) m.update?.(dt, ctx);
   gauge.update(travel);
   hero.update(travel, panel.isOpen);
+  sound.update(shared.uLight.value, t);
   if (postfx) postfx.render();
   else renderer.render(scene, camera);
 

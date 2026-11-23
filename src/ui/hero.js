@@ -15,7 +15,10 @@ export function createHero(root, site, { onDive }) {
     if (!a.route) btn.addEventListener('click', (e) => { e.preventDefault(); onDive(); });
     actions.append(btn);
   });
-  hero.append(actions, el('div', 'hero-scroll', site.hint || '滚动滚轮，向前游'));
+  // 触屏设备没有滚轮，提示改为滑动
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const hint = touch ? site.hintTouch || '向上滑动，向下潜 ↑' : site.hint || '滚动滚轮，向前游';
+  hero.append(actions, el('div', 'hero-scroll', hint));
   root.appendChild(hero);
 
   return {

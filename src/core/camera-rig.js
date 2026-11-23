@@ -1,7 +1,16 @@
 // 镜头：沿旅程前进 + 静止时的轻微漂浮 + 游动时的划水起伏 + 鼠标视差 + 速度感（视野变宽）
 import { baseHeight, CAMERA_HEIGHT, SURFACE_Y, smoothstep } from './env.js';
 
-const BASE_FOV = 60;
+const BASE_FOV = 60; // 横屏的竖直视野角
+const MAX_FOV = 85; // 竖屏时最多放宽到多少
+const MIN_H_FOV = 58; // 竖屏时希望保留的水平视野角（让两侧站点物件不出画）
+
+// 竖屏（手机）时加大竖直视野，保证水平方向看得够宽
+function baseFov(aspect) {
+  const rad = Math.PI / 180;
+  const needed = (2 * Math.atan(Math.tan((MIN_H_FOV * rad) / 2) / aspect)) / rad;
+  return Math.min(MAX_FOV, Math.max(BASE_FOV, needed));
+}
 const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
 
 export function createCameraRig(camera, travel, pointer, quality) {
@@ -36,7 +45,7 @@ export function createCameraRig(camera, travel, pointer, quality) {
       camera.rotation.z = (Math.sin(t * 0.19) * 0.014 + Math.sin(stroke) * 0.025 * swim) * calm;
 
       // 速度感：游得越快视野越宽
-      const fov = BASE_FOV + swim * 9 * calm;
+      const fov = baseFov(camera.aspect) + swim * 9 * calm;
       if (Math.abs(camera.fov - fov) > 0.01) {
         camera.fov = fov;
         camera.updateProjectionMatrix();

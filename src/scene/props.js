@@ -4,7 +4,8 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, world } from '../core/env.js';
 import { patchMaterial } from '../core/material-patch.js';
 
-const SHIP_OFFSET = 26; // 沉船放在区域起点后多远
+const SHIP_OFFSET = 36; // 沉船放在区域起点后多远（镜头停靠点右前方）
+const SHIP_X = 8; // 沉船横向位置（右侧，避开左侧的站点物件）
 const ARCH_OFFSET = 40; // 岩拱放在区域起点后多远（在站点物件后方，作为背景框景）
 
 // 木头：深色 + 木纹 + 顶部长了绿藻
@@ -29,7 +30,7 @@ function shipwreck() {
   hull.computeVertexNormals();
   const hullMesh = new THREE.Mesh(hull, wood);
   hullMesh.rotation.x = Math.PI / 2; // 筒轴沿 z（船身前后方向）
-  hullMesh.rotation.z = Math.PI; // 开口朝上
+  hullMesh.rotation.y = Math.PI; // 开口朝上
   hullMesh.position.y = 1.2;
 
   // 肋骨与断桅
@@ -81,7 +82,7 @@ const PROPS = {
   shipwreck: (zone) => {
     const ship = shipwreck();
     const z = -(zone.start + SHIP_OFFSET);
-    ship.position.set(-9, groundHeight(-9, z) - 0.7, z);
+    ship.position.set(SHIP_X, groundHeight(SHIP_X, z) - 0.7, z);
     return ship;
   },
   arch: (zone) => {

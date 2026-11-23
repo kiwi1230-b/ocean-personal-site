@@ -1,0 +1,16 @@
+{
+  "id": "blog",
+  "title": "博客",
+  "subtitle": "记录与分享",
+  "marker": "bottle",
+  "body": "文章用 Markdown 写在 `content/posts/` 里，在下面登记即可。",
+  "children": [
+    {
+      "id": "hello-ocean",
+      "title": "第一篇：潜入浅海",
+      "date": "2026-11-23",
+      "summary": "为什么做这个网站",
+      "file": "posts/hello-ocean.md"
+    }
+  ]
+}

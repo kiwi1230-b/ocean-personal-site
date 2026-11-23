@@ -1,0 +1,100 @@
+// 站点物件：漂流瓶、宝箱、木牌、巨蚌、发光灯。每个返回 { group, glow }，glow 为悬停时发光的材质
+// 在 content/sections/*.json 中用 "marker" 字段选择
+import * as THREE from 'three';
+import { patchMaterial } from '../core/material-patch.js';
+
+const std = (key, params, selfLit = 0.1) => patchMaterial(new THREE.MeshStandardMaterial(params), { key, selfLit });
+
+function bottle() {
+  const g = new THREE.Group();
+  const pts = [[0, 0], [0.32, 0], [0.36, 0.1], [0.36, 0.75], [0.3, 0.95], [0.13, 1.1], [0.11, 1.45], [0.13, 1.5]].map(([x, y]) => new THREE.Vector2(x, y));
+  const glass = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), std('glass', { color: '#6fe6c8', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.72, emissive: '#7ffcff', emissiveIntensity: 0 }, 0.2));
+  const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#fff1c7', roughness: 0.9, emissive: '#fff1c7', emissiveIntensity: 0.15 }));
+  paper.position.y = 0.45;
+  const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.18, 10), new THREE.MeshStandardMaterial({ color: '#b07a45', roughness: 1 }));
+  cork.position.y = 1.55;
+  const inner = new THREE.Group();
+  inner.add(glass, paper, cork);
+  inner.rotation.z = Math.PI / 2.4;
+  inner.position.y = 0.3;
+  g.add(inner);
+  return { group: g, glow: [glass.material] };
+}
+
+function chest() {
+  const g = new THREE.Group();
+  const wood = std('chest', { color: '#9a5a2e', roughness: 0.85, emissive: '#ffcf6b', emissiveIntensity: 0 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#ffcc33', metalness: 0.8, roughness: 0.3, emissive: '#ffb300', emissiveIntensity: 0 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1), wood);
+  base.position.y = 0.45;
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.6, 16, 1, false, 0, Math.PI), wood);
+  lid.rotation.z = Math.PI / 2;
+  lid.position.y = 0.9;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.95, 1.04), gold);
+  band.position.set(-0.55, 0.45, 0);
+  const band2 = band.clone();
+  band2.position.x = 0.55;
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.08), gold);
+  lock.position.set(0, 0.8, 0.52);
+  g.add(base, lid, band, band2, lock);
+  g.rotation.y = 0.5;
+  return { group: g, glow: [wood, gold] };
+}
+
+function sign() {
+  const g = new THREE.Group();
+  const wood = std('sign', { color: '#a8743f', roughness: 0.9, emissive: '#ffe2a8', emissiveIntensity: 0 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), wood);
+  post.position.y = 1.1;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.08), wood);
+  board.position.set(0, 1.85, 0.06);
+  board.rotation.z = -0.08;
+  g.add(post, board);
+  g.rotation.y = -0.4;
+  return { group: g, glow: [wood] };
+}
+
+function clam() {
+  // 巨蚌：两片带棱纹的壳，中间一颗发光珍珠
+  const g = new THREE.Group();
+  const shellMat = patchMaterial(
+    new THREE.MeshStandardMaterial({ color: '#c7a4e8', roughness: 0.5, side: THREE.DoubleSide, emissive: '#f0d8ff', emissiveIntensity: 0 }),
+    { key: 'clam', selfLit: 0.12, vertexHead: 'varying vec3 vObj;', vertexTransform: 'vObj = position;', fragmentHead: 'varying vec3 vObj;', fragmentColor: 'diffuseColor.rgb *= 0.75 + 0.25 * sin(atan(vObj.z, vObj.x) * 18.0);' },
+  );
+  const half = (flip) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);
+    m.scale.set(1, flip ? 0.35 : -0.35, 0.75);
+    return m;
+  };
+  const bottom = half(false);
+  bottom.position.y = 0.32;
+  const top = half(true);
+  top.position.set(-0.6, 0.36, 0);
+  top.rotation.z = 0.55; // 张开
+  top.position.x = -0.15;
+  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.15, metalness: 0.3, emissive: '#fff6e0', emissiveIntensity: 0.4 }));
+  pearl.position.y = 0.42;
+  g.add(bottom, top, pearl);
+  return { group: g, glow: [shellMat, pearl.material] };
+}
+
+function lantern() {
+  // 深海发光灯：海底伸出的触柄 + 发光球（像鮟鱇鱼的诱饵）
+  const g = new THREE.Group();
+  const stalkMat = std('lantern-stalk', { color: '#3a4a6a', roughness: 0.7, emissive: '#7fd8ff', emissiveIntensity: 0 }, 0.05);
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.2, 1.2, 0), new THREE.Vector3(-0.1, 2.2, 0), new THREE.Vector3(0.5, 2.8, 0)]);
+  const stalk = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.06, 8), stalkMat);
+  const orbMat = new THREE.MeshStandardMaterial({ color: '#bff6ff', emissive: '#7fe8ff', emissiveIntensity: 2.2, roughness: 0.2 });
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 16), orbMat);
+  orb.position.set(0.5, 2.9, 0);
+  const light = new THREE.PointLight('#7fe8ff', 6, 14, 1.6);
+  light.position.copy(orb.position);
+  g.add(stalk, orb, light);
+  return { group: g, glow: [stalkMat] };
+}
+
+export const MARKERS = { bottle, chest, sign, shell: clam, lantern };
+
+export function createMarker(type) {
+  return (MARKERS[type] || bottle)();
+}

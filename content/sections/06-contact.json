@@ -1,0 +1,11 @@
+{
+  "id": "contact",
+  "title": "联系我",
+  "subtitle": "深海的尽头",
+  "marker": "lantern",
+  "body": "欢迎联系！把下面的链接换成你自己的。",
+  "links": [
+    { "label": "邮箱", "url": "mailto:you@example.com" },
+    { "label": "GitHub", "url": "https://github.com/" }
+  ]
+}

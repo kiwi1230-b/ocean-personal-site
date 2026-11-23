@@ -14,7 +14,12 @@ import { createSeagrass } from './scene/seagrass.js';
 import { createGodRays } from './scene/godrays.js';
 import { createParticles } from './scene/particles.js';
 import { createBubbles } from './scene/bubbles.js';
-import { createPlaceholders } from './scene/placeholders.js';
+import { createStations } from './scene/stations.js';
+import { loadContent } from './content/loader.js';
+import { createRouter } from './ui/router.js';
+import { createPanel } from './ui/panel.js';
+import { createDepthGauge } from './ui/depth-gauge.js';
+import { createToc } from './ui/toc.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
@@ -60,10 +65,11 @@ if (quality.shadows) {
 }
 
 // —— 场景模块：每个模块返回 { object, update? } ——
+const content = loadContent();
+document.title = content.site.title || document.title;
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
-const placeholders = createPlaceholders();
-placeholders.object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+const stations = createStations(content.sections, document.getElementById('labels'));
 const modules = [
   water,
   createSeabed(quality),
@@ -77,7 +83,7 @@ const modules = [
   createMantas(2),
   createJellyfish(quality.tier === 'low' ? 8 : 16),
   bubbles,
-  placeholders,
+  stations,
 ];
 modules.forEach((m) => scene.add(m.object));
 
@@ -90,24 +96,25 @@ const rig = createCameraRig(camera, travel, pointer, quality);
 const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion, time: 0 };
 
 const hint = document.getElementById('hint');
+hint.firstChild.textContent = `${content.site.hint || '滚动滚轮，向前游'} `;
 travel.onInput(() => hint.classList.add('is-hidden'));
 
-const toast = document.getElementById('toast');
-let toastTimer;
-function showToast(text) {
-  toast.textContent = text;
-  toast.classList.add('is-visible');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2200);
-}
+// —— 导航：网址决定打开哪个内容；打开时镜头游到对应站点 ——
+const uiRoot = document.getElementById('ui');
+const gauge = createDepthGauge(uiRoot, content.sections);
+createToc(uiRoot, content.site, content.sections);
+const router = createRouter(content.byRoute, (node) => {
+  if (!node) { panel.close(); return; }
+  hint.classList.add('is-hidden');
+  travel.flyTo(node.section.distance);
+  panel.open(node);
+});
+const panel = createPanel(uiRoot, { onClose: () => router.go(null) });
+stations.onLabelClick((section) => router.go(section));
 
 pointer.onClick((p) => {
-  const item = placeholders.hovered;
-  if (item) {
-    showToast(`${item.label}：第二阶段将在这里打开内容面板`);
-    return;
-  }
-  bubbles.burst(p.ray.at(7, new THREE.Vector3()));
+  if (stations.hovered) router.go(stations.hovered);
+  else bubbles.burst(p.ray.at(7, new THREE.Vector3()));
 });
 
 // —— 调试信息（网址加 ?debug）——
@@ -123,6 +130,7 @@ function resize() {
   postfx?.setSize(window.innerWidth, window.innerHeight);
 }
 window.addEventListener('resize', resize);
+router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
 
 // —— 主循环 ——
 let last = performance.now();
@@ -148,6 +156,7 @@ renderer.setAnimationLoop(() => {
   lights.sun.position.copy(sunTarget).addScaledVector(water.sunDir, 80);
 
   for (const m of modules) m.update?.(dt, ctx);
+  gauge.update(travel);
   if (postfx) postfx.render();
   else renderer.render(scene, camera);
 

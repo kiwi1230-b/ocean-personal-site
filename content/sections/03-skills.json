@@ -1,0 +1,29 @@
+{
+  "id": "skills",
+  "title": "技能树",
+  "subtitle": "设计 × AI",
+  "marker": "shell",
+  "body": "这里按方向列出技能，`level` 为 1–5 的熟练度。",
+  "children": [
+    {
+      "id": "design",
+      "title": "设计",
+      "skills": [
+        { "name": "视觉设计", "level": 5 },
+        { "name": "UI / UX", "level": 4 },
+        { "name": "Figma", "level": 5 },
+        { "name": "三维 / Blender", "level": 3 }
+      ]
+    },
+    {
+      "id": "ai",
+      "title": "AI",
+      "skills": [
+        { "name": "Python", "level": 3 },
+        { "name": "提示词工程", "level": 4 },
+        { "name": "AIGC 工作流", "level": 4 },
+        { "name": "机器学习基础", "level": 2 }
+      ]
+    }
+  ]
+}

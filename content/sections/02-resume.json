@@ -1,0 +1,38 @@
+{
+  "id": "resume",
+  "title": "简历",
+  "subtitle": "经历 · 教育",
+  "marker": "sign",
+  "body": "完整简历可以下载 PDF（把文件放到 `public/files/` 后，在下方 links 里填路径）。",
+  "links": [
+    { "label": "下载简历 PDF", "url": "/files/resume.pdf" }
+  ],
+  "children": [
+    {
+      "id": "work",
+      "title": "工作经历",
+      "summary": "设计相关工作",
+      "children": [
+        {
+          "id": "job-1",
+          "title": "某公司 · 视觉设计师",
+          "date": "2022 — 2025",
+          "body": "- 负责……\n- 主导……\n- 成果：……"
+        }
+      ]
+    },
+    {
+      "id": "education",
+      "title": "教育背景",
+      "summary": "学校与专业",
+      "children": [
+        {
+          "id": "edu-1",
+          "title": "某大学 · 视觉传达设计",
+          "date": "2018 — 2022",
+          "body": "主修课程、获奖情况等。"
+        }
+      ]
+    }
+  ]
+}

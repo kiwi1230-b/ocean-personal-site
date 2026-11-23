@@ -1,0 +1,42 @@
+{
+  "id": "projects",
+  "title": "项目",
+  "subtitle": "AI · 设计 · 交叉",
+  "marker": "chest",
+  "filters": true,
+  "body": "可以按分类筛选。",
+  "children": [
+    {
+      "id": "project-ai-1",
+      "title": "AI 项目示例",
+      "category": "AI",
+      "date": "2026",
+      "summary": "一句话说明这个项目解决了什么问题",
+      "tags": ["Python", "LLM"],
+      "cover": "",
+      "links": [{ "label": "GitHub", "url": "https://github.com/" }],
+      "body": "## 背景\n……\n\n## 我做了什么\n……\n\n## 结果\n……",
+      "children": [
+        { "id": "process", "title": "实现过程", "body": "详细的过程记录……" }
+      ]
+    },
+    {
+      "id": "project-design-1",
+      "title": "设计项目示例",
+      "category": "设计",
+      "date": "2024",
+      "summary": "品牌视觉 / UI 设计",
+      "tags": ["Figma", "品牌"],
+      "body": "放作品图：`![说明](/images/xxx.jpg)`（图片放到 `public/images/`）。"
+    },
+    {
+      "id": "project-cross-1",
+      "title": "设计 × AI 示例",
+      "category": "交叉",
+      "date": "2025",
+      "summary": "用 AI 辅助的设计工作流",
+      "tags": ["AIGC", "工作流"],
+      "body": "……"
+    }
+  ]
+}

@@ -14,7 +14,11 @@ export class Travel {
     this.flyTarget = null; // 导航跳转的目标距离（第二阶段使用）
     this.listeners = new Set();
 
+    // 在面板、目录等可滚动界面内滚动时，不带动镜头前进
+    const inUi = (e) => e.target instanceof Element && e.target.closest('[data-ui-scroll]');
+
     target.addEventListener('wheel', (e) => {
+      if (inUi(e)) return;
       let dy = e.deltaY;
       if (e.deltaMode === 1) dy *= 16;
       else if (e.deltaMode === 2) dy *= 800;
@@ -24,6 +28,7 @@ export class Travel {
     let lastY = null;
     target.addEventListener('touchstart', (e) => { lastY = e.touches[0].clientY; }, { passive: true });
     target.addEventListener('touchmove', (e) => {
+      if (inUi(e)) return;
       const y = e.touches[0].clientY;
       if (lastY !== null) this.push((lastY - y) * 0.2);
       lastY = y;

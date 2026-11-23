@@ -1,0 +1,104 @@
+// 水体背景（抬头越亮）+ 从水下看到的、波光粼粼的海面
+import * as THREE from 'three';
+import { shared, SURFACE_Y } from '../core/env.js';
+import { CAUSTICS_GLSL } from './caustics.js';
+
+const SUN_DIR = new THREE.Vector3(0.25, 1, -0.35).normalize();
+
+export function createWaterVolume() {
+  const group = new THREE.Group();
+
+  // 1) 水体穹顶：替代纯色背景，向上看时逐渐变亮
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(350, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: false,
+      uniforms: {
+        uFogColor: shared.uFogColor,
+        uLight: shared.uLight,
+        uTop: { value: new THREE.Color('#9ff3ff') },
+        uBottom: { value: new THREE.Color('#05385c') },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vDir = normalize(wp.xyz - cameraPosition);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uFogColor; uniform vec3 uTop; uniform vec3 uBottom; uniform float uLight;
+        varying vec3 vDir;
+        void main() {
+          float y = vDir.y;
+          vec3 c = mix(uFogColor, uTop, smoothstep(0.05, 0.95, y) * uLight);
+          c = mix(c, uBottom * (0.3 + 0.7 * uLight), smoothstep(0.0, -0.8, y) * 0.7);
+          gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  dome.renderOrder = -10;
+  dome.frustumCulled = false;
+  group.add(dome);
+
+  // 2) 海面：从下往上看的亮纹 + 太阳光晕（斯涅尔窗）
+  const surface = new THREE.Mesh(
+    new THREE.PlaneGeometry(700, 700, 1, 1).rotateX(Math.PI / 2),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: shared.uTime,
+        uLight: shared.uLight,
+        uFogColor: shared.uFogColor,
+        uSunDir: { value: SUN_DIR },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vWorld;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorld = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime; uniform float uLight; uniform vec3 uFogColor; uniform vec3 uSunDir;
+        varying vec3 vWorld;
+        ${CAUSTICS_GLSL}
+        void main() {
+          vec3 toFrag = vWorld - cameraPosition;
+          float dist = length(toFrag);
+          vec3 dir = toFrag / dist;
+          float ripple = caustics(vWorld.xz * 0.07, uTime * 0.45);
+          float sun = pow(max(dot(dir, uSunDir), 0.0), 18.0);
+          float window = smoothstep(0.35, 0.85, dir.y); // 正上方更亮
+          vec3 col = mix(vec3(0.62, 0.96, 1.0), vec3(1.0), ripple * 0.8 + sun);
+          float a = (0.35 + ripple * 0.5 + sun * 1.2) * (0.4 + 0.6 * window);
+          float fade = exp(-dist * 0.011);
+          col = mix(uFogColor, col, fade);
+          gl_FragColor = vec4(col, clamp(a * fade * uLight * 1.3, 0.0, 1.0));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  surface.position.y = SURFACE_Y;
+  surface.renderOrder = -5;
+  surface.frustumCulled = false;
+  group.add(surface);
+
+  return {
+    object: group,
+    sunDir: SUN_DIR,
+    update(dt, ctx) {
+      const cam = ctx.camera.position;
+      dome.position.copy(cam);
+      surface.position.x = cam.x;
+      surface.position.z = cam.z;
+    },
+  };
+}

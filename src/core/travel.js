@@ -1,0 +1,72 @@
+// 旅程控制：滚轮 / 触摸 / 键盘 → 带惯性的前进速度与位置
+import { TRAVEL_LENGTH } from './env.js';
+
+const MAX_SPEED = 40;
+const DAMPING = 1.8; // 越大停得越快
+const SPEED_FOR_FULL_BOOST = 18; // 达到这个速度时，生物加速效果满格
+
+export class Travel {
+  constructor(target = window) {
+    this.distance = 0; // 已游距离 0 ~ TRAVEL_LENGTH
+    this.velocity = 0;
+    this.impulse = 0;
+    this.flyTarget = null; // 导航跳转的目标距离（第二阶段使用）
+    this.listeners = new Set();
+
+    target.addEventListener('wheel', (e) => {
+      let dy = e.deltaY;
+      if (e.deltaMode === 1) dy *= 16;
+      else if (e.deltaMode === 2) dy *= 800;
+      this.push(Math.max(-200, Math.min(200, dy)) * 0.035);
+    }, { passive: true });
+
+    let lastY = null;
+    target.addEventListener('touchstart', (e) => { lastY = e.touches[0].clientY; }, { passive: true });
+    target.addEventListener('touchmove', (e) => {
+      const y = e.touches[0].clientY;
+      if (lastY !== null) this.push((lastY - y) * 0.12);
+      lastY = y;
+    }, { passive: true });
+    target.addEventListener('touchend', () => { lastY = null; });
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowDown', 'PageDown', ' '].includes(e.key)) this.push(e.key === 'PageDown' ? 12 : 5);
+      if (['ArrowUp', 'PageUp'].includes(e.key)) this.push(e.key === 'PageUp' ? -12 : -5);
+    });
+  }
+
+  push(amount) {
+    this.flyTarget = null; // 用户手动操作时取消自动跳转
+    this.impulse += amount;
+    this.listeners.forEach((fn) => fn());
+  }
+
+  onInput(fn) { this.listeners.add(fn); }
+
+  // 平滑游到指定距离（导航用）
+  flyTo(distance) {
+    this.flyTarget = Math.max(0, Math.min(TRAVEL_LENGTH, distance));
+  }
+
+  get z() { return -this.distance; }
+  get progress() { return this.distance / TRAVEL_LENGTH; }
+  get speed01() { return Math.min(1, Math.abs(this.velocity) / SPEED_FOR_FULL_BOOST); }
+
+  update(dt) {
+    if (this.flyTarget !== null) {
+      const diff = this.flyTarget - this.distance;
+      this.velocity = Math.max(-MAX_SPEED * 1.5, Math.min(MAX_SPEED * 1.5, diff * 3));
+      if (Math.abs(diff) < 0.3) this.flyTarget = null;
+    } else {
+      this.velocity += this.impulse;
+      this.velocity *= Math.exp(-DAMPING * dt);
+      this.velocity = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, this.velocity));
+    }
+    this.impulse = 0;
+    this.distance += this.velocity * dt;
+    if (this.distance < 0 || this.distance > TRAVEL_LENGTH) {
+      this.distance = Math.max(0, Math.min(TRAVEL_LENGTH, this.distance));
+      this.velocity *= 0.5;
+    }
+  }
+}

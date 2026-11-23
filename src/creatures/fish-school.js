@@ -1,0 +1,187 @@
+// 热带鱼群：每种鱼一个 InstancedMesh，按鱼群（school）组织
+// - 平时缓慢巡游；滚动越快，鱼群游得越快、摆尾越急
+// - 鼠标靠近时受惊散开
+// - 被镜头甩在身后的鱼群会在前方重新出现
+import * as THREE from 'three';
+import { groundHeight, shared } from '../core/env.js';
+import { patchMaterial } from '../core/material-patch.js';
+import { createRandom } from '../core/random.js';
+import { buildFishGeometry } from './fish-geometry.js';
+import { createFishTexture } from './fish-textures.js';
+
+const SPECIES = [
+  { name: 'clownfish', share: 0.06, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2 },
+  { name: 'blueTang', share: 0.14, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 6], forward: 0.7 },
+  { name: 'yellowTang', share: 0.12, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 5], forward: 0.6 },
+  { name: 'anthias', share: 0.3, body: { length: 0.4, height: 0.16, width: 0.08, tail: 0.16, tailH: 0.18, dorsal: 0.06, profile: 0.6 }, school: [25, 40], speed: 1.6, radius: 4, yOff: [3, 8], forward: 0.75 },
+  { name: 'chromis', share: 0.38, body: { length: 0.32, height: 0.14, width: 0.07, tail: 0.12, tailH: 0.14, dorsal: 0.05, profile: 0.6 }, school: [30, 50], speed: 1.8, radius: 5, yOff: [4, 10], forward: 0.8 },
+];
+
+// 鱼尾摆动：越靠近尾部摆幅越大
+const SWIM = /* glsl */ `
+  float bodyT = clamp((uHalfLen - position.x) / (uHalfLen * 2.0), 0.0, 1.4);
+  float freq = (5.0 + uSwimBoost * 12.0) * aRate;
+  float amp = (0.07 + uSwimBoost * 0.05) * uHalfLen * 2.0;
+  transformed.z += sin(uTime * freq - bodyT * 4.0 + aPhase) * amp * bodyT * bodyT;
+`;
+
+const _v = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler(0, 0, 0, 'YZX');
+const _s = new THREE.Vector3(1, 1, 1);
+const _m = new THREE.Matrix4();
+
+class Species {
+  constructor(def, count, rand) {
+    this.def = def;
+    this.rand = rand;
+    this.count = count;
+
+    const material = patchMaterial(
+      new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide }),
+      { key: `fish-${def.name}`, selfLit: 0.22, vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;', vertexTransform: SWIM, uniforms: { uHalfLen: { value: def.body.length / 2 } } },
+    );
+    const geo = buildFishGeometry(def.body);
+    const phase = new Float32Array(count);
+    const rate = new Float32Array(count);
+    for (let i = 0; i < count; i++) { phase[i] = rand() * 6.28; rate[i] = rand.range(0.8, 1.25); }
+    geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
+    geo.setAttribute('aRate', new THREE.InstancedBufferAttribute(rate, 1));
+
+    this.mesh = new THREE.InstancedMesh(geo, material, count);
+    this.mesh.frustumCulled = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+    // 每条鱼的状态
+    this.pos = new Float32Array(count * 3);
+    this.vel = new Float32Array(count * 3);
+    this.off = new Float32Array(count * 3);
+    this.yaw = new Float32Array(count);
+    this.scale = new Float32Array(count);
+    this.schoolOf = new Uint16Array(count);
+
+    // 分配鱼群
+    this.schools = [];
+    let i = 0;
+    while (i < count) {
+      const size = Math.min(count - i, rand.int(def.school[0], def.school[1]));
+      const s = { first: i, size, center: new THREE.Vector3(), dir: new THREE.Vector3(), yOff: 0, seed: rand() * 100, speedMul: rand.range(0.8, 1.2) };
+      for (let k = 0; k < size; k++, i++) {
+        this.schoolOf[i] = this.schools.length;
+        const r = def.radius * Math.cbrt(rand());
+        _v.set(rand.range(-1, 1), rand.range(-0.4, 0.4), rand.range(-1, 1)).normalize().multiplyScalar(r);
+        this.off.set([_v.x, _v.y, _v.z], i * 3);
+        this.scale[i] = rand.range(1.3, 1.9);
+      }
+      this.schools.push(s);
+    }
+  }
+
+  respawn(s, camZ, initial) {
+    const { def, rand } = this;
+    const z = initial ? camZ + 10 - rand() * 170 : camZ - rand.range(60, 160);
+    const x = rand.range(-32, 32);
+    s.yOff = rand.range(def.yOff[0], def.yOff[1]);
+    s.center.set(x, groundHeight(x, z) + s.yOff, z);
+    // 多数鱼群大致朝前方（-z）游，少数随机方向
+    const angle = rand() < def.forward ? -Math.PI / 2 + rand.range(-0.9, 0.9) : rand() * Math.PI * 2;
+    s.dir.set(Math.cos(angle), 0, Math.sin(angle));
+    for (let i = s.first; i < s.first + s.size; i++) {
+      this.pos[i * 3] = s.center.x + this.off[i * 3];
+      this.pos[i * 3 + 1] = s.center.y + this.off[i * 3 + 1];
+      this.pos[i * 3 + 2] = s.center.z + this.off[i * 3 + 2];
+      this.vel.set([s.dir.x * def.speed, 0, s.dir.z * def.speed], i * 3);
+      this.yaw[i] = Math.atan2(-s.dir.z, s.dir.x);
+    }
+  }
+
+  update(dt, ctx, initial) {
+    const { def, pos, vel, off } = this;
+    const camZ = ctx.camera.position.z;
+    const boost = ctx.travel.speed01 * (ctx.reducedMotion ? 0.4 : 1);
+    const t = shared.uTime.value;
+    const ray = ctx.pointer.active ? ctx.pointer.ray : null;
+
+    for (const s of this.schools) {
+      if (initial || s.center.z > camZ + 25 || s.center.z < camZ - 190) this.respawn(s, camZ, initial);
+      // 缓慢转向，靠近边界时折返
+      const turn = Math.sin(t * 0.25 + s.seed) * 0.25 * dt;
+      s.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+      if (Math.abs(s.center.x) > 34 && Math.sign(s.dir.x) === Math.sign(s.center.x)) s.dir.x *= -1;
+      s.speed = def.speed * s.speedMul * (1 + boost * 3.5);
+      s.center.addScaledVector(s.dir, s.speed * dt);
+      const gy = groundHeight(s.center.x, s.center.z) + s.yOff;
+      s.center.y += (gy - s.center.y) * Math.min(1, dt * 0.6);
+    }
+
+    const steer = 1 - Math.exp(-dt * 2.2);
+    const turnRate = 1 - Math.exp(-dt * 6);
+    for (let i = 0; i < this.count; i++) {
+      const s = this.schools[this.schoolOf[i]];
+      const i3 = i * 3;
+      const wob = Math.sin(t * 0.6 + i) * 0.35;
+      // 朝鱼群内的目标点游
+      let dx = (s.center.x + off[i3] + wob - pos[i3]) * 1.1 + s.dir.x * s.speed;
+      let dy = (s.center.y + off[i3 + 1] + wob * 0.4 - pos[i3 + 1]) * 1.1;
+      let dz = (s.center.z + off[i3 + 2] - pos[i3 + 2]) * 1.1 + s.dir.z * s.speed;
+
+      // 躲避鼠标射线
+      if (ray) {
+        _v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]).sub(ray.origin);
+        const along = _v.dot(ray.direction);
+        if (along > 0 && along < 45) {
+          _v.addScaledVector(ray.direction, -along); // 垂直于射线的分量
+          const d = _v.length();
+          const R = 2 + along * 0.06;
+          if (d < R && d > 1e-4) {
+            const k = (1 - d / R) * 16 / d;
+            dx += _v.x * k; dy += _v.y * k; dz += _v.z * k;
+          }
+        }
+      }
+
+      vel[i3] += (dx - vel[i3]) * steer;
+      vel[i3 + 1] += (dy - vel[i3 + 1]) * steer;
+      vel[i3 + 2] += (dz - vel[i3 + 2]) * steer;
+      pos[i3] += vel[i3] * dt;
+      pos[i3 + 1] += vel[i3 + 1] * dt;
+      pos[i3 + 2] += vel[i3 + 2] * dt;
+
+      // 朝向：平滑转向游动方向
+      const hs = Math.hypot(vel[i3], vel[i3 + 2]);
+      if (hs > 0.05) {
+        const target = Math.atan2(-vel[i3 + 2], vel[i3]);
+        let diff = target - this.yaw[i];
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        this.yaw[i] += diff * turnRate;
+      }
+      const pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(vel[i3 + 1], hs + 0.001)));
+      _e.set(0, this.yaw[i], pitch);
+      _q.setFromEuler(_e);
+      _v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]);
+      _s.setScalar(this.scale[i]);
+      _m.compose(_v, _q, _s);
+      this.mesh.setMatrixAt(i, _m);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+export function createFishSchools(quality) {
+  const rand = createRandom(31);
+  const group = new THREE.Group();
+  const species = SPECIES.map((def) => {
+    const sp = new Species(def, Math.max(def.school[0], Math.round(quality.fish * def.share)), rand);
+    group.add(sp.mesh);
+    return sp;
+  });
+  let initial = true;
+  return {
+    object: group,
+    update(dt, ctx) {
+      shared.uSwimBoost.value += (ctx.travel.speed01 - shared.uSwimBoost.value) * Math.min(1, dt * 3);
+      species.forEach((sp) => sp.update(dt, ctx, initial));
+      initial = false;
+    },
+  };
+}

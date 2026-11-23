@@ -38,7 +38,8 @@ patchSettings.chroma = quality.chroma;
 const container = document.getElementById('app');
 
 // —— 渲染器 / 场景 / 相机 ——
-const renderer = new THREE.WebGLRenderer({ antialias: quality.tier !== 'low' && !quality.dof, powerPreference: 'high-performance' });
+// 有后期时由后期的多重采样负责抗锯齿，渲染器本身不再开
+const renderer = new THREE.WebGLRenderer({ antialias: quality.tier !== 'low' && !(quality.dof || quality.ao || quality.bloom), powerPreference: 'high-performance' });
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NeutralToneMapping; // 保留高饱和色彩

@@ -1,9 +1,11 @@
-// 后期：景深（远处与极近处模糊，中景清晰）。只在高画质启用
+// 后期：景深（高画质）、环境遮蔽（高画质）、泛光（高/中画质）
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const DofShader = {
   uniforms: {
@@ -58,21 +60,37 @@ class DofPass extends ShaderPass {
   }
 }
 
+// —— 后期参数 ——
+const AO = { radius: 0.8, thickness: 1.5, intensity: 0.9 }; // 环境遮蔽：物体交接处、缝隙变暗，增加体积感
+const BLOOM = { strength: 0.35, radius: 0.5, threshold: 0.88 }; // 泛光：亮处（光斑、阳光、发光水母）微微溢出
+
 export function createPostFX(renderer, scene, camera, quality) {
-  if (!quality.dof) return null;
+  if (!quality.dof && !quality.ao && !quality.bloom) return null;
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
   target.depthTexture = new THREE.DepthTexture(size.x, size.y);
 
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
-  const dof = new DofPass(DofShader);
-  dof.uniforms.uNear.value = camera.near;
-  dof.uniforms.uFar.value = camera.far;
-  composer.addPass(dof);
+
+  let dof = null;
+  if (quality.dof) { // 景深要读取场景深度，必须紧跟在场景渲染之后
+    dof = new DofPass(DofShader);
+    dof.uniforms.uNear.value = camera.near;
+    dof.uniforms.uFar.value = camera.far;
+    composer.addPass(dof);
+  }
+  if (quality.ao) {
+    const gtao = new GTAOPass(scene, camera, size.x, size.y);
+    gtao.updateGtaoMaterial({ radius: AO.radius, thickness: AO.thickness });
+    gtao.blendIntensity = AO.intensity;
+    composer.addPass(gtao);
+  }
+  if (quality.bloom) composer.addPass(new UnrealBloomPass(size.clone(), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
   composer.addPass(new OutputPass());
 
   const sync = () => {
+    if (!dof) return;
     renderer.getDrawingBufferSize(dof.uniforms.uResolution.value);
     dof.uniforms.uMaxBlur.value = 6 * renderer.getPixelRatio();
   };

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, world } from '../core/env.js';
 import { patchMaterial } from '../core/material-patch.js';
+import { applyPbr } from '../core/textures.js';
+import { ROCK_TEXTURE } from './reef.js';
 
 const SHIP_OFFSET = 36; // 沉船放在区域起点后多远（镜头停靠点右前方）
 const SHIP_X = 8; // 沉船横向位置（右侧，避开左侧的站点物件）
@@ -59,8 +61,7 @@ function shipwreck() {
 function rockArch() {
   let geo = new THREE.TorusGeometry(13, 2.6, 12, 48, Math.PI);
   geo.deleteAttribute('normal');
-  geo.deleteAttribute('uv');
-  geo = mergeVertices(geo);
+  geo = mergeVertices(geo); // 保留圆环自带的 uv，用于贴图
   const p = geo.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -72,8 +73,8 @@ function rockArch() {
   }
   geo.computeVertexNormals();
   const mat = patchMaterial(
-    new THREE.MeshStandardMaterial({ color: '#8f8277', roughness: 0.95 }),
-    { key: 'arch', selfLit: 0.03, fragmentColor: 'diffuseColor.rgb *= 0.7 + 0.45 * vnoise(vCWorldPos * 1.5) * vnoise(vCWorldPos * 7.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.5, 0.6), smoothstep(0.7, 0.8, vnoise(vCWorldPos * 3.0)) * 0.3);' },
+    applyPbr(new THREE.MeshStandardMaterial({ color: '#b8aca0' }), ROCK_TEXTURE, 10, 2, 1.6),
+    { key: 'arch', selfLit: 0.03, fragmentColor: 'diffuseColor.rgb *= 1.2 * (0.8 + 0.3 * vnoise(vCWorldPos * 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.5, 0.6), smoothstep(0.7, 0.8, vnoise(vCWorldPos * 3.0)) * 0.25);' },
   );
   return new THREE.Mesh(geo, mat);
 }

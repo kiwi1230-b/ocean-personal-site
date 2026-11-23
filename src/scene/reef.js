@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { groundHeight, depthFactor } from '../core/env.js';
 import { forEachZoneCount, randomZ, pickWeighted } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
+import { applyPbr } from '../core/textures.js';
 import { createRandom } from '../core/random.js';
 import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, rock } from './coral-shapes.js';
 
@@ -41,6 +42,8 @@ const ANEMONE_SWAY = /* glsl */ `
   transformed.x += sin(uTime * 1.6 + ip.x + position.z * 3.0) * 0.12 * b * b;
   transformed.z += cos(uTime * 1.3 + ip.z + position.x * 3.0) * 0.12 * b * b;
 `;
+
+export const ROCK_TEXTURE = 'coral_ground_02'; // 礁石与岩拱共用的珊瑚岩贴图
 
 // 珊瑚种类；各区域出现哪些、比例多少由 core/zones.js 的 coralTypes 决定
 const TYPES = [
@@ -108,8 +111,8 @@ export function createReef(quality) {
 
   // 礁石：两侧更大更密，形成礁壁
   const rockMat = patchMaterial(
-    new THREE.MeshStandardMaterial({ roughness: 0.95 }),
-    { key: 'rock', selfLit: 0.03, fragmentColor: 'diffuseColor.rgb *= 0.75 + 0.4 * vnoise(vCWorldPos * 3.0) * vnoise(vCWorldPos * 11.0);' },
+    applyPbr(new THREE.MeshStandardMaterial(), ROCK_TEXTURE, 1, 1, 1.6),
+    { key: 'rock', selfLit: 0.03, fragmentColor: 'diffuseColor.rgb *= 1.3 * (0.8 + 0.3 * vnoise(vCWorldPos * 0.8));' },
   );
   const rockList = [];
   forEachZoneCount(quality.rocks, 'rocks', (zone, count) => {

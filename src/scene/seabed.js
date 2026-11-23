@@ -3,22 +3,25 @@ import * as THREE from 'three';
 import { groundHeight, world } from '../core/env.js';
 import { zoneColor } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
+import { applyPbr } from '../core/textures.js';
 
 const WIDTH = 140;
 const BEHIND = 60; // 起点后方多铺的长度
 const BEYOND = 120; // 终点前方多铺的长度
 const REF_LENGTH = 960; // quality.terrain 的分段数是按这个长度设定的
 
-// 沙纹（水流冲刷出的细长波纹）+ 细沙粒
+const TILE = 5; // 沙子贴图每块覆盖多少世界单位
+const SAND_TEXTURE = 'coast_sand_01';
+const TEXTURE_MEAN = 0.42; // 贴图的平均亮度，用来把明暗细节归一化
+const DETAIL = 0.55; // 贴图明暗细节的强度（0 = 纯区域沙色，1 = 完全按贴图明暗）
+
+// 颜色用区域沙色（白沙），只借用贴图的明暗细节；再叠加大尺度沙纹
 const SAND_DETAIL = /* glsl */ `
 {
   vec3 wp = vCWorldPos;
-  float warp = vnoise(wp * 0.35) * 4.0;
-  float ripple = sin(wp.x * 2.4 + wp.z * 0.5 + warp);
-  float grain = vnoise(wp * 38.0) - 0.5;
-  float speck = step(0.93, vnoise(wp * 21.0));
-  diffuseColor.rgb *= 0.94 + 0.045 * ripple + 0.08 * grain;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.56, 0.5), speck * 0.25);
+  float lum = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)) / ${TEXTURE_MEAN.toFixed(2)};
+  float ripple = sin(wp.x * 0.9 + wp.z * 0.25 + vnoise(wp * 0.2) * 4.0);
+  diffuseColor.rgb = vColor.rgb * mix(1.0, lum, ${DETAIL.toFixed(2)}) * (0.95 + 0.05 * ripple);
 }
 `;
 
@@ -57,7 +60,7 @@ export function createSeabed(quality) {
   geo.computeVertexNormals();
 
   const material = patchMaterial(
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }),
+    applyPbr(new THREE.MeshStandardMaterial({ vertexColors: true }), SAND_TEXTURE, WIDTH / TILE, length / TILE, 1.4),
     { key: 'seabed', selfLit: 0.02, fragmentColor: SAND_DETAIL },
   );
   const mesh = new THREE.Mesh(geo, material);

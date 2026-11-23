@@ -146,8 +146,7 @@ export function rock(seed) {
   const rand = createRandom(seed);
   let g = new THREE.DodecahedronGeometry(1, 2);
   g.deleteAttribute('normal');
-  g.deleteAttribute('uv');
-  g = mergeVertices(g);
+  g = mergeVertices(withSphericalUv(g)); // 先生成 uv 再合并顶点，接缝处保持分开
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   const a = rand.range(1, 3);
@@ -159,5 +158,20 @@ export function rock(seed) {
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
+  return g;
+}
+
+// 按球面投影生成贴图坐标（岩石、岩拱这类没有 uv 的几何体用；需在合并顶点之前调用）
+export function withSphericalUv(g, scale = 1) {
+  const p = g.attributes.position;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    uv[i * 2] = (Math.atan2(z, x) / (Math.PI * 2) + 0.5) * 3 * scale;
+    uv[i * 2 + 1] = (Math.atan2(y, Math.hypot(x, z)) / Math.PI + 0.5) * 1.5 * scale;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }

@@ -2,9 +2,9 @@
 // 可用网址参数强制指定：?quality=high | medium | low
 
 const PRESETS = {
-  high: { pixelRatio: 2, fish: 700, coral: 1800, grass: 3500, particles: 3000, bubbles: 500, terrain: [160, 560], godrays: 16, rocks: 220, starfish: 160, crabs: 14, shadows: 2048, dof: true, chroma: true },
-  medium: { pixelRatio: 1.5, fish: 400, coral: 1100, grass: 2000, particles: 1800, bubbles: 300, terrain: [110, 380], godrays: 11, rocks: 140, starfish: 100, crabs: 10, shadows: 1024, dof: false, chroma: true },
-  low: { pixelRatio: 1, fish: 200, coral: 600, grass: 1000, particles: 900, bubbles: 180, terrain: [70, 240], godrays: 7, rocks: 80, starfish: 60, crabs: 6, shadows: 0, dof: false, chroma: false },
+  high: { pixelRatio: 2, fish: 700, coral: 1800, grass: 3500, particles: 3000, bubbles: 500, terrain: [160, 560], godrays: 16, rocks: 220, starfish: 160, crabs: 14, shadows: 2048, dof: true, ao: true, bloom: true, chroma: true },
+  medium: { pixelRatio: 1.5, fish: 400, coral: 1100, grass: 2000, particles: 1800, bubbles: 300, terrain: [110, 380], godrays: 11, rocks: 140, starfish: 100, crabs: 10, shadows: 1024, dof: false, ao: false, bloom: true, chroma: true },
+  low: { pixelRatio: 1, fish: 200, coral: 600, grass: 1000, particles: 900, bubbles: 180, terrain: [70, 240], godrays: 7, rocks: 80, starfish: 60, crabs: 6, shadows: 0, dof: false, ao: false, bloom: false, chroma: false },
 };
 
 export function detectQuality() {
@@ -22,6 +22,8 @@ export function detectQuality() {
   const preset = { ...PRESETS[tier] };
   if (params.get('dof') === '0') preset.dof = false; // ?dof=0 关闭景深
   if (params.get('shadows') === '0') preset.shadows = 0; // ?shadows=0 关闭阴影
+  if (params.get('ao') === '0') preset.ao = false; // ?ao=0 关闭环境遮蔽
+  if (params.get('bloom') === '0') preset.bloom = false; // ?bloom=0 关闭泛光
   return {
     tier,
     ...preset,

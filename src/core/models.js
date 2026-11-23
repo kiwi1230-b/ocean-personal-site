@@ -41,9 +41,20 @@ export const MODEL_SLOTS = {
 };
 
 const loaded = new Map(); // 槽位名 → { scene, animations }
+const listeners = new Map(); // 槽位名 → 模型加载完成后要执行的回调
 
-/** 启动时调用一次：读取清单并加载所有模型。清单不存在或某个模型失败都不影响网站运行 */
-export async function loadModels() {
+/** 某个槽位的模型可用时执行 fn（已加载则立即执行） */
+export function onModelReady(slot, fn) {
+  if (loaded.has(slot)) fn();
+  else listeners.set(slot, [...(listeners.get(slot) || []), fn]);
+}
+
+/**
+ * 启动时调用一次，不需要等待：场景先用代码生成的版本显示，模型在后台下载，到了就自动替换。
+ * 低画质设备不加载模型（省流量、省性能）。清单不存在或某个模型失败都不影响网站运行
+ */
+export async function loadModels(quality) {
+  if (quality?.tier === 'low') return;
   let manifest = {};
   try {
     const res = await fetch('/models/models.json');
@@ -57,6 +68,8 @@ export async function loadModels() {
       const gltf = await loader.loadAsync(`/models/${entry.file}`);
       normalize(gltf.scene, MODEL_SLOTS[slot], entry);
       loaded.set(slot, { scene: gltf.scene, animations: gltf.animations });
+      (listeners.get(slot) || []).forEach((fn) => fn());
+      listeners.delete(slot);
     } catch (err) {
       console.warn(`模型 ${slot}（${entry.file}）加载失败，使用代码生成的版本`, err);
     }
@@ -122,6 +135,19 @@ export function instantiateModel(slot) {
   return { object, mixer };
 }
 
+/**
+ * 单个物体（海龟、蝠鲼、沉船）的"后到替换"：模型可用时，清空 group 里的代码生成版本，换上模型
+ * @param {Function} [onSwap] ({ object, mixer }) => 替换后的回调
+ */
+export function swapGroupWhenReady(slot, group, onSwap) {
+  onModelReady(slot, () => {
+    const model = instantiateModel(slot);
+    group.clear();
+    group.add(model.object);
+    onSwap?.(model);
+  });
+}
+
 /** 对一个材质或材质数组逐个执行 fn（例如给模型材质注入焦散、摆尾） */
 export function eachMaterial(material, fn) {
   return Array.isArray(material) ? material.map(fn) : fn(material, 0);
@@ -139,4 +165,39 @@ export function modelOrFallback(slot, makeGeometry, makeMaterial, patch) {
   const model = modelGeometry(slot);
   const material = eachMaterial(model?.material ?? makeMaterial(), (m, i) => patch(m, `${slot}-${i}`));
   return { geometry: model?.geometry ?? makeGeometry(), material, isModel: !!model };
+}
+
+/** 替换为模型后，把所有实例颜色设为白色，让模型显示自己的贴图原色 */
+export function whitenInstances(mesh) {
+  if (!mesh.instanceColor) return;
+  const white = new THREE.Color('#ffffff');
+  for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, white);
+  mesh.instanceColor.needsUpdate = true;
+}
+
+/**
+ * 创建"模型到了自动替换"的实例化网格：先用 build() 的结果（模型没到时是代码生成的版本）创建，
+ * 模型下载完成后再调用 build() 换上模型的几何与材质，保留每个实例的位置、颜色和自定义实例属性
+ * @param {Function} build    () => modelOrFallback(...) 的结果
+ * @param {number} count      实例数量
+ * @param {Function} [onSwap] (mesh) => 替换完成后的回调，例如把实例颜色调成白色以显示模型原色
+ * @returns {{ mesh: THREE.InstancedMesh, isModel: boolean }}
+ */
+export function createInstancedWithModel(slot, build, count, onSwap) {
+  const first = build();
+  const mesh = new THREE.InstancedMesh(first.geometry, first.material, count);
+  if (!first.isModel) {
+    onModelReady(slot, () => {
+      const next = build();
+      for (const [key, attr] of Object.entries(mesh.geometry.attributes)) {
+        if (attr.isInstancedBufferAttribute) next.geometry.setAttribute(key, attr);
+      }
+      mesh.geometry.dispose();
+      mesh.geometry = next.geometry;
+      mesh.material = next.material;
+      if (mesh.boundingSphere) mesh.computeBoundingSphere(); // 形状变了，重新计算视锥剔除范围
+      onSwap?.(mesh);
+    });
+  }
+  return { mesh, isModel: first.isModel };
 }

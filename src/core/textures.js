@@ -1,4 +1,4 @@
-// PBR 贴图加载：public/textures/<id>/ 下的 diff（颜色）、nor_gl（凹凸）、arm（环境遮蔽/粗糙度/金属度）
+// PBR 贴图加载（WebP，由 npm run textures 从 textures-src/ 生成）：public/textures/<id>/ 下的 diff（颜色）、nor_gl（凹凸）、arm（环境遮蔽/粗糙度/金属度）
 // 来源与协议登记在 public/textures/CREDITS.md
 import * as THREE from 'three';
 
@@ -17,10 +17,10 @@ function load(url, srgb) {
 export function pbrSet(id) {
   if (!cache.has(id)) {
     const base = `/textures/${id}/${id}`;
-    const arm = load(`${base}_arm_1k.jpg`, false);
+    const arm = load(`${base}_arm_1k.webp`, false);
     cache.set(id, {
-      map: load(`${base}_diff_1k.jpg`, true),
-      normalMap: load(`${base}_nor_gl_1k.jpg`, false),
+      map: load(`${base}_diff_1k.webp`, true),
+      normalMap: load(`${base}_nor_gl_1k.webp`, false),
       roughnessMap: arm, // G 通道 = 粗糙度
       aoMap: arm, // R 通道 = 环境遮蔽
     });

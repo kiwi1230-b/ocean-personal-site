@@ -22,6 +22,8 @@ npm install      # 安装依赖
 npm run dev      # 本地开发服务器
 npm run build    # 打包到 dist/
 npm run preview  # 预览打包结果
+npm run models   # 压缩 models-src/ 里的模型到 public/models/
+npm run textures # 把 textures-src/ 里的贴图转成 WebP 到 public/textures/
 ```
 
 ## 3. 目录结构（约定）
@@ -40,8 +42,11 @@ content/               # ★ 站主唯一需要编辑的地方（JSON / Markdown
   sections/*.json      # 每个一级板块一个文件
   posts/*.md           # 博客文章
 public/
-  models/              # 3D 模型（.glb）+ models.json 登记表，来源登记在 CREDITS.md；规范见 docs/模型制作规范.md
-  textures/            # PBR 贴图（Poly Haven CC0）
+  models/              # 压缩后的 3D 模型（由 npm run models 生成）+ models.json 登记表 + CREDITS.md；规范见 docs/模型制作规范.md
+  textures/            # WebP 贴图（由 npm run textures 生成）
+models-src/            # 原始模型（不发布），npm run models 压缩到 public/models
+textures-src/          # 原始贴图（不发布），npm run textures 转为 WebP
+scripts/               # 资源压缩脚本
   audio/  images/
 docs/                  # 需求、进度、决策等文档
 ```

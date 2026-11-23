@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { Wanderer } from './wanderer.js';
-import { instantiateModel } from '../core/models.js';
+import { swapGroupWhenReady } from '../core/models.js';
 
 function shellTexture() {
   const c = document.createElement('canvas');
@@ -69,9 +69,9 @@ export function createTurtles(count = 2) {
   const rand = createRandom(404);
   const root = new THREE.Group();
   const turtles = Array.from({ length: count }, () => {
-    // 有外部模型就用模型（自带动画则播放），否则用代码生成的海龟
-    const model = instantiateModel('turtle');
-    const t = model ? { group: new THREE.Group().add(model.object), mixer: model.mixer } : buildTurtle();
+    // 先用代码生成的海龟；模型下载完成后替换（模型自带动画则播放，不再用代码划鳍）
+    const t = buildTurtle();
+    swapGroupWhenReady('turtle', t.group, (model) => { t.fins = null; t.mixer = model.mixer; });
     t.group.scale.setScalar(rand.range(0.9, 1.2));
     root.add(t.group);
     t.wander = new Wanderer(t.group, { kind: 'turtle', rand, speed: 1.1, height: [3, 7], ahead: [25, 70], spreadX: 14 });

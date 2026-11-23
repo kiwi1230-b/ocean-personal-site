@@ -4,7 +4,7 @@ import { groundHeight, depthFactor } from '../core/env.js';
 import { forEachZoneCount, randomZ, pickWeighted } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
-import { modelOrFallback } from '../core/models.js';
+import { modelOrFallback, createInstancedWithModel } from '../core/models.js';
 import { createRandom } from '../core/random.js';
 import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, rock } from './coral-shapes.js';
 
@@ -47,6 +47,16 @@ const ANEMONE_SWAY = /* glsl */ `
 export const ROCK_TEXTURE = 'coral_ground_02'; // 礁石与岩拱共用的珊瑚岩贴图
 const MODEL_TINT = 0.7; // 使用外部模型时，色板颜色向白色靠拢的比例（越大越接近模型原色）
 const WHITE = new THREE.Color('#ffffff');
+
+// 模型下载完成替换后：把已有的色板颜色向白色靠拢，让模型贴图颜色显出来
+function tintTowardModel(mesh) {
+  const c = new THREE.Color();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getColorAt(i, c);
+    mesh.setColorAt(i, c.lerp(WHITE, MODEL_TINT));
+  }
+  mesh.instanceColor.needsUpdate = true;
+}
 
 // 珊瑚种类；各区域出现哪些、比例多少由 core/zones.js 的 coralTypes 决定
 const TYPES = [
@@ -91,7 +101,7 @@ export function createReef(quality) {
     const list = placements.get(type.name);
     if (!list.length) continue;
     // 有外部模型就用模型，否则用代码生成的形状；都注入焦散、渐变与（海葵的）摆动
-    const { geometry, material, isModel } = modelOrFallback(
+    const { mesh, isModel } = createInstancedWithModel(type.name, () => modelOrFallback(
       type.name,
       type.geo,
       () => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
@@ -99,8 +109,7 @@ export function createReef(quality) {
         m.side = THREE.DoubleSide;
         return patchMaterial(m, { key: `reef-${key}`, selfLit: 0.08, vertexHead: CORAL_VERT, vertexTransform: type.sway ? ANEMONE_SWAY : CORAL_TRANSFORM, fragmentHead: CORAL_VERT, fragmentColor: CORAL_COLOR });
       },
-    );
-    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+    ), list.length, tintTowardModel);
     list.forEach((p, i) => {
       const s = rand.range(type.scale[0], type.scale[1]);
       dummy.position.set(p.x, groundHeight(p.x, p.z) - 0.08, p.z);

@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from '../core/env.js';
 import { forEachZoneCount, randomZ, zoneAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
-import { modelOrFallback } from '../core/models.js';
+import { modelOrFallback, createInstancedWithModel, whitenInstances } from '../core/models.js';
 import { createRandom } from '../core/random.js';
 
 function crabGeometry() {
@@ -67,9 +67,10 @@ export function createCritters(quality) {
   forEachZoneCount(quality.starfish, 'starfish', (zone, count) => {
     for (let i = 0; i < count; i++) starList.push({ x: rand.sign() * rand.range(1, 20), z: randomZ(zone, rand) });
   });
-  const star = modelOrFallback('starfish', starGeometry, () => new THREE.MeshStandardMaterial({ roughness: 0.85 }),
-    (m, key) => patchMaterial(m, { key, selfLit: 0.12, fragmentColor: 'diffuseColor.rgb *= 0.8 + 0.35 * step(0.6, vnoise(vCWorldPos * 40.0));' }));
-  const stars = new THREE.InstancedMesh(star.geometry, star.material, Math.max(1, starList.length));
+  const star = createInstancedWithModel('starfish', () => modelOrFallback('starfish', starGeometry, () => new THREE.MeshStandardMaterial({ roughness: 0.85 }),
+    (m, key) => patchMaterial(m, { key, selfLit: 0.12, fragmentColor: 'diffuseColor.rgb *= 0.8 + 0.35 * step(0.6, vnoise(vCWorldPos * 40.0));' })),
+  Math.max(1, starList.length), whitenInstances);
+  const stars = star.mesh;
   stars.count = starList.length;
   const STAR_COLORS = ['#ff6a3d', '#e8453c', '#3b6dff', '#ff9a3d', '#c0459a', '#f2c14e'];
   for (let i = 0; i < starList.length; i++) {
@@ -87,9 +88,10 @@ export function createCritters(quality) {
   group.add(stars);
 
   // —— 螃蟹（横向走动，在镜头前方循环出现）——
-  const crab = modelOrFallback('crab', crabGeometry, () => new THREE.MeshStandardMaterial({ roughness: 0.6 }),
-    (m, key) => patchMaterial(m, { key, selfLit: 0.14, vertexTransform: CRAB_LEGS }));
-  const crabs = new THREE.InstancedMesh(crab.geometry, crab.material, quality.crabs);
+  const crab = createInstancedWithModel('crab', () => modelOrFallback('crab', crabGeometry, () => new THREE.MeshStandardMaterial({ roughness: 0.6 }),
+    (m, key) => patchMaterial(m, { key, selfLit: 0.14, vertexTransform: CRAB_LEGS })),
+  quality.crabs, whitenInstances);
+  const crabs = crab.mesh;
   crabs.frustumCulled = false;
   crabs.castShadow = true;
   const CRAB_COLORS = ['#e8452c', '#ff6a2a', '#d93a3a', '#f08a3c'];

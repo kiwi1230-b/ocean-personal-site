@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from '../core/env.js';
 import { world, randomZ } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
-import { modelOrFallback } from '../core/models.js';
+import { modelOrFallback, createInstancedWithModel, whitenInstances } from '../core/models.js';
 import { createRandom } from '../core/random.js';
 
 const PER_ZONE = 6; // seahorse 密度为 1 的区域放几只
@@ -50,7 +50,7 @@ export function createSeahorses() {
     return { x, z, y: groundHeight(x, z) + rand.range(0.8, 2.8), s: rand.range(SIZE[0], SIZE[1]), phase: rand() * 6.28, yaw: rand() * Math.PI * 2 };
   }));
 
-  const { geometry, material, isModel } = modelOrFallback(
+  const { mesh, isModel } = createInstancedWithModel('seahorse', () => modelOrFallback(
     'seahorse',
     seahorseGeometry,
     () => new THREE.MeshStandardMaterial({ roughness: 0.55 }),
@@ -58,8 +58,7 @@ export function createSeahorses() {
       m.side = THREE.DoubleSide;
       return patchMaterial(m, { key, selfLit: 0.18, fragmentColor: SPECKLE });
     },
-  );
-  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, spots.length));
+  ), Math.max(1, spots.length), whitenInstances);
   mesh.count = spots.length;
   mesh.castShadow = true;
   mesh.frustumCulled = false;

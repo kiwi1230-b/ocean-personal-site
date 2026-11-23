@@ -11,6 +11,7 @@
 - 贴图：`core/textures.js` 加载 Poly Haven CC0 贴图（`public/textures/`，来源登记在 CREDITS.md）。沙床用 coast_sand_01 的明暗与法线细节，颜色仍取区域沙色；礁石和岩拱用 coral_ground_02（岩石用球面 uv：`coral-shapes.js` 的 `withSphericalUv`）
 - 后期（`core/postfx.js`）：高画质 = 景深 + GTAO 环境遮蔽 + 泛光；中画质 = 泛光；参数在文件顶部；网址 `?ao=0`、`?bloom=0` 可关闭
 - 修复：开启泛光时，镜头前进过程中偶发整屏变成纯色。原因是某个像素出现 NaN/无穷大，被泛光的模糊扩散到全屏；在泛光前加了清理无效像素的 SanitizeShader（`core/postfx.js`），并把气泡、水母雾效里的 `pow(x, 2.0)` 改为 `x * x`
+- 加载优化（2026-11-23）：模型改为后台加载、草模先显示、到了自动替换（`models.js` 的 `onModelReady` / `createInstancedWithModel` / `swapGroupWhenReady`），低画质不加载模型；原始模型放 `models-src/`，`npm run models` 压缩（小丑鱼 576KB→82KB）；原始贴图放 `textures-src/`，`npm run textures` 转 WebP（4.9MB→1.9MB）。打包后总体积约 2.9MB
 - 修复：光束边缘黑线——GTAO 把半透明面片当实心物体算遮蔽；改为 `SolidOnlyGTAOPass`，跳过透明材质和 `userData.noAO` 的物体；气泡亮度封顶，避免被泛光放大成光团
 - 第一个真实模型：`public/models/clownfish.glb`（Tripo 生成，原始文件鱼头朝 -Z，登记时用 `rotateY: -90` 修正）
 - 模型系统（`core/models.js`）：启动时读取 `public/models/models.json`，用 GLTFLoader（支持 meshopt）加载，按 `MODEL_SLOTS` 统一朝向和尺寸。`modelOrFallback()` 提供“有模型用模型、否则用代码生成”的统一写法，已接入鱼群、珊瑚、海马、螃蟹、海星；`instantiateModel()` 用于海龟、蝠鲼、沉船（有动画时播放第一个动画）。已用临时测试模型验证整条流程
@@ -86,6 +87,7 @@
 | 2026-11-23 | 新增依赖 `marked` 渲染 Markdown | 体积小、成熟；内容为站主本人撰写，不做额外清洗 |
 | 2026-11-23 | 内容在构建时打包（import.meta.glob），不在运行时请求 | 纯静态部署即可，改内容后 Vite 自动热更新 |
 | 2026-11-23 | 用 hash 路由（#/a/b/c） | 静态托管无需服务器重写规则，链接可分享 |
+| 2026-11-23 | 开发依赖 `@gltf-transform/cli`、`sharp` | 模型 meshopt 压缩与贴图 WebP 转换；只在开发时使用，不进入网站代码 |
 
 ## 工作日志
 ### 2026-11-23 · Claude Code（第七次）

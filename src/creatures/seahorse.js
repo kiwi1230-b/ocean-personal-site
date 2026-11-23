@@ -5,11 +5,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from '../core/env.js';
 import { world, randomZ } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
+import { modelOrFallback } from '../core/models.js';
 import { createRandom } from '../core/random.js';
 
 const PER_ZONE = 6; // seahorse 密度为 1 的区域放几只
 const SIZE = [0.9, 1.4];
 const COLORS = ['#ffb11f', '#ff7a2f', '#f5d547', '#e86a8a'];
+const SPECKLE = 'diffuseColor.rgb *= 0.78 + 0.3 * step(0.45, vnoise(vCWorldPos * 26.0));'; // 身上的小斑点
 
 // 身体：沿 S 形曲线的管子，按"尾细—腹粗—颈细"重新缩放每一圈的半径
 function seahorseGeometry() {
@@ -48,16 +50,21 @@ export function createSeahorses() {
     return { x, z, y: groundHeight(x, z) + rand.range(0.8, 2.8), s: rand.range(SIZE[0], SIZE[1]), phase: rand() * 6.28, yaw: rand() * Math.PI * 2 };
   }));
 
-  const material = patchMaterial(
-    new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide }),
-    { key: 'seahorse', selfLit: 0.18, fragmentColor: 'diffuseColor.rgb *= 0.78 + 0.3 * step(0.45, vnoise(vCWorldPos * 26.0));' },
+  const { geometry, material, isModel } = modelOrFallback(
+    'seahorse',
+    seahorseGeometry,
+    () => new THREE.MeshStandardMaterial({ roughness: 0.55 }),
+    (m, key) => {
+      m.side = THREE.DoubleSide;
+      return patchMaterial(m, { key, selfLit: 0.18, fragmentColor: SPECKLE });
+    },
   );
-  const mesh = new THREE.InstancedMesh(seahorseGeometry(), material, Math.max(1, spots.length));
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, spots.length));
   mesh.count = spots.length;
   mesh.castShadow = true;
   mesh.frustumCulled = false;
   const color = new THREE.Color();
-  spots.forEach((_, i) => mesh.setColorAt(i, color.set(rand.pick(COLORS))));
+  spots.forEach((_, i) => mesh.setColorAt(i, isModel ? color.set('#ffffff') : color.set(rand.pick(COLORS)))); // 模型保留原色
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   const dummy = new THREE.Object3D();
 

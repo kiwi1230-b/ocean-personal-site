@@ -5,6 +5,7 @@ import { groundHeight, world } from '../core/env.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
 import { ROCK_TEXTURE } from './reef.js';
+import { instantiateModel } from '../core/models.js';
 
 const SHIP_OFFSET = 36; // 沉船放在区域起点后多远（镜头停靠点右前方）
 const SHIP_X = 8; // 沉船横向位置（右侧，避开左侧的站点物件）
@@ -81,7 +82,9 @@ function rockArch() {
 
 const PROPS = {
   shipwreck: (zone) => {
-    const ship = shipwreck();
+    const model = instantiateModel('shipwreck'); // 有外部模型就用模型
+    const ship = model ? new THREE.Group().add(model.object) : shipwreck();
+    if (model) ship.rotation.set(0, 0.5, 0.15);
     const z = -(zone.start + SHIP_OFFSET);
     ship.position.set(SHIP_X, groundHeight(SHIP_X, z) - 0.7, z);
     return ship;

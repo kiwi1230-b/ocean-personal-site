@@ -4,6 +4,7 @@ import { groundHeight, depthFactor } from '../core/env.js';
 import { forEachZoneCount, randomZ, pickWeighted } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
+import { modelOrFallback } from '../core/models.js';
 import { createRandom } from '../core/random.js';
 import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, rock } from './coral-shapes.js';
 
@@ -44,6 +45,8 @@ const ANEMONE_SWAY = /* glsl */ `
 `;
 
 export const ROCK_TEXTURE = 'coral_ground_02'; // 礁石与岩拱共用的珊瑚岩贴图
+const MODEL_TINT = 0.7; // 使用外部模型时，色板颜色向白色靠拢的比例（越大越接近模型原色）
+const WHITE = new THREE.Color('#ffffff');
 
 // 珊瑚种类；各区域出现哪些、比例多少由 core/zones.js 的 coralTypes 决定
 const TYPES = [
@@ -87,11 +90,17 @@ export function createReef(quality) {
   for (const type of TYPES) {
     const list = placements.get(type.name);
     if (!list.length) continue;
-    const material = patchMaterial(
-      new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, side: THREE.DoubleSide }),
-      { key: `reef-${type.sway ? 'sway' : 'static'}`, selfLit: 0.08, vertexHead: CORAL_VERT, vertexTransform: type.sway ? ANEMONE_SWAY : CORAL_TRANSFORM, fragmentHead: CORAL_VERT, fragmentColor: CORAL_COLOR },
+    // 有外部模型就用模型，否则用代码生成的形状；都注入焦散、渐变与（海葵的）摆动
+    const { geometry, material, isModel } = modelOrFallback(
+      type.name,
+      type.geo,
+      () => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
+      (m, key) => {
+        m.side = THREE.DoubleSide;
+        return patchMaterial(m, { key: `reef-${key}`, selfLit: 0.08, vertexHead: CORAL_VERT, vertexTransform: type.sway ? ANEMONE_SWAY : CORAL_TRANSFORM, fragmentHead: CORAL_VERT, fragmentColor: CORAL_COLOR });
+      },
     );
-    const mesh = new THREE.InstancedMesh(type.geo(), material, list.length);
+    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
     list.forEach((p, i) => {
       const s = rand.range(type.scale[0], type.scale[1]);
       dummy.position.set(p.x, groundHeight(p.x, p.z) - 0.08, p.z);
@@ -99,7 +108,9 @@ export function createReef(quality) {
       dummy.scale.set(s, s * rand.range(0.85, 1.2), s);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, color.set(rand.pick(type.colors)).offsetHSL(rand.range(-0.025, 0.025), rand.range(-0.1, 0), rand.range(-0.06, 0.04)));
+      color.set(rand.pick(type.colors)).offsetHSL(rand.range(-0.025, 0.025), rand.range(-0.1, 0), rand.range(-0.06, 0.04));
+      if (isModel) color.lerp(WHITE, MODEL_TINT); // 模型自带贴图颜色，只轻微染色
+      mesh.setColorAt(i, color);
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.instanceColor.needsUpdate = true;

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { Wanderer } from './wanderer.js';
+import { instantiateModel } from '../core/models.js';
 
 function shellTexture() {
   const c = document.createElement('canvas');
@@ -68,7 +69,9 @@ export function createTurtles(count = 2) {
   const rand = createRandom(404);
   const root = new THREE.Group();
   const turtles = Array.from({ length: count }, () => {
-    const t = buildTurtle();
+    // 有外部模型就用模型（自带动画则播放），否则用代码生成的海龟
+    const model = instantiateModel('turtle');
+    const t = model ? { group: new THREE.Group().add(model.object), mixer: model.mixer } : buildTurtle();
     t.group.scale.setScalar(rand.range(0.9, 1.2));
     root.add(t.group);
     t.wander = new Wanderer(t.group, { kind: 'turtle', rand, speed: 1.1, height: [3, 7], ahead: [25, 70], spreadX: 14 });
@@ -82,6 +85,10 @@ export function createTurtles(count = 2) {
       for (const t of turtles) {
         const speed = t.wander.update(dt, ctx, time);
         t.phase += dt * (0.9 + speed * 0.35);
+        if (!t.fins) { // 外部模型：用自带动画，游得快时播放得快
+          t.mixer?.update(dt * (0.8 + speed * 0.3));
+          continue;
+        }
         const s = Math.sin(t.phase);
         // 前鳍大幅上下划水并前后扫动，后鳍小幅摆动
         t.fins.fl.rotation.set(s * 0.7, -0.3 + Math.cos(t.phase) * 0.35, 0);

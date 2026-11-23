@@ -26,6 +26,7 @@ import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
 import { createLoader } from './ui/loader.js';
+import { loadModels } from './core/models.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
@@ -77,6 +78,7 @@ const content = loadContent();
 buildZoneLayout(content.sections); // 先算出各区域位置，地形和生物都依赖它
 document.title = content.site.title || document.title;
 const loader = createLoader(content.site);
+await loadModels(); // 先加载 public/models 里的模型（没有就跳过），场景模块会用到
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'));

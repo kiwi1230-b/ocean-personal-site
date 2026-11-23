@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { Wanderer } from './wanderer.js';
+import { instantiateModel } from '../core/models.js';
 
 // 机体沿 x（朝 +x 前进），翼展沿 z
 function mantaGeometry(top) {
@@ -48,7 +49,18 @@ export function createMantas(count = 2) {
   const rand = createRandom(808);
   const root = new THREE.Group();
   const mantas = [];
+  const mixers = [];
   for (let i = 0; i < count; i++) {
+    // 有外部模型就用模型（翅膀扇动靠模型自带动画），否则用代码生成的蝠鲼
+    const model = instantiateModel('manta');
+    if (model) {
+      const g = new THREE.Group().add(model.object);
+      g.scale.setScalar(rand.range(0.85, 1.15));
+      root.add(g);
+      if (model.mixer) mixers.push(model.mixer);
+      mantas.push(new Wanderer(g, { kind: 'manta', rand, speed: 1.6, height: [7, 12], ahead: [30, 80], spreadX: 18 }));
+      continue;
+    }
     const uniforms = { uSeed: { value: rand() * 6 } };
     const opts = { vertexHead: 'uniform float uSeed;', vertexTransform: FLAP, uniforms };
     const top = new THREE.Mesh(mantaGeometry(true), patchMaterial(
@@ -75,6 +87,7 @@ export function createMantas(count = 2) {
         m.update(dt, ctx, ctx.time);
         m.object.rotation.z = Math.sin(ctx.time * 0.3 + m.seed) * 0.08; // 轻微侧倾
       }
+      mixers.forEach((mx) => mx.update(dt * (1 + ctx.travel.speed01)));
     },
   };
 }

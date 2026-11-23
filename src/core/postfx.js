@@ -60,6 +60,20 @@ class DofPass extends ShaderPass {
   }
 }
 
+// 环境遮蔽只该作用于实心物体：光束、气泡、水母等半透明物体和背景穹顶不参与计算，否则会在它们边缘算出黑边
+class SolidOnlyGTAOPass extends GTAOPass {
+  _overrideVisibility() {
+    super._overrideVisibility();
+    this.scene.traverse((o) => {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      if (o.visible && (o.userData.noAO || mats.some((m) => m?.transparent))) {
+        o.visible = false;
+        this._visibilityCache.push(o); // 渲染完后由父类恢复显示
+      }
+    });
+  }
+}
+
 const SanitizeShader = {
   uniforms: { tDiffuse: { value: null } },
   vertexShader: DofShader.vertexShader,
@@ -97,7 +111,7 @@ export function createPostFX(renderer, scene, camera, quality) {
     composer.addPass(dof);
   }
   if (quality.ao) {
-    const gtao = new GTAOPass(scene, camera, size.x, size.y);
+    const gtao = new SolidOnlyGTAOPass(scene, camera, size.x, size.y);
     gtao.updateGtaoMaterial({ radius: AO.radius, thickness: AO.thickness });
     gtao.blendIntensity = AO.intensity;
     composer.addPass(gtao);

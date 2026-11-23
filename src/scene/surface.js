@@ -42,6 +42,7 @@ export function createWaterVolume() {
     }),
   );
   dome.renderOrder = -10;
+  dome.userData.noAO = true; // 背景穹顶不参与环境遮蔽
   dome.frustumCulled = false;
   group.add(dome);
 

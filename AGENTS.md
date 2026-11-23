@@ -40,7 +40,8 @@ content/               # ★ 站主唯一需要编辑的地方（JSON / Markdown
   sections/*.json      # 每个一级板块一个文件
   posts/*.md           # 博客文章
 public/
-  models/              # 3D 模型（.glb），来源与协议登记在 public/models/CREDITS.md
+  models/              # 3D 模型（.glb）+ models.json 登记表，来源登记在 CREDITS.md；规范见 docs/模型制作规范.md
+  textures/            # PBR 贴图（Poly Haven CC0）
   audio/  images/
 docs/                  # 需求、进度、决策等文档
 ```

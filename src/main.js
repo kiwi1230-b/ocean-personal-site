@@ -25,6 +25,7 @@ import { createDepthGauge } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
+import { createLoader } from './ui/loader.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
@@ -74,6 +75,7 @@ if (quality.shadows) {
 const content = loadContent();
 buildZoneLayout(content.sections); // 先算出各区域位置，地形和生物都依赖它
 document.title = content.site.title || document.title;
+const loader = createLoader(content.site);
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'));
@@ -97,6 +99,7 @@ const modules = [
 modules.forEach((m) => scene.add(m.object));
 
 const postfx = createPostFX(renderer, scene, camera, quality);
+loader.waitFor(renderer.compileAsync(scene, camera)); // 预先编译所有着色器，编译完再撤掉加载画面
 
 // —— 输入 ——
 const travel = new Travel(window);
@@ -170,6 +173,7 @@ renderer.setAnimationLoop(() => {
 
   for (const m of modules) m.update?.(dt, ctx);
   gauge.update(travel);
+  loader.tick();
   hero.update(travel, panel.isOpen);
   sound.update(shared.uLight.value, t);
   if (postfx) postfx.render();

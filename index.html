@@ -8,6 +8,12 @@
     <link rel="stylesheet" href="/src/styles/ui.css" />
   </head>
   <body>
+    <!-- 加载画面：写在 HTML 里，脚本还没下载完时就能显示 -->
+    <div id="loader" class="loader" role="status">
+      <div class="loader-bubbles"><span></span><span></span><span></span><span></span><span></span></div>
+      <p class="loader-name"></p>
+      <p class="loader-text">正在潜入…</p>
+    </div>
     <div id="app"></div>
     <div id="labels" class="labels"></div>
     <div id="ui" class="ui"></div>

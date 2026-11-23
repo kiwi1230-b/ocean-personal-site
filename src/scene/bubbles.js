@@ -33,6 +33,13 @@ const material = () => new THREE.ShaderMaterial({
     }`,
 });
 
+// —— 气泡多少，改这里即可 ——
+const VENT_COUNT = 3; // 海底同时存在的气泡口数量
+const VENT_INTERVAL = [6, 12]; // 每个气泡口隔多少秒冒一串
+const STREAM_INTERVAL = [5, 10]; // 视野中随机冒一串的间隔（秒）
+const STREAM_SIZE = [4, 8]; // 每串几颗
+const MOVING_RATE = 6; // 全速游动时每秒迎面零星气泡数（静止时为 0）
+
 export function createBubbles(quality) {
   const rand = createRandom(5);
   const max = quality.bubbles;
@@ -40,10 +47,15 @@ export function createBubbles(quality) {
   mesh.frustumCulled = false;
   mesh.count = 0;
   const bubbles = [];
-  const vents = Array.from({ length: 10 }, () => ({ x: 0, z: 0, timer: 0, ready: false }));
+  const vents = Array.from({ length: VENT_COUNT }, () => ({ x: 0, z: 0, timer: 0, ready: false }));
   const dummy = new THREE.Object3D();
   let ambientTimer = 0;
-  let clusterTimer = 1;
+  let streamTimer = rand.range(2, 4);
+
+  // 从 (x, y, z) 往上冒一串
+  const stream = (x, y, z, size, r0, r1) => {
+    for (let i = 0; i < size; i++) spawn(x + rand.range(-0.12, 0.12), y - i * 0.22, z + rand.range(-0.12, 0.12), rand.range(r0, r1));
+  };
 
   const spawn = (x, y, z, r, rise = 1) => {
     if (bubbles.length >= max) bubbles.shift();
@@ -59,17 +71,15 @@ export function createBubbles(quality) {
   const placeVent = (v, camZ, initial) => {
     v.z = initial ? camZ - rand.range(0, 120) : camZ - rand.range(90, 130);
     v.x = rand.sign() * rand.range(2, 22);
-    v.timer = rand.range(0, 3);
+    v.timer = rand.range(0, VENT_INTERVAL[1]);
   };
 
   return {
     object: mesh,
 
     // 在某点冒一串气泡（点击时调用）
-    burst(point, amount = 16) {
-      for (let i = 0; i < amount; i++) {
-        spawn(point.x + rand.range(-0.25, 0.25), point.y + rand.range(-0.25, 0.25), point.z + rand.range(-0.25, 0.25), rand.range(0.03, 0.12), 1.4);
-      }
+    burst(point, amount = 8) {
+      stream(point.x, point.y, point.z, amount, 0.03, 0.1);
     },
 
     update(dt, ctx) {
@@ -82,28 +92,23 @@ export function createBubbles(quality) {
         if (v.z > cam.z + 8) placeVent(v, cam.z, false);
         v.timer -= dt;
         if (v.timer <= 0) {
-          const y = groundHeight(v.x, v.z) + 0.2;
-          for (let i = 0; i < rand.int(3, 7); i++) spawn(v.x + rand.range(-0.1, 0.1), y - i * 0.25, v.z, rand.range(0.03, 0.09));
-          v.timer = rand.range(1.5, 4);
+          stream(v.x, groundHeight(v.x, v.z) + 0.2, v.z, rand.int(STREAM_SIZE[0], STREAM_SIZE[1]), 0.03, 0.09);
+          v.timer = rand.range(VENT_INTERVAL[0], VENT_INTERVAL[1]);
         }
       }
 
-      // 随机散落的气泡（静止时也有），游动时迎面而来的更多
-      const rate = (7 + ctx.travel.speed01 * 50) * (1 - depthFactor(cam.z) * 0.6);
-      ambientTimer += dt * rate;
-      while (ambientTimer > 1) {
-        ambientTimer -= 1;
-        spawn(cam.x + rand.range(-9, 9), cam.y + rand.range(-5, 3), cam.z - rand.range(3, 22), rand.range(0.02, 0.08));
+      // 偶尔在视野里冒出一串
+      streamTimer -= dt;
+      if (streamTimer <= 0) {
+        streamTimer = rand.range(STREAM_INTERVAL[0], STREAM_INTERVAL[1]);
+        stream(cam.x + rand.range(-6, 6), cam.y + rand.range(-4, 0), cam.z - rand.range(5, 14), rand.int(STREAM_SIZE[0], STREAM_SIZE[1]), 0.04, 0.12);
       }
 
-      // 时不时在视野里随机冒出一小串较大的气泡
-      clusterTimer -= dt;
-      if (clusterTimer <= 0) {
-        clusterTimer = rand.range(0.8, 2.6);
-        const x = cam.x + rand.range(-6, 6);
-        const y = cam.y + rand.range(-4, 1);
-        const z = cam.z - rand.range(4, 14);
-        for (let i = 0; i < rand.int(4, 10); i++) spawn(x + rand.range(-0.15, 0.15), y - i * 0.18, z + rand.range(-0.15, 0.15), rand.range(0.05, 0.16));
+      // 游动时才有零星迎面气泡，增加速度感
+      ambientTimer += dt * MOVING_RATE * ctx.travel.speed01 * (1 - depthFactor(cam.z) * 0.6);
+      while (ambientTimer > 1) {
+        ambientTimer -= 1;
+        spawn(cam.x + rand.range(-9, 9), cam.y + rand.range(-5, 3), cam.z - rand.range(3, 22), rand.range(0.02, 0.06));
       }
 
       // 更新并压缩存活列表

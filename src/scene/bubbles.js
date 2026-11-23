@@ -25,7 +25,8 @@ const material = () => new THREE.ShaderMaterial({
       float rim = pow(clamp(1.0 - dot(vN, vV), 0.0, 1.0), 2.2); // clamp 防止 pow 负数得到 NaN
       float spec = pow(max(dot(reflect(-vV, vN), normalize(vec3(0.3, 1.0, 0.2))), 0.0), 30.0);
       vec3 col = vec3(0.85, 1.0, 1.0) * (rim + spec * 1.6) * (0.35 + 0.65 * uLight);
-      float fog = 1.0 - exp(-pow(vDepth * uFogDensity, 2.0));
+      float fd = vDepth * uFogDensity;
+      float fog = 1.0 - exp(-fd * fd); // 用平方代替 pow，避免负数底产生 NaN
       float a = clamp(rim * 0.85 + spec + 0.06, 0.0, 1.0) * (1.0 - fog);
       gl_FragColor = vec4(mix(col, uFogColor, fog), a);
       #include <tonemapping_fragment>

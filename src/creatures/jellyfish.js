@@ -30,7 +30,8 @@ const bellMaterial = (color) => new THREE.ShaderMaterial({
       float rim = pow(clamp(1.0 - abs(dot(vN, vV)), 0.0, 1.0), 2.0);
       float veins = 0.5 + 0.5 * sin(atan(vN.z, vN.x) * 16.0);
       float a = (0.12 + rim * 0.7 + veins * 0.08) * (0.5 + uGlow * 1.5);
-      float fog = exp(-pow(vDepth * uFogDensity * 0.8, 2.0));
+      float fd = vDepth * uFogDensity * 0.8;
+      float fog = exp(-fd * fd); // 用平方代替 pow，避免负数底产生 NaN
       gl_FragColor = vec4(uColor * a * fog * (0.5 * uLight + uGlow * 1.8), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

@@ -10,6 +10,8 @@
 - 修正之前的错误理解："风格化写实"不等于用代码拼几何体，仍然需要高质量模型；之前取消模型替换是错误的
 - 贴图：`core/textures.js` 加载 Poly Haven CC0 贴图（`public/textures/`，来源登记在 CREDITS.md）。沙床用 coast_sand_01 的明暗与法线细节，颜色仍取区域沙色；礁石和岩拱用 coral_ground_02（岩石用球面 uv：`coral-shapes.js` 的 `withSphericalUv`）
 - 后期（`core/postfx.js`）：高画质 = 景深 + GTAO 环境遮蔽 + 泛光；中画质 = 泛光；参数在文件顶部；网址 `?ao=0`、`?bloom=0` 可关闭
+- 修复：开启泛光时，镜头前进过程中偶发整屏变成纯色。原因是某个像素出现 NaN/无穷大，被泛光的模糊扩散到全屏；在泛光前加了清理无效像素的 SanitizeShader（`core/postfx.js`），并把气泡、水母雾效里的 `pow(x, 2.0)` 改为 `x * x`
+- 第一个真实模型：`public/models/clownfish.glb`（Tripo 生成，原始文件鱼头朝 -Z，登记时用 `rotateY: -90` 修正）
 - 模型系统（`core/models.js`）：启动时读取 `public/models/models.json`，用 GLTFLoader（支持 meshopt）加载，按 `MODEL_SLOTS` 统一朝向和尺寸。`modelOrFallback()` 提供“有模型用模型、否则用代码生成”的统一写法，已接入鱼群、珊瑚、海马、螃蟹、海星；`instantiateModel()` 用于海龟、蝠鲼、沉船（有动画时播放第一个动画）。已用临时测试模型验证整条流程
 
 ## 第三阶段（2026-11-23）

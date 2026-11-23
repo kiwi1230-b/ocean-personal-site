@@ -60,6 +60,22 @@ class DofPass extends ShaderPass {
   }
 }
 
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: DofShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      bool bad = any(isnan(c)) || any(isinf(c));
+      // 无效像素用相邻像素代替，避免出现黑点
+      if (bad) c = texture2D(tDiffuse, vUv + vec2(0.002, 0.0));
+      if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
+      gl_FragColor = min(c, vec4(16.0));
+    }`,
+};
+
 // —— 后期参数 ——
 const AO = { radius: 0.8, thickness: 1.5, intensity: 0.9 }; // 环境遮蔽：物体交接处、缝隙变暗，增加体积感
 const BLOOM = { strength: 0.35, radius: 0.5, threshold: 0.88 }; // 泛光：亮处（光斑、阳光、发光水母）微微溢出
@@ -86,6 +102,8 @@ export function createPostFX(renderer, scene, camera, quality) {
     gtao.blendIntensity = AO.intensity;
     composer.addPass(gtao);
   }
+  // 保护：泛光会把单个无效像素（NaN/无穷大）扩散成整屏纯色，所以先把这类像素清掉、过亮的值压住
+  if (quality.bloom) composer.addPass(new ShaderPass(SanitizeShader));
   if (quality.bloom) composer.addPass(new UnrealBloomPass(size.clone(), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
   composer.addPass(new OutputPass());
 

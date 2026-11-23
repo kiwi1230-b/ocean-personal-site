@@ -24,12 +24,14 @@ const fragmentShader = /* glsl */ `
     float x = vUv.x;
     float edge = smoothstep(0.0, 0.4, x) * smoothstep(1.0, 0.6, x);
     float stripes = 0.55 + 0.45 * sin(x * 17.0 + uSeed * 7.0 + uTime * 0.5) * sin(x * 6.0 - uTime * 0.35 + uSeed);
-    float vertical = pow(vUv.y, 1.4);
+    float vertical = pow(vUv.y, 1.1);
     float flicker = 0.55 + 0.45 * sin(uTime * 0.7 + uSeed * 10.0);
     float near = smoothstep(3.0, 14.0, vDist);
     float far = 1.0 - smoothstep(55.0, 110.0, vDist);
     float a = edge * stripes * vertical * flicker * near * far * uLight * uStrength;
     gl_FragColor = vec4(vec3(0.85, 1.0, 0.9), a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;
 
 export function createGodRays(quality) {
@@ -38,7 +40,7 @@ export function createGodRays(quality) {
   const rays = [];
 
   for (let i = 0; i < quality.godrays; i++) {
-    const width = rand.range(2.5, 7);
+    const width = rand.range(3, 10);
     const geo = new THREE.PlaneGeometry(width, 1, 1, 1).translate(0, -0.5, 0); // 顶部在原点
     const mat = new THREE.ShaderMaterial({
       vertexShader,
@@ -51,7 +53,7 @@ export function createGodRays(quality) {
         uTime: shared.uTime,
         uLight: shared.uLight,
         uSeed: { value: rand() * 10 },
-        uStrength: { value: rand.range(0.18, 0.4) },
+        uStrength: { value: rand.range(0.3, 0.6) },
         uSlant: { value: rand.range(-6, -2) },
       },
     });

@@ -1,9 +1,10 @@
 // 旅程控制：滚轮 / 触摸 / 键盘 → 带惯性的前进速度与位置
 import { TRAVEL_LENGTH } from './env.js';
 
-const MAX_SPEED = 40;
-const DAMPING = 1.8; // 越大停得越快
-const SPEED_FOR_FULL_BOOST = 18; // 达到这个速度时，生物加速效果满格
+const MAX_SPEED = 60;
+const DAMPING = 1.6; // 越大停得越快
+const SPEED_FOR_FULL_BOOST = 26; // 达到这个速度时，生物加速效果满格
+const WHEEL_FORCE = 0.06; // 每单位滚轮增加的速度
 
 export class Travel {
   constructor(target = window) {
@@ -17,14 +18,14 @@ export class Travel {
       let dy = e.deltaY;
       if (e.deltaMode === 1) dy *= 16;
       else if (e.deltaMode === 2) dy *= 800;
-      this.push(Math.max(-200, Math.min(200, dy)) * 0.035);
+      this.push(Math.max(-200, Math.min(200, dy)) * WHEEL_FORCE);
     }, { passive: true });
 
     let lastY = null;
     target.addEventListener('touchstart', (e) => { lastY = e.touches[0].clientY; }, { passive: true });
     target.addEventListener('touchmove', (e) => {
       const y = e.touches[0].clientY;
-      if (lastY !== null) this.push((lastY - y) * 0.12);
+      if (lastY !== null) this.push((lastY - y) * 0.2);
       lastY = y;
     }, { passive: true });
     target.addEventListener('touchend', () => { lastY = null; });

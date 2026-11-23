@@ -1,20 +1,30 @@
-// 给 Three.js 标准材质注入：顶点摆动（鱼尾、海草）、海底焦散光斑、自发光保色
+// 给 Three.js 标准材质注入：顶点动画（鱼尾、海草）、海底焦散光斑（受阴影遮挡）、表面细节、自发光保色
+import * as THREE from 'three';
 import { shared } from './env.js';
-import { CAUSTICS_GLSL } from '../scene/caustics.js';
+import { CAUSTICS_GLSL, NOISE_GLSL } from '../scene/caustics.js';
+
+// 全局设置：由 main.js 根据画质设定
+export const patchSettings = { chroma: true };
+
+// 把方向光的阴影值记下来，让焦散在阴影里也变暗
+const SHADOW_LINE = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/;
 
 /**
  * @param {THREE.MeshStandardMaterial} material
  * @param {object} opts
- * @param {string} opts.key          唯一标识（用于着色器缓存）
- * @param {string} [opts.vertexHead]  顶点着色器头部额外声明
+ * @param {string} opts.key              唯一标识（用于着色器缓存）
+ * @param {string} [opts.vertexHead]     顶点着色器头部额外声明
  * @param {string} [opts.vertexTransform] 修改 transformed（局部坐标）的代码
- * @param {object} [opts.uniforms]   额外 uniform
- * @param {number} [opts.selfLit]    自发光比例，让颜色在蓝色水体中保持鲜艳
- * @param {boolean} [opts.caustics]  是否接收焦散光斑
+ * @param {string} [opts.fragmentHead]   片元着色器头部额外声明
+ * @param {string} [opts.fragmentColor]  修改 diffuseColor 的代码（可用 vCWorldPos、vnoise）
+ * @param {object} [opts.uniforms]       额外 uniform
+ * @param {number} [opts.selfLit]        自发光比例，让颜色在蓝色水体中保持鲜艳
+ * @param {number} [opts.caustics]       焦散强度倍数，0 为关闭
  */
 export function patchMaterial(material, opts) {
-  const { key, vertexHead = '', vertexTransform = '', uniforms = {}, selfLit = 0, caustics = true } = opts;
+  const { key, vertexHead = '', vertexTransform = '', fragmentHead = '', fragmentColor = '', uniforms = {}, selfLit = 0, caustics = 1 } = opts;
   const uSelfLit = { value: selfLit };
+  if (patchSettings.chroma) material.defines = { ...material.defines, CAUSTIC_CHROMA: '' };
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {
@@ -44,6 +54,11 @@ ${vertexTransform}`)
   vCWorldNormal = normalize(mat3(cm) * objectNormal);
 }`);
 
+    const lightsBegin = THREE.ShaderChunk.lights_fragment_begin.replace(
+      SHADOW_LINE,
+      '{ float sh_ = $1; directLight.color *= sh_; cShadow = sh_; }',
+    );
+
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uTime;
@@ -52,16 +67,22 @@ uniform float uCaustic;
 uniform float uSelfLit;
 varying vec3 vCWorldPos;
 varying vec3 vCWorldNormal;
-${CAUSTICS_GLSL}`)
+${CAUSTICS_GLSL}
+${NOISE_GLSL}
+${fragmentHead}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+${fragmentColor}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += diffuseColor.rgb * uSelfLit * (0.25 + 0.75 * uLight);`)
+      .replace('#include <lights_fragment_begin>', `float cShadow = 1.0;
+${lightsBegin}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 ${caustics ? `{
   float facing = clamp(vCWorldNormal.y * 0.8 + 0.25, 0.0, 1.0);
-  float c = caustics(vCWorldPos.xz * 0.22, uTime * 0.6);
-  reflectedLight.directDiffuse += diffuseColor.rgb * c * uCaustic * facing * 1.8;
+  vec3 c = causticsRGB(vCWorldPos.xz * 0.22, uTime * 0.6);
+  reflectedLight.directDiffuse += diffuseColor.rgb * c * uCaustic * facing * (0.25 + 0.75 * cShadow) * ${(2.6 * caustics).toFixed(2)};
 }` : ''}`);
   };
-  material.customProgramCacheKey = () => `patched-${key}`;
+  material.customProgramCacheKey = () => `patched-${key}-${patchSettings.chroma ? 1 : 0}`;
   return material;
 }

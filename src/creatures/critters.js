@@ -1,0 +1,135 @@
+// 海底小生物：横着走的螃蟹、静静躺在沙上的海星
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { groundHeight, depthFactor, TRAVEL_LENGTH } from '../core/env.js';
+import { patchMaterial } from '../core/material-patch.js';
+import { createRandom } from '../core/random.js';
+
+function crabGeometry() {
+  const parts = [];
+  const body = new THREE.SphereGeometry(1, 16, 10);
+  body.scale(0.28, 0.13, 0.36);
+  body.translate(0, 0.16, 0);
+  parts.push(body);
+  // 6 条腿：沿 ±z 两侧向外向下
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      const leg = new THREE.CylinderGeometry(0.018, 0.025, 0.42, 4);
+      leg.rotateX(side * 1.0);
+      leg.translate(-0.12 + k * 0.12, 0.1, side * 0.42);
+      parts.push(leg);
+    }
+    // 钳子
+    const claw = new THREE.SphereGeometry(1, 8, 6);
+    claw.scale(0.12, 0.07, 0.09);
+    claw.translate(0.36, 0.17, side * 0.2);
+    parts.push(claw);
+    const eye = new THREE.CylinderGeometry(0.015, 0.015, 0.12, 4);
+    eye.translate(0.22, 0.3, side * 0.07);
+    parts.push(eye);
+  }
+  return mergeGeometries(parts);
+}
+
+function starGeometry() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i <= 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const r = i % 2 === 0 ? 0.36 : 0.12;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
+  g.rotateX(-Math.PI / 2);
+  g.computeVertexNormals();
+  return g;
+}
+
+const CRAB_LEGS = /* glsl */ `
+  #ifdef USE_INSTANCING
+    vec3 ip = vec3(instanceMatrix[3]);
+  #else
+    vec3 ip = vec3(0.0);
+  #endif
+  if (abs(position.z) > 0.3) transformed.y += sin(uTime * 14.0 + ip.x * 3.0 + position.x * 20.0) * 0.03;
+`;
+
+export function createCritters(quality) {
+  const rand = createRandom(606);
+  const group = new THREE.Group();
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+
+  // —— 海星（静态）——
+  const stars = new THREE.InstancedMesh(starGeometry(), patchMaterial(
+    new THREE.MeshStandardMaterial({ roughness: 0.85 }),
+    { key: 'starfish', selfLit: 0.12, fragmentColor: 'diffuseColor.rgb *= 0.8 + 0.35 * step(0.6, vnoise(vCWorldPos * 40.0));' },
+  ), quality.starfish);
+  const STAR_COLORS = ['#ff6a3d', '#e8453c', '#3b6dff', '#ff9a3d', '#c0459a', '#f2c14e'];
+  for (let i = 0; i < quality.starfish; i++) {
+    let z;
+    do { z = rand.range(-TRAVEL_LENGTH, 30); } while (rand() < depthFactor(z) * 0.8);
+    const x = rand.sign() * rand.range(1, 20);
+    dummy.position.set(x, groundHeight(x, z) + 0.02, z);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(rand.range(0.6, 1.3));
+    dummy.updateMatrix();
+    stars.setMatrixAt(i, dummy.matrix);
+    stars.setColorAt(i, color.set(rand.pick(STAR_COLORS)));
+  }
+  stars.instanceColor.needsUpdate = true;
+  stars.computeBoundingSphere();
+  stars.receiveShadow = true;
+  group.add(stars);
+
+  // —— 螃蟹（横向走动，在镜头前方循环出现）——
+  const crabs = new THREE.InstancedMesh(crabGeometry(), patchMaterial(
+    new THREE.MeshStandardMaterial({ roughness: 0.6 }),
+    { key: 'crab', selfLit: 0.14, vertexTransform: CRAB_LEGS },
+  ), quality.crabs);
+  crabs.frustumCulled = false;
+  crabs.castShadow = true;
+  const CRAB_COLORS = ['#e8452c', '#ff6a2a', '#d93a3a', '#f08a3c'];
+  const crabState = Array.from({ length: quality.crabs }, (_, i) => {
+    crabs.setColorAt(i, color.set(rand.pick(CRAB_COLORS)));
+    return { x: 0, z: 0, yaw: 0, dir: 1, timer: 0, ready: false, s: rand.range(0.8, 1.3) };
+  });
+  crabs.instanceColor.needsUpdate = true;
+  group.add(crabs);
+
+  const placeCrab = (c, camZ, initial) => {
+    c.z = camZ - (initial ? rand.range(6, 70) : rand.range(50, 80));
+    c.x = rand.sign() * rand.range(1, 8);
+    c.yaw = rand() * Math.PI * 2;
+    c.timer = rand.range(1, 3);
+    c.ready = true;
+  };
+
+  return {
+    object: group,
+    update(dt, ctx) {
+      const camZ = ctx.camera.position.z;
+      const boost = 1 + ctx.travel.speed01 * 3;
+      crabState.forEach((c, i) => {
+        if (!c.ready || c.z > camZ + 4) placeCrab(c, camZ, !c.ready);
+        c.timer -= dt;
+        if (c.timer < 0) { // 走走停停、偶尔转向
+          c.dir = rand() < 0.25 ? 0 : rand.sign();
+          if (rand() < 0.3) c.yaw += rand.range(-0.8, 0.8);
+          c.timer = rand.range(0.8, 2.5);
+        }
+        const step = c.dir * 0.5 * boost * dt;
+        // 螃蟹横着走：沿自身 z 轴移动
+        c.x += Math.sin(c.yaw) * step;
+        c.z += Math.cos(c.yaw) * step;
+        const jitter = c.dir ? Math.abs(Math.sin(ctx.time * 16 + i)) * 0.02 : 0;
+        dummy.position.set(c.x, groundHeight(c.x, c.z) + jitter, c.z);
+        dummy.rotation.set(0, c.yaw, 0);
+        dummy.scale.setScalar(c.s);
+        dummy.updateMatrix();
+        crabs.setMatrixAt(i, dummy.matrix);
+      });
+      crabs.instanceMatrix.needsUpdate = true;
+    },
+  };
+}

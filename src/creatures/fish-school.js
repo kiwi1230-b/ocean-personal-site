@@ -10,11 +10,15 @@ import { buildFishGeometry } from './fish-geometry.js';
 import { createFishTexture } from './fish-textures.js';
 
 const SPECIES = [
-  { name: 'clownfish', share: 0.06, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2 },
-  { name: 'blueTang', share: 0.14, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 6], forward: 0.7 },
-  { name: 'yellowTang', share: 0.12, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 5], forward: 0.6 },
-  { name: 'anthias', share: 0.3, body: { length: 0.4, height: 0.16, width: 0.08, tail: 0.16, tailH: 0.18, dorsal: 0.06, profile: 0.6 }, school: [25, 40], speed: 1.6, radius: 4, yOff: [3, 8], forward: 0.75 },
-  { name: 'chromis', share: 0.38, body: { length: 0.32, height: 0.14, width: 0.07, tail: 0.12, tailH: 0.14, dorsal: 0.05, profile: 0.6 }, school: [30, 50], speed: 1.8, radius: 5, yOff: [4, 10], forward: 0.8 },
+  // share：占总数比例；size：整体放大倍数；school：每群条数；yOff：离海底高度；near：在镜头附近出现的概率；forward：顺着前进方向游的概率
+  { name: 'clownfish', share: 0.05, size: 1.9, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
+  { name: 'blueTang', share: 0.12, size: 1.7, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 7], forward: 0.7, near: 0.4 },
+  { name: 'yellowTang', share: 0.1, size: 1.7, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 6], forward: 0.6, near: 0.4 },
+  { name: 'butterfly', share: 0.06, size: 1.6, body: { length: 0.6, height: 0.56, width: 0.1, tail: 0.14, tailH: 0.26, dorsal: 0.14, profile: 0.42 }, school: [2, 4], speed: 0.7, radius: 1.2, yOff: [1.2, 4], forward: 0.4, near: 0.5 },
+  { name: 'parrotfish', share: 0.03, size: 1.5, body: { length: 1.6, height: 0.62, width: 0.34, tail: 0.38, tailH: 0.55, dorsal: 0.1, profile: 0.5 }, school: [1, 3], speed: 0.9, radius: 2, yOff: [1.5, 5], forward: 0.5, near: 0.7 },
+  { name: 'anthias', share: 0.27, size: 1.6, body: { length: 0.4, height: 0.16, width: 0.08, tail: 0.16, tailH: 0.18, dorsal: 0.06, profile: 0.6 }, school: [25, 45], speed: 1.6, radius: 4, yOff: [2.5, 9], forward: 0.75, near: 0.35 },
+  { name: 'chromis', share: 0.33, size: 1.5, body: { length: 0.32, height: 0.14, width: 0.07, tail: 0.12, tailH: 0.14, dorsal: 0.05, profile: 0.6 }, school: [30, 55], speed: 1.8, radius: 5, yOff: [3, 10], forward: 0.8, near: 0.3 },
+  { name: 'shrimp', share: 0.04, size: 1.4, body: { length: 0.36, height: 0.1, width: 0.1, tail: 0.1, tailH: 0.12, dorsal: 0, profile: 0.35 }, school: [3, 6], speed: 0.35, radius: 0.8, yOff: [0.15, 0.5], forward: 0.3, near: 0.4 },
 ];
 
 // 鱼尾摆动：越靠近尾部摆幅越大
@@ -50,6 +54,7 @@ class Species {
 
     this.mesh = new THREE.InstancedMesh(geo, material, count);
     this.mesh.frustumCulled = false;
+    this.mesh.castShadow = true;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
     // 每条鱼的状态
@@ -71,7 +76,7 @@ class Species {
         const r = def.radius * Math.cbrt(rand());
         _v.set(rand.range(-1, 1), rand.range(-0.4, 0.4), rand.range(-1, 1)).normalize().multiplyScalar(r);
         this.off.set([_v.x, _v.y, _v.z], i * 3);
-        this.scale[i] = rand.range(1.3, 1.9);
+        this.scale[i] = def.size * rand.range(0.85, 1.2);
       }
       this.schools.push(s);
     }
@@ -79,8 +84,9 @@ class Species {
 
   respawn(s, camZ, initial) {
     const { def, rand } = this;
-    const z = initial ? camZ + 10 - rand() * 170 : camZ - rand.range(60, 160);
-    const x = rand.range(-32, 32);
+    const z = initial ? camZ + 8 - rand() * 150 : camZ - rand.range(45, 140);
+    // 一部分鱼群出现在镜头附近（近景），其余分布在两侧礁区
+    const x = rand() < def.near ? rand.range(-7, 7) : rand.sign() * rand.range(4, 26);
     s.yOff = rand.range(def.yOff[0], def.yOff[1]);
     s.center.set(x, groundHeight(x, z) + s.yOff, z);
     // 多数鱼群大致朝前方（-z）游，少数随机方向

@@ -1,9 +1,12 @@
 // 入口：组装场景、主循环
 import * as THREE from 'three';
-import { shared, updateEnvironment, baseHeight, CAMERA_HEIGHT, depthFactor } from './core/env.js';
+import { shared, updateEnvironment, depthFactor } from './core/env.js';
 import { detectQuality, createFpsGuard } from './core/quality.js';
+import { patchSettings } from './core/material-patch.js';
 import { Travel } from './core/travel.js';
 import { Pointer } from './core/pointer.js';
+import { createCameraRig } from './core/camera-rig.js';
+import { createPostFX } from './core/postfx.js';
 import { createWaterVolume } from './scene/surface.js';
 import { createSeabed } from './scene/seabed.js';
 import { createReef } from './scene/reef.js';
@@ -13,12 +16,17 @@ import { createParticles } from './scene/particles.js';
 import { createBubbles } from './scene/bubbles.js';
 import { createPlaceholders } from './scene/placeholders.js';
 import { createFishSchools } from './creatures/fish-school.js';
+import { createTurtles } from './creatures/turtle.js';
+import { createMantas } from './creatures/manta.js';
+import { createCritters } from './creatures/critters.js';
+import { createJellyfish } from './creatures/jellyfish.js';
 
 const quality = detectQuality();
+patchSettings.chroma = quality.chroma;
 const container = document.getElementById('app');
 
 // —— 渲染器 / 场景 / 相机 ——
-const renderer = new THREE.WebGLRenderer({ antialias: quality.tier !== 'low', powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: quality.tier !== 'low' && !quality.dof, powerPreference: 'high-performance' });
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NeutralToneMapping; // 保留高饱和色彩
@@ -27,38 +35,59 @@ container.appendChild(renderer.domElement);
 shared.uPixelRatio.value = renderer.getPixelRatio();
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2('#1ec0d6', 0.02);
+scene.fog = new THREE.FogExp2('#0d96d8', 0.0125);
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
 camera.rotation.order = 'YXZ';
 
 const lights = {
-  hemi: new THREE.HemisphereLight('#c4f8ff', '#f0cf96', 1.6),
+  hemi: new THREE.HemisphereLight('#bfefff', '#f2e6cc', 1.35),
   sun: new THREE.DirectionalLight('#fff3d6', 2.4),
 };
 scene.add(lights.hemi, lights.sun, lights.sun.target);
 
+// 阴影：太阳光的阴影相机跟着镜头前方移动
+if (quality.shadows) {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const { sun } = lights;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(quality.shadows, quality.shadows);
+  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 180 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.04;
+  sun.shadow.intensity = 0.6; // 水下的阴影柔和偏淡
+}
+
 // —— 场景模块：每个模块返回 { object, update? } ——
 const water = createWaterVolume();
-lights.sun.position.copy(water.sunDir).multiplyScalar(50);
 const bubbles = createBubbles(quality);
 const placeholders = createPlaceholders();
+placeholders.object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 const modules = [
   water,
   createSeabed(quality),
   createReef(quality),
   createSeagrass(quality),
+  createCritters(quality),
   createGodRays(quality),
   createParticles(quality),
   createFishSchools(quality),
+  createTurtles(2),
+  createMantas(2),
+  createJellyfish(quality.tier === 'low' ? 8 : 16),
   bubbles,
   placeholders,
 ];
 modules.forEach((m) => scene.add(m.object));
 
+const postfx = createPostFX(renderer, scene, camera, quality);
+
 // —— 输入 ——
 const travel = new Travel(window);
 const pointer = new Pointer(renderer.domElement);
-const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion };
+const rig = createCameraRig(camera, travel, pointer, quality);
+const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion, time: 0 };
 
 const hint = document.getElementById('hint');
 travel.onInput(() => hint.classList.add('is-hidden'));
@@ -87,48 +116,48 @@ debugEl.hidden = !quality.debug;
 if (quality.debug) window.__ocean = { travel, camera, scene, renderer }; // 方便调试：__ocean.travel.flyTo(600)
 const fpsGuard = createFpsGuard(renderer, quality);
 
-// —— 镜头 ——
-function updateCamera(t) {
-  const z = travel.z;
-  const bob = quality.reducedMotion ? 0 : Math.sin(t * 0.5) * 0.25;
-  camera.position.set(0, baseHeight(z) + CAMERA_HEIGHT + bob, z);
-  // 下潜时镜头随坡度低头
-  const slope = (baseHeight(z - 6) - baseHeight(z + 6)) / 12;
-  const pitch = -0.06 + Math.atan(slope) * 0.9;
-  const parallax = quality.reducedMotion ? 0.3 : 1;
-  camera.rotation.y = -pointer.smooth.x * 0.12 * parallax;
-  camera.rotation.x = pitch + pointer.smooth.y * 0.07 * parallax;
-}
-
-window.addEventListener('resize', () => {
+function resize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  postfx?.setSize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', resize);
 
 // —— 主循环 ——
 let last = performance.now();
+let lastPixelRatio = renderer.getPixelRatio();
+const sunTarget = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   const now = performance.now();
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   shared.uTime.value += dt;
   const t = shared.uTime.value;
+  ctx.time = t;
 
   travel.update(dt);
   updateEnvironment(travel.z, scene, lights);
   pointer.update(dt, camera);
-  updateCamera(t);
+  rig.update(dt, t);
   camera.updateMatrixWorld();
-  lights.sun.target.position.copy(camera.position);
-  lights.sun.position.copy(camera.position).addScaledVector(water.sunDir, 50);
+
+  // 太阳与阴影相机对准镜头前方 20 个单位处
+  sunTarget.set(camera.position.x, camera.position.y - 6, camera.position.z - 20);
+  lights.sun.target.position.copy(sunTarget);
+  lights.sun.position.copy(sunTarget).addScaledVector(water.sunDir, 80);
 
   for (const m of modules) m.update?.(dt, ctx);
-  renderer.render(scene, camera);
+  if (postfx) postfx.render();
+  else renderer.render(scene, camera);
 
   fpsGuard.update(dt);
-  shared.uPixelRatio.value = renderer.getPixelRatio();
+  if (renderer.getPixelRatio() !== lastPixelRatio) {
+    lastPixelRatio = renderer.getPixelRatio();
+    resize();
+  }
+  shared.uPixelRatio.value = lastPixelRatio;
   if (quality.debug) {
-    debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${renderer.getPixelRatio()}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
+    debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${lastPixelRatio}  景深 ${postfx ? '开' : '关'}  阴影 ${quality.shadows || '关'}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
   }
 });

@@ -45,10 +45,10 @@ export function groundHeight(x, z) {
   return h + baseHeight(z);
 }
 
-// 三段水色：浅海松石绿 → 中层湛蓝 → 深海藏青
-const FOG_SHALLOW = new THREE.Color('#1ec0d6');
-const FOG_MID = new THREE.Color('#0a78b5');
-const FOG_DEEP = new THREE.Color('#031634');
+// 三段水色：浅海清透宝石蓝 → 中层湛蓝 → 深海藏青
+const FOG_SHALLOW = new THREE.Color('#0d96d8');
+const FOG_MID = new THREE.Color('#0857a6');
+const FOG_DEEP = new THREE.Color('#020d28');
 
 export function updateEnvironment(z, scene, lights) {
   const df = depthFactor(z);
@@ -56,7 +56,7 @@ export function updateEnvironment(z, scene, lights) {
   if (df < 0.5) fog.lerpColors(FOG_SHALLOW, FOG_MID, df * 2);
   else fog.lerpColors(FOG_MID, FOG_DEEP, (df - 0.5) * 2);
 
-  const density = 0.02 + df * 0.018;
+  const density = 0.0125 + df * 0.022;
   shared.uFogDensity.value = density;
   scene.fog.color.copy(fog);
   scene.fog.density = density;
@@ -64,6 +64,6 @@ export function updateEnvironment(z, scene, lights) {
   const light = 1 - df * 0.92;
   shared.uLight.value = light;
   shared.uCaustic.value = Math.pow(light, 1.6);
-  lights.hemi.intensity = 1.5 * light + 0.12;
+  lights.hemi.intensity = 1.3 * light + 0.12;
   lights.sun.intensity = 2.4 * light;
 }

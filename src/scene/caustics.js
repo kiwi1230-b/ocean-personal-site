@@ -30,7 +30,34 @@ float caustics(vec2 p, float t) {
   vec2 w = p + 0.3 * vec2(sin(p.y * 1.7 + t * 0.8), cos(p.x * 1.3 + t * 0.7));
   float a = cEdge(w, t);
   float b = cEdge(w * 1.6 + 3.7, t * 1.3);
-  float c = exp(-a * 9.0) + 0.6 * exp(-b * 11.0);
-  return c * c * 0.6;
+  float c = exp(-a * 13.0) + 0.6 * exp(-b * 15.0);
+  return c * c * 0.8;
+}
+
+// 带彩虹色边的焦散（三个颜色通道错开采样）
+vec3 causticsRGB(vec2 p, float t) {
+  #ifdef CAUSTIC_CHROMA
+    return vec3(caustics(p + vec2(0.018, 0.0), t), caustics(p, t), caustics(p - vec2(0.018, 0.0), t));
+  #else
+    return vec3(caustics(p, t));
+  #endif
+}
+`;
+
+// 三维值噪声：用于沙粒、珊瑚孔洞等细节
+export const NOISE_GLSL = /* glsl */ `
+float nHash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float vnoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(nHash(i), nHash(i + vec3(1, 0, 0)), f.x),
+                 mix(nHash(i + vec3(0, 1, 0)), nHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(nHash(i + vec3(0, 0, 1)), nHash(i + vec3(1, 0, 1)), f.x),
+                 mix(nHash(i + vec3(0, 1, 1)), nHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 `;

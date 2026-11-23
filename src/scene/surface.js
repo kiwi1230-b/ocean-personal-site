@@ -18,8 +18,8 @@ export function createWaterVolume() {
       uniforms: {
         uFogColor: shared.uFogColor,
         uLight: shared.uLight,
-        uTop: { value: new THREE.Color('#9ff3ff') },
-        uBottom: { value: new THREE.Color('#05385c') },
+        uTop: { value: new THREE.Color('#7fdcff') },
+        uBottom: { value: new THREE.Color('#032d5c') },
       },
       vertexShader: /* glsl */ `
         varying vec3 vDir;

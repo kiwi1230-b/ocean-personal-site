@@ -92,6 +92,55 @@ export function vaseSponge() {
   return new THREE.LatheGeometry(pts, 18);
 }
 
+// 桌面珊瑚：短柄 + 不规则的扁平圆盘
+export function tableCoral(seed) {
+  const rand = createRandom(seed);
+  const stalk = new THREE.CylinderGeometry(0.12, 0.22, 0.6, 8);
+  stalk.translate(0, 0.3, 0);
+  const plate = new THREE.CylinderGeometry(1.1, 0.95, 0.1, 28, 1);
+  const p = plate.attributes.position;
+  const k = rand.range(3, 6);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const z = p.getZ(i);
+    const a = Math.atan2(z, x);
+    const r = 1 + Math.sin(a * k) * 0.08 + Math.sin(a * 13 + 1) * 0.04;
+    p.setXYZ(i, x * r, p.getY(i) + Math.hypot(x, z) * 0.12, z * r); // 边缘微微上翘
+  }
+  plate.translate(0, 0.62, 0);
+  const merged = mergeGeometries([stalk, plate]);
+  stalk.dispose();
+  plate.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
+// 海葵：底座 + 一圈向上向外的触手
+export function anemone(seed) {
+  const rand = createRandom(seed);
+  const parts = [];
+  const base = new THREE.CylinderGeometry(0.32, 0.38, 0.22, 14);
+  base.translate(0, 0.11, 0);
+  parts.push(base);
+  const q = new THREE.Quaternion();
+  const n = 46;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rand.range(-0.1, 0.1);
+    const ring = rand.range(0.05, 0.3);
+    const len = rand.range(0.4, 0.7);
+    const g = new THREE.CylinderGeometry(0.012, 0.035, len, 4, 3);
+    g.translate(0, len / 2, 0);
+    const dir = new THREE.Vector3(Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55).normalize();
+    q.setFromUnitVectors(UP, dir);
+    g.applyQuaternion(q);
+    g.translate(Math.cos(a) * ring, 0.2, Math.sin(a) * ring);
+    parts.push(g);
+  }
+  const merged = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return merged;
+}
+
 // 礁石：扭曲的多面体
 export function rock(seed) {
   const rand = createRandom(seed);

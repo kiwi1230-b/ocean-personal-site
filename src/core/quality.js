@@ -2,9 +2,9 @@
 // 可用网址参数强制指定：?quality=high | medium | low
 
 const PRESETS = {
-  high: { pixelRatio: 2, fish: 420, coral: 900, grass: 9000, particles: 2500, bubbles: 400, terrain: [140, 480], godrays: 10, rocks: 160 },
-  medium: { pixelRatio: 1.5, fish: 240, coral: 550, grass: 5000, particles: 1500, bubbles: 250, terrain: [100, 320], godrays: 7, rocks: 100 },
-  low: { pixelRatio: 1, fish: 120, coral: 300, grass: 2500, particles: 800, bubbles: 150, terrain: [70, 220], godrays: 5, rocks: 60 },
+  high: { pixelRatio: 2, fish: 700, coral: 1800, grass: 3500, particles: 3000, bubbles: 500, terrain: [160, 560], godrays: 16, rocks: 220, starfish: 160, crabs: 14, shadows: 2048, dof: true, chroma: true },
+  medium: { pixelRatio: 1.5, fish: 400, coral: 1100, grass: 2000, particles: 1800, bubbles: 300, terrain: [110, 380], godrays: 11, rocks: 140, starfish: 100, crabs: 10, shadows: 1024, dof: false, chroma: true },
+  low: { pixelRatio: 1, fish: 200, coral: 600, grass: 1000, particles: 900, bubbles: 180, terrain: [70, 240], godrays: 7, rocks: 80, starfish: 60, crabs: 6, shadows: 0, dof: false, chroma: false },
 };
 
 export function detectQuality() {
@@ -19,7 +19,9 @@ export function detectQuality() {
   const forced = params.get('quality');
   if (forced && PRESETS[forced]) tier = forced;
 
-  const preset = PRESETS[tier];
+  const preset = { ...PRESETS[tier] };
+  if (params.get('dof') === '0') preset.dof = false; // ?dof=0 关闭景深
+  if (params.get('shadows') === '0') preset.shadows = 0; // ?shadows=0 关闭阴影
   return {
     tier,
     ...preset,

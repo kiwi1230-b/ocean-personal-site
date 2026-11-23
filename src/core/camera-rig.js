@@ -1,0 +1,42 @@
+// 镜头：沿旅程前进 + 静止时的轻微漂浮 + 游动时的划水起伏 + 鼠标视差 + 速度感（视野变宽）
+import { baseHeight, CAMERA_HEIGHT } from './env.js';
+
+const BASE_FOV = 60;
+
+export function createCameraRig(camera, travel, pointer, quality) {
+  const calm = quality.reducedMotion ? 0.25 : 1;
+  let stroke = 0; // 划水节奏相位，随游过的距离推进
+  let swim = 0; // 平滑后的游动强度 0~1
+
+  return {
+    update(dt, t) {
+      const z = travel.z;
+      swim += (travel.speed01 - swim) * Math.min(1, dt * 2.5);
+      stroke += Math.abs(travel.velocity) * dt * 0.22;
+
+      // 静止时：多个慢正弦叠加，像悬浮在水中随水流轻轻晃动
+      const driftX = (Math.sin(t * 0.31) * 0.35 + Math.sin(t * 0.17 + 1.3) * 0.25) * calm;
+      const driftY = (Math.sin(t * 0.43) * 0.28 + Math.sin(t * 0.23 + 2.1) * 0.18) * calm;
+      // 游动时：一下一下划水的起伏与左右摆
+      const strokeY = Math.sin(stroke * 2) * 0.32 * swim * calm;
+      const strokeX = Math.sin(stroke) * 0.28 * swim * calm;
+
+      camera.position.set(driftX + strokeX, baseHeight(z) + CAMERA_HEIGHT + driftY + strokeY, z);
+
+      // 下潜时镜头随坡度低头
+      const slope = (baseHeight(z - 6) - baseHeight(z + 6)) / 12;
+      const pitch = -0.06 + Math.atan(slope) * 0.9;
+      const parallax = quality.reducedMotion ? 0.3 : 1;
+      camera.rotation.y = -pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
+      camera.rotation.x = pitch + pointer.smooth.y * 0.08 * parallax + Math.sin(t * 0.27 + 0.7) * 0.022 * calm - Math.cos(stroke * 2) * 0.012 * swim;
+      camera.rotation.z = (Math.sin(t * 0.19) * 0.014 + Math.sin(stroke) * 0.025 * swim) * calm;
+
+      // 速度感：游得越快视野越宽
+      const fov = BASE_FOV + swim * 9 * calm;
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+    },
+  };
+}

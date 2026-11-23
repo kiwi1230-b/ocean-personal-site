@@ -1,0 +1,52 @@
+// 通用"漫游者"：大型生物（海龟、蝠鲼）在镜头前方缓慢巡游，被甩到身后时在前方重新出现
+import * as THREE from 'three';
+import { groundHeight } from '../core/env.js';
+
+export class Wanderer {
+  /**
+   * @param {object} opt
+   * @param {number} opt.speed     基础速度
+   * @param {number[]} opt.height  离海底高度范围
+   * @param {number[]} opt.ahead   在镜头前方多远出现
+   * @param {number} opt.spreadX   左右分布范围
+   * @param {Function} opt.rand
+   */
+  constructor(object, opt) {
+    this.object = object;
+    this.opt = opt;
+    this.dir = new THREE.Vector3();
+    this.heading = 0;
+    this.seed = opt.rand() * 100;
+    this.active = false;
+  }
+
+  respawn(camZ, initial) {
+    const { rand, ahead, spreadX, height } = this.opt;
+    const z = camZ - (initial ? rand.range(15, ahead[1]) : rand.range(ahead[0], ahead[1]));
+    const x = rand.range(-spreadX, spreadX);
+    this.h = rand.range(height[0], height[1]);
+    this.object.position.set(x, groundHeight(x, z) + this.h, z);
+    // 大致横穿或顺着前进方向游
+    const a = -Math.PI / 2 + rand.range(-1.3, 1.3) + (rand() < 0.3 ? Math.PI : 0);
+    this.dir.set(Math.cos(a), 0, Math.sin(a));
+    this.heading = Math.atan2(-this.dir.z, this.dir.x);
+    this.active = true;
+  }
+
+  update(dt, ctx, t) {
+    const camZ = ctx.camera.position.z;
+    const p = this.object.position;
+    if (!this.active || p.z > camZ + 20 || p.z < camZ - this.opt.ahead[1] - 40 || Math.abs(p.x) > 45) this.respawn(camZ, !this.active);
+    const speed = this.opt.speed * (1 + ctx.travel.speed01 * 2.2);
+    this.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(t * 0.15 + this.seed) * 0.12 * dt);
+    p.addScaledVector(this.dir, speed * dt);
+    const targetY = groundHeight(p.x, p.z) + this.h + Math.sin(t * 0.4 + this.seed) * 0.6;
+    p.y += (targetY - p.y) * Math.min(1, dt * 0.5);
+    const target = Math.atan2(-this.dir.z, this.dir.x);
+    let d = target - this.heading;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.heading += d * Math.min(1, dt * 2);
+    this.object.rotation.set(0, this.heading, 0);
+    return speed;
+  }
+}

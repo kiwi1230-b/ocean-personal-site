@@ -1,0 +1,7 @@
+{
+  "triangles": 5796,
+  "orientation": "head +X, glTF up +Y",
+  "material": "embedded reference color texture",
+  "method": "volumetric loft with separate bilateral fins, reference projection",
+  "reference": "OpenAI imagegen generated reference"
+}

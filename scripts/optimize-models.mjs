@@ -22,16 +22,17 @@ const CLI = 'node_modules/@gltf-transform/cli/bin/cli.js';
 const slotSource = readFileSync('src/core/models.js', 'utf8').match(/MODEL_SLOTS = \{([\s\S]*?)\n\};/)[1];
 const SLOTS = new Set([...slotSource.matchAll(/^\s+(\w+):\s*\{/gm)].map((m) => m[1]));
 
-// 这些槽位在画面里都很小，贴图 512 就够
+// 贴图尺寸：画面里很小的用 512；大型生物、地标、珊瑚用 2048（近看细节多）；其余 1024
 const SMALL = new Set(['clownfish', 'blueTang', 'yellowTang', 'butterfly', 'anthias', 'chromis', 'shrimp', 'seahorse', 'crab', 'starfish', 'anemone', 'grass']);
+const LARGE = new Set(['turtle', 'manta', 'shipwreck', 'parrotfish', 'branchA', 'branchB', 'fan', 'brain', 'tube', 'vase', 'table']);
 
 // 各槽位的目标三角面数：超过就自动减面（与 docs/模型生成提示词.md 里的面数一致）
 const TARGET_TRIS = {
   clownfish: 3000, blueTang: 3000, yellowTang: 3000, butterfly: 3000, parrotfish: 6000,
   anthias: 1500, chromis: 1500, shrimp: 1500,
-  turtle: 15000, manta: 12000, seahorse: 4000, crab: 4000, starfish: 1500,
-  branchA: 5000, branchB: 5000, fan: 4000, brain: 4000, tube: 3000, vase: 3000, table: 4000, anemone: 5000,
-  grass: 1500, kelp: 3000, shipwreck: 30000,
+  turtle: 25000, manta: 20000, seahorse: 4000, crab: 4000, starfish: 1500,
+  branchA: 10000, branchB: 10000, fan: 8000, brain: 8000, tube: 6000, vase: 6000, table: 8000, anemone: 5000,
+  grass: 1500, kelp: 3000, shipwreck: 60000,
 };
 const SIMPLIFY_SLACK = 1.3; // 只超出目标一点点（30% 以内）的不减，避免无谓的形状损失
 const SIMPLIFY_ERROR = 0.02; // 允许的形状误差（模型尺寸的比例），越大减得越狠
@@ -63,7 +64,7 @@ for (const file of files) {
   }
   const input = join(SRC, file);
   const output = join(OUT, `${name}.glb`);
-  const size = SMALL.has(slot) ? 512 : 1024;
+  const size = SMALL.has(slot) ? 512 : LARGE.has(slot) ? 2048 : 1024;
   const before = triangleCount(input);
   const target = TARGET_TRIS[slot];
   const simplify = target && before > target * SIMPLIFY_SLACK

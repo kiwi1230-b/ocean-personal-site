@@ -13,10 +13,9 @@ export function detectQuality() {
   const cores = navigator.hardwareConcurrency || 4;
   const memory = navigator.deviceMemory || 8;
 
-  // 手机统一用低画质档（生物数量少、无阴影泛光，但模型照常加载）；不用核心数判断手机，因为 iPhone 会隐藏真实核心数
+  // 手机和配置较低的电脑用中档（有阴影和泛光，生物数量约为高画质的一半，卡顿时自动降清晰度）；low 档只在网址加 ?quality=low 时使用
   let tier = 'high';
-  if (mobile) tier = 'low';
-  else if (cores <= 4 || memory <= 4) tier = 'medium';
+  if (mobile || cores <= 4 || memory <= 4) tier = 'medium';
   const forced = params.get('quality');
   if (forced && PRESETS[forced]) tier = forced;
 

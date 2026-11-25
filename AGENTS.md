@@ -47,6 +47,7 @@ public/
 models-src/            # 原始模型（不发布），npm run models 压缩到 public/models
 textures-src/          # 原始贴图（不发布），npm run textures 转为 WebP
 scripts/               # 资源压缩脚本
+tools/                 # 开发小工具（model-viewer.html 模型预览，不打包进网站）
   audio/  images/
 docs/                  # 需求、进度、决策等文档
 ```

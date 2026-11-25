@@ -4,5 +4,10 @@
       "file": "clownfish.glb",
       "rotateY": -90
     }
+  ],
+  "grass": [
+    {
+      "file": "grass_1.glb"
+    }
   ]
 }

@@ -95,18 +95,18 @@ export class VariantInstances extends THREE.Group {
  * @param {number} cfg.count
  * @param {Function} cfg.geometry 代码生成版本的几何体
  * @param {Function} cfg.material 代码生成版本的材质
- * @param {Function} cfg.patch    (material, key) => 注入焦散、动画后的材质（模型和代码版本都会经过它）
+ * @param {Function} cfg.patch    (material, key, isModel) => 注入焦散、动画后的材质（模型和代码版本都会经过它）
  * @param {Function} [cfg.onModel] (inst) => 换成模型后的回调（例如把颜色调白、重算矩阵），之后会自动 sync
  * @param {boolean} [cfg.castShadow] [cfg.receiveShadow] [cfg.dynamic]
  */
 export function variantInstances(slot, cfg) {
   const inst = new VariantInstances(cfg.count, cfg);
-  inst.setParts([{ geometry: cfg.geometry(), material: eachMaterial(cfg.material(), (m, i) => cfg.patch(m, `${slot}-code-${i}`)) }]);
+  inst.setParts([{ geometry: cfg.geometry(), material: eachMaterial(cfg.material(), (m, i) => cfg.patch(m, `${slot}-code-${i}`, false)) }]);
   // 放到微任务里执行：即使模型已经提前加载好，也要等调用方写完实例数据后再替换
   onModelReady(slot, () => queueMicrotask(() => {
     const parts = Array.from({ length: variantCount(slot) }, (_, v) => {
       const model = modelGeometry(slot, v);
-      return { geometry: model.geometry, material: eachMaterial(model.material, (m, i) => cfg.patch(m, `${slot}-${v}-${i}`)) };
+      return { geometry: model.geometry, material: eachMaterial(model.material, (m, i) => cfg.patch(m, `${slot}-${v}-${i}`, true)) };
     });
     inst.isModel = true;
     cfg.onModel?.(inst);

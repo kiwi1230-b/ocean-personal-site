@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>模型预览</title>
+  <style>
+    body { margin: 0; background: #2b3036; color: #fff; font: 14px "Microsoft YaHei", sans-serif; overflow: hidden; }
+    #info { position: fixed; left: 12px; top: 10px; line-height: 1.7; white-space: pre; pointer-events: none; }
+    #help { position: fixed; left: 12px; bottom: 10px; opacity: 0.6; }
+  </style>
+</head>
+<body>
+  <div id="info">加载中…</div>
+  <div id="help">开发时使用：npm run dev 后打开 /tools/model-viewer.html?a=模型路径&b=模型路径（b 可省略）。鼠标拖动旋转，滚轮缩放</div>
+  <script type="module">
+    // 模型预览工具（只在开发时用，不会打包进网站）：并排查看一个或两个 glb，显示面数、文件来源
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const params = new URLSearchParams(location.search);
+    const files = [params.get('a'), params.get('b')].filter(Boolean);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(devicePixelRatio);
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#3a4048');
+    scene.add(new THREE.HemisphereLight('#ffffff', '#445566', 2.2), new THREE.DirectionalLight('#ffffff', 2).translateX(3).translateY(5).translateZ(4));
+    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 100);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const info = [];
+
+    const results = await Promise.all(files.map((f) => loader.loadAsync(f)));
+    results.forEach((gltf, i) => {
+      const root = gltf.scene;
+      const box = new THREE.Box3().setFromObject(root);
+      const size = box.getSize(new THREE.Vector3());
+      const s = 1 / Math.max(size.x, size.y, size.z); // 统一缩放到 1 个单位大小，方便对比
+      root.scale.setScalar(s);
+      const c = box.getCenter(new THREE.Vector3()).multiplyScalar(s);
+      root.position.set((i - (results.length - 1) / 2) * 1.3 - c.x, -c.y, -c.z);
+      scene.add(root);
+      let tris = 0;
+      root.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+      info.push(`${results.length > 1 ? (i ? '右' : '左') + '：' : ''}${decodeURIComponent(files[i])}　${Math.round(tris)} 个三角面`);
+    });
+    document.getElementById('info').textContent = info.join('\n') || '请在网址里用 ?a=模型路径 指定模型';
+    camera.position.set(0, 0.3, 2.2 + results.length * 0.4);
+    controls.update();
+    addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+  </script>
+</body>
+</html>

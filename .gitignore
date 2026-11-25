@@ -5,3 +5,7 @@ dist/
 .env
 .env.*
 .claude/settings.local.json
+
+# 站主的工作素材（原始模型、参考图），不纳入版本管理；网站用的模型在 models-src/
+GLBmodle/
+image/

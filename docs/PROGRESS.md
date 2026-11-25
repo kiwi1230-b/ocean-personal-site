@@ -11,6 +11,7 @@
 - 贴图：`core/textures.js` 加载 Poly Haven CC0 贴图（`public/textures/`，来源登记在 CREDITS.md）。沙床用 coast_sand_01 的明暗与法线细节，颜色仍取区域沙色；礁石和岩拱用 coral_ground_02（岩石用球面 uv：`coral-shapes.js` 的 `withSphericalUv`）
 - 后期（`core/postfx.js`）：高画质 = 景深 + GTAO 环境遮蔽 + 泛光；中画质 = 泛光；参数在文件顶部；网址 `?ao=0`、`?bloom=0` 可关闭
 - 修复：开启泛光时，镜头前进过程中偶发整屏变成纯色。原因是某个像素出现 NaN/无穷大，被泛光的模糊扩散到全屏；在泛光前加了清理无效像素的 SanitizeShader（`core/postfx.js`），并把气泡、水母雾效里的 `pow(x, 2.0)` 改为 `x * x`
+- 第二个真实模型：海草 `grass_1.glb`（Tripo，10474 面）。压缩脚本对 grass/kelp 自动减面（`TARGET_TRIS`），减到 1496 面后外形几乎无差别；模型版本的海草改为每 `modelEvery` 片叶子的位置放一个模型（grass 8、kelp 3），并去掉代码版本的根暗尖亮渐变（`variantInstances` 的 patch 回调新增 isModel 参数）。新增 `tools/model-viewer.html` 模型预览页。`GLBmodle/`、`image/` 为站主工作素材，已加入 .gitignore（2026-11-25）
 - 模型变体与植物（2026-11-23）：一个槽位可有多个变体（`槽位名_编号.glb`），实例按 i % 变体数分配；新增 `core/variant-instances.js`（`variantInstances()` 统一处理“代码草模先显示 → 模型到了替换 → 多变体分配”，鱼/珊瑚/海草/海带/海马/螃蟹/海星都用它）；海草 `grass`、海带 `kelp` 槽位：换成模型时每丛只放一个模型；`npm run models` 自动生成 models.json（保留旋转缩放设置）并清理已删除的模型。已用临时测试模型验证后删除
 - 加载优化（2026-11-23）：模型改为后台加载、草模先显示、到了自动替换（`models.js` 的 `onModelReady` / `createInstancedWithModel` / `swapGroupWhenReady`），低画质不加载模型；原始模型放 `models-src/`，`npm run models` 压缩（小丑鱼 576KB→82KB）；原始贴图放 `textures-src/`，`npm run textures` 转 WebP（4.9MB→1.9MB）。打包后总体积约 2.9MB
 - 修复：光束边缘黑线——GTAO 把半透明面片当实心物体算遮蔽；改为 `SolidOnlyGTAOPass`，跳过透明材质和 `userData.noAO` 的物体；气泡亮度封顶，避免被泛光放大成光团

@@ -2,7 +2,7 @@
 // 1. 把 models-src/ 里的原始模型压缩后输出到 public/models/
 //    - 网格：meshopt 压缩（网站的 GLTFLoader 已支持解码）
 //    - 贴图：转 WebP，并限制尺寸（小型生物 512，其余 1024）
-//    - 不减面：鱼的摆尾靠顶点弯曲，自动减面可能让身体弯成折线；面数请在制作模型时控制
+//    - 减面：只对植物（grass / kelp）自动减到目标面数；鱼等不减面，避免摆尾时身体弯成折线
 //    models-src 里删掉的模型，public/models 里的压缩文件也会被移除
 // 2. 按文件名自动生成 public/models/models.json：
 //    槽位名.glb 或 槽位名_编号.glb（多个变体），已设置的 rotateX/Y/Z、scale 会保留
@@ -22,8 +22,23 @@ const SLOTS = new Set([...slotSource.matchAll(/^\s+(\w+):\s*\{/gm)].map((m) => m
 // 这些槽位在画面里都很小，贴图 512 就够
 const SMALL = new Set(['clownfish', 'blueTang', 'yellowTang', 'butterfly', 'anthias', 'chromis', 'shrimp', 'seahorse', 'crab', 'starfish', 'anemone', 'grass']);
 
+// 自动减面的槽位与目标三角面数（植物数量多、形状简单，减面看不出差别；鱼不减，避免摆尾弯成折线）
+const TARGET_TRIS = { grass: 1500, kelp: 3000 };
+const SIMPLIFY_ERROR = 0.02; // 允许的形状误差（模型尺寸的比例），越大减得越狠
+
 const kb = (file) => (statSync(file).size / 1024).toFixed(0);
 const slotOf = (name) => name.match(/^(.+?)(?:_(\d+))?$/);
+
+// 读取 glb / gltf 的三角面数（只解析 JSON 部分，不解码网格）
+function triangleCount(file) {
+  const buf = readFileSync(file);
+  const json = file.endsWith('.glb') ? JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12))) : JSON.parse(buf);
+  let tris = 0;
+  for (const mesh of json.meshes || []) {
+    for (const p of mesh.primitives) tris += json.accessors[p.indices ?? p.attributes.POSITION].count / 3;
+  }
+  return Math.round(tris);
+}
 
 // —— 1. 压缩 ——
 mkdirSync(OUT, { recursive: true });
@@ -39,14 +54,20 @@ for (const file of files) {
   const input = join(SRC, file);
   const output = join(OUT, `${name}.glb`);
   const size = SMALL.has(slot) ? 512 : 1024;
+  const before = triangleCount(input);
+  const target = TARGET_TRIS[slot];
+  const simplify = target && before > target
+    ? ['--simplify', 'true', '--simplify-ratio', (target / before).toFixed(3), '--simplify-error', String(SIMPLIFY_ERROR)]
+    : ['--simplify', 'false'];
   execFileSync(process.execPath, [
     CLI, 'optimize', input, output,
     '--compress', 'meshopt',
     '--texture-compress', 'webp',
     '--texture-size', String(size),
-    '--simplify', 'false',
+    ...simplify,
   ], { stdio: 'ignore' });
-  console.log(`${name}: ${kb(input)} KB → ${kb(output)} KB（贴图上限 ${size}px）`);
+  const tris = simplify[1] === 'true' ? `，${before} → ${triangleCount(output)} 面` : `，${before} 面`;
+  console.log(`${name}: ${kb(input)} KB → ${kb(output)} KB（贴图上限 ${size}px${tris}）`);
 }
 
 // 删除 public/models 里源文件已不存在的压缩模型（在 models-src 删掉模型 = 从网站移除）

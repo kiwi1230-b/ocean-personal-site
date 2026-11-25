@@ -29,8 +29,8 @@ export const MODEL_SLOTS = {
   crab: { axis: 'z', size: 0.9, anchor: 'bottom' },
   starfish: { axis: 'x', size: 0.75, anchor: 'bottom' },
   // 珊瑚（直立，底部贴地）
-  branchA: { axis: 'y', size: 2.4, anchor: 'bottom' },
-  branchB: { axis: 'y', size: 2.4, anchor: 'bottom' },
+  branchA: { axis: 'y', size: 1.6, anchor: 'bottom' }, // 模型比代码版本茂密，尺寸略小才协调
+  branchB: { axis: 'y', size: 1.6, anchor: 'bottom' },
   fan: { axis: 'y', size: 2.2, anchor: 'bottom' },
   brain: { axis: 'x', size: 2, anchor: 'bottom' },
   tube: { axis: 'y', size: 2, anchor: 'bottom' },

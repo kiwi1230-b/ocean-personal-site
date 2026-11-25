@@ -45,7 +45,7 @@ const ANEMONE_SWAY = /* glsl */ `
 `;
 
 export const ROCK_TEXTURE = 'coral_ground_02'; // 礁石与岩拱共用的珊瑚岩贴图
-const MODEL_TINT = 0.7; // 使用外部模型时，色板颜色向白色靠拢的比例（越大越接近模型原色）
+const MODEL_TINT = 0.9; // 使用外部模型时，色板颜色向白色靠拢的比例（越大越接近模型原色）
 const WHITE = new THREE.Color('#ffffff');
 
 // 换成模型后：把已有的色板颜色向白色靠拢，让模型贴图颜色显出来
@@ -103,9 +103,9 @@ export function createReef(quality) {
       receiveShadow: true,
       geometry: type.geo,
       material: () => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
-      patch: (m, key) => {
+      patch: (m, key, isModel) => {
         m.side = THREE.DoubleSide;
-        return patchMaterial(m, { key: `reef-${key}`, selfLit: 0.08, vertexHead: CORAL_VERT, vertexTransform: type.sway ? ANEMONE_SWAY : CORAL_TRANSFORM, fragmentHead: CORAL_VERT, fragmentColor: CORAL_COLOR });
+        return patchMaterial(m, { key: `reef-${key}`, selfLit: isModel ? 0.22 : 0.08, vertexHead: CORAL_VERT, vertexTransform: type.sway ? ANEMONE_SWAY : CORAL_TRANSFORM, fragmentHead: CORAL_VERT, fragmentColor: isModel ? "" : CORAL_COLOR }); // 模型自带贴图细节，不再叠加代码版本的明暗渐变
       },
       onModel: tintTowardModel, // 模型自带贴图颜色，只轻微染色
     });

@@ -11,7 +11,7 @@
 </head>
 <body>
   <div id="info">加载中…</div>
-  <div id="help">开发时使用：npm run dev 后打开 /tools/model-viewer.html?a=模型路径&b=模型路径（b 可省略）。鼠标拖动旋转，滚轮缩放</div>
+  <div id="help">开发时使用：npm run dev 后打开 /tools/model-viewer.html?a=模型路径&b=模型路径（b 可省略），或 ?m=路径1,路径2,…；红色箭头 = +X。鼠标拖动旋转，滚轮缩放</div>
   <script type="module">
     // 模型预览工具（只在开发时用，不会打包进网站）：并排查看一个或两个 glb，显示面数、文件来源
     import * as THREE from 'three';
@@ -20,7 +20,8 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
     const params = new URLSearchParams(location.search);
-    const files = [params.get('a'), params.get('b')].filter(Boolean);
+    // ?a=..&b=.. 对比两个；或 ?m=路径1,路径2,... 一次排一排看多个。红色箭头 = +X（鱼头应朝它），绿色 = +Y（上方）
+    const files = params.get('m') ? params.get('m').split(',') : [params.get('a'), params.get('b')].filter(Boolean);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(devicePixelRatio);
     renderer.setSize(innerWidth, innerHeight);
@@ -43,12 +44,13 @@
       const c = box.getCenter(new THREE.Vector3()).multiplyScalar(s);
       root.position.set((i - (results.length - 1) / 2) * 1.3 - c.x, -c.y, -c.z);
       scene.add(root);
+      scene.add(new THREE.AxesHelper(0.6).translateX((i - (results.length - 1) / 2) * 1.3));
       let tris = 0;
       root.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-      info.push(`${results.length > 1 ? (i ? '右' : '左') + '：' : ''}${decodeURIComponent(files[i])}　${Math.round(tris)} 个三角面`);
+      info.push(`${results.length === 2 ? (i ? '右' : '左') + '：' : results.length > 2 ? (i + 1) + '：' : ''}${decodeURIComponent(files[i])}　${Math.round(tris)} 个三角面`);
     });
     document.getElementById('info').textContent = info.join('\n') || '请在网址里用 ?a=模型路径 指定模型';
-    camera.position.set(0, 0.3, 2.2 + results.length * 0.4);
+    camera.position.set(0, 0.3, 1.2 + results.length * 0.9);
     controls.update();
     addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
     renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });

@@ -4,3 +4,5 @@
 |---|---|---|---|
 | `clownfish.glb` | 站主制作 | 即梦（Seedream 5.5）生成参考图 → Tripo 图片生成 3D | 待确认 Tripo 套餐的使用授权（免费版可能要求署名） |
 | `grass_1.glb` | 站主制作 | 豆包生成参考图 → Tripo 图片生成 3D；压缩时自动减面 10474 → 1496 | 待确认 Tripo 套餐的使用授权 |
+| `blueTang.glb` `yellowTang.glb` `butterfly.glb` `anthias.glb` `chromis.glb` | 站主制作 | AI 生图 → Tripo；压缩时自动减面、修补灰色贴图 | 待确认 Tripo 套餐的使用授权 |
+| `turtle.glb` `manta.glb` `crab.glb` `branchA.glb` `kelp_1.glb` `shipwreck.glb` | 站主制作 | AI 生图 → Tripo；压缩时自动减面、修补灰色贴图 | 待确认 Tripo 套餐的使用授权 |

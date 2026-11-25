@@ -2,13 +2,16 @@
 // 1. 把 models-src/ 里的原始模型压缩后输出到 public/models/
 //    - 网格：meshopt 压缩（网站的 GLTFLoader 已支持解码）
 //    - 贴图：转 WebP，并限制尺寸（小型生物 512，其余 1024）
-//    - 减面：只对植物（grass / kelp）自动减到目标面数；鱼等不减面，避免摆尾时身体弯成折线
+//    - 减面：超过目标面数（TARGET_TRIS）30% 以上的自动减面
+//    - 修补：颜色贴图里 AI 没上色的纯灰区域，用周围颜色自动填满（scripts/repair-texture.mjs）
 //    models-src 里删掉的模型，public/models 里的压缩文件也会被移除
 // 2. 按文件名自动生成 public/models/models.json：
 //    槽位名.glb 或 槽位名_编号.glb（多个变体），已设置的 rotateX/Y/Z、scale 会保留
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync, statSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { join, parse } from 'node:path';
+import { tmpdir } from 'node:os';
+import { repairGrayTextures } from './repair-texture.mjs';
 
 const SRC = 'models-src';
 const OUT = 'public/models';
@@ -22,8 +25,15 @@ const SLOTS = new Set([...slotSource.matchAll(/^\s+(\w+):\s*\{/gm)].map((m) => m
 // 这些槽位在画面里都很小，贴图 512 就够
 const SMALL = new Set(['clownfish', 'blueTang', 'yellowTang', 'butterfly', 'anthias', 'chromis', 'shrimp', 'seahorse', 'crab', 'starfish', 'anemone', 'grass']);
 
-// 自动减面的槽位与目标三角面数（植物数量多、形状简单，减面看不出差别；鱼不减，避免摆尾弯成折线）
-const TARGET_TRIS = { grass: 1500, kelp: 3000 };
+// 各槽位的目标三角面数：超过就自动减面（与 docs/模型生成提示词.md 里的面数一致）
+const TARGET_TRIS = {
+  clownfish: 3000, blueTang: 3000, yellowTang: 3000, butterfly: 3000, parrotfish: 6000,
+  anthias: 1500, chromis: 1500, shrimp: 1500,
+  turtle: 15000, manta: 12000, seahorse: 4000, crab: 4000, starfish: 1500,
+  branchA: 5000, branchB: 5000, fan: 4000, brain: 4000, tube: 3000, vase: 3000, table: 4000, anemone: 5000,
+  grass: 1500, kelp: 3000, shipwreck: 30000,
+};
+const SIMPLIFY_SLACK = 1.3; // 只超出目标一点点（30% 以内）的不减，避免无谓的形状损失
 const SIMPLIFY_ERROR = 0.02; // 允许的形状误差（模型尺寸的比例），越大减得越狠
 
 const kb = (file) => (statSync(file).size / 1024).toFixed(0);
@@ -56,18 +66,23 @@ for (const file of files) {
   const size = SMALL.has(slot) ? 512 : 1024;
   const before = triangleCount(input);
   const target = TARGET_TRIS[slot];
-  const simplify = target && before > target
-    ? ['--simplify', 'true', '--simplify-ratio', (target / before).toFixed(3), '--simplify-error', String(SIMPLIFY_ERROR)]
+  const simplify = target && before > target * SIMPLIFY_SLACK
+    ? ['--simplify', 'true', '--simplify-ratio', (target / before).toFixed(4), '--simplify-error', String(SIMPLIFY_ERROR)]
     : ['--simplify', 'false'];
+  // 先修补贴图里的灰色未上色区域，写到临时文件再压缩
+  const repaired = join(tmpdir(), `ocean-${name}-${process.pid}.glb`);
+  const grayRatio = await repairGrayTextures(input, repaired);
   execFileSync(process.execPath, [
-    CLI, 'optimize', input, output,
+    CLI, 'optimize', repaired, output,
     '--compress', 'meshopt',
     '--texture-compress', 'webp',
     '--texture-size', String(size),
     ...simplify,
   ], { stdio: 'ignore' });
+  rmSync(repaired, { force: true });
   const tris = simplify[1] === 'true' ? `，${before} → ${triangleCount(output)} 面` : `，${before} 面`;
-  console.log(`${name}: ${kb(input)} KB → ${kb(output)} KB（贴图上限 ${size}px${tris}）`);
+  const gray = grayRatio > 0.001 ? `，补全灰色贴图 ${(grayRatio * 100).toFixed(1)}%` : '';
+  console.log(`${name}: ${kb(input)} KB → ${kb(output)} KB（贴图上限 ${size}px${tris}${gray}）`);
 }
 
 // 删除 public/models 里源文件已不存在的压缩模型（在 models-src 删掉模型 = 从网站移除）

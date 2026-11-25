@@ -1,13 +1,74 @@
 {
+  "anthias": [
+    {
+      "file": "anthias.glb",
+      "rotateY": 90
+    }
+  ],
+  "blueTang": [
+    {
+      "file": "blueTang.glb",
+      "rotateY": -90
+    }
+  ],
+  "branchA": [
+    {
+      "file": "branchA.glb"
+    }
+  ],
+  "butterfly": [
+    {
+      "file": "butterfly.glb",
+      "rotateY": 90
+    }
+  ],
+  "chromis": [
+    {
+      "file": "chromis.glb",
+      "rotateY": 90
+    }
+  ],
   "clownfish": [
     {
       "file": "clownfish.glb",
       "rotateY": -90
     }
   ],
+  "crab": [
+    {
+      "file": "crab.glb",
+      "rotateY": -90
+    }
+  ],
   "grass": [
     {
       "file": "grass_1.glb"
+    }
+  ],
+  "kelp": [
+    {
+      "file": "kelp_1.glb"
+    }
+  ],
+  "manta": [
+    {
+      "file": "manta.glb"
+    }
+  ],
+  "shipwreck": [
+    {
+      "file": "shipwreck.glb"
+    }
+  ],
+  "turtle": [
+    {
+      "file": "turtle.glb",
+      "rotateY": 90
+    }
+  ],
+  "yellowTang": [
+    {
+      "file": "yellowTang.glb"
     }
   ]
 }

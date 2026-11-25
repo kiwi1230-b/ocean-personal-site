@@ -5,6 +5,7 @@ import { world, randomZ } from '../core/zones.js';
 import { driftAway } from '../core/pointer.js';
 
 const FLEE_RADIUS = 1.5; // 鼠标离多近时水母会漂开（按水母大小缩放）
+const MIN_CLEARANCE = 3.5; // 漂开时伞盖离海底的最小高度（触须约 3 长，按水母大小缩放）
 import { createRandom } from '../core/random.js';
 
 const COLORS = ['#ff7ad9', '#7af0ff', '#b48cff', '#ffb36b', '#8affc1'];
@@ -122,7 +123,7 @@ export function createJellyfish(count = 16) {
         const pulse = Math.sin(t * 1.6 + j.phase);
         j.bell.scale.set(1 + pulse * 0.12, 1 - pulse * 0.15, 1 + pulse * 0.12);
         j.g.position.set(j.x, j.baseY + Math.sin(t * 0.4 + j.phase) * 0.8 + Math.max(0, pulse) * 0.05, j.z);
-        j.g.position.add(driftAway(ctx.pointer, j, j.g.position, FLEE_RADIUS * j.size, dt)); // 被鼠标碰到时慢慢漂开
+        j.g.position.add(driftAway(ctx.pointer, j, j.g.position, FLEE_RADIUS * j.size, dt, { minY: groundHeight(j.x, j.z) + MIN_CLEARANCE * j.size })); // 被鼠标碰到时慢慢漂开，不沉进沙里
         const glow = Math.pow(depthFactor(j.z), 1.5) * (0.75 + 0.25 * Math.sin(t * 2 + j.phase));
         j.mats.forEach((m) => { m.uniforms.uGlow.value = glow; });
       }

@@ -40,6 +40,7 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const _away = new THREE.Vector3();
 const FLEE_RADIUS = 2; // 鼠标离鱼多近时鱼会躲
 const FLEE_FORCE = 16; // 躲开的力度
+const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大小）
 
 class Species {
   constructor(def, count, rand) {
@@ -155,6 +156,13 @@ class Species {
       pos[i3] += vel[i3] * dt;
       pos[i3 + 1] += vel[i3 + 1] * dt;
       pos[i3 + 2] += vel[i3 + 2] * dt;
+
+      // 不钻进海底：低于离地最小高度就托住，并去掉向下的速度
+      const floor = groundHeight(pos[i3], pos[i3 + 2]) + MIN_CLEARANCE * this.scale[i];
+      if (pos[i3 + 1] < floor) {
+        pos[i3 + 1] = floor;
+        if (vel[i3 + 1] < 0) vel[i3 + 1] = 0;
+      }
 
       // 朝向：平滑转向游动方向
       const hs = Math.hypot(vel[i3], vel[i3 + 2]);

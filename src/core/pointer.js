@@ -66,12 +66,14 @@ const _p = new THREE.Vector3();
  * 原地悬浮的生物（海马、水母）躲开鼠标：被碰到时慢慢漂开，鼠标走后再慢慢回到原位
  * @param {object} state  每只生物自己的状态对象，会在上面保存偏移量 state.offset
  * @param {THREE.Vector3} pos 生物当前位置（不含偏移）
+ * @param {object} [opt]  push 漂开力度 / maxOffset 最远漂多远 / settle 回位快慢 / minY 漂开后不能低于的高度（如海底）
  * @returns {THREE.Vector3} 应加到位置上的偏移
  */
-export function driftAway(pointer, state, pos, radius, dt, { push = 3, maxOffset = 2.5, settle = 0.4 } = {}) {
+export function driftAway(pointer, state, pos, radius, dt, { push = 3, maxOffset = 2.5, settle = 0.4, minY = -Infinity } = {}) {
   state.offset ||= new THREE.Vector3();
   const near = pointer.proximity(_p.copy(pos).add(state.offset), radius, _away);
   if (near > 0) state.offset.addScaledVector(_away, near * push * dt).clampLength(0, maxOffset);
   else state.offset.multiplyScalar(Math.exp(-settle * dt));
+  state.offset.y = Math.max(state.offset.y, minY - pos.y);
   return state.offset;
 }

@@ -57,7 +57,7 @@ export class Wanderer {
     if (near > 0) {
       _flat.set(_away.x, 0, _away.z).normalize();
       this.dir.lerp(_flat, Math.min(1, near * dt * FLEE_TURN)).normalize();
-      this.h += _away.y * near * dt * FLEE_RISE;
+      this.h = Math.max(this.opt.height[0], this.h + _away.y * near * dt * FLEE_RISE); // 下潜不低于最低游动高度，避免钻进海底
       this.fright = Math.max(this.fright || 0, near);
     }
     this.fright = Math.max(0, (this.fright || 0) - dt * FLEE_CALM);

@@ -12,6 +12,7 @@ import { driftAway } from '../core/pointer.js';
 const PER_ZONE = 6; // seahorse 密度为 1 的区域放几只
 const SIZE = [0.9, 1.4];
 const FLEE_RADIUS = 1.2; // 鼠标离多近时海马会漂开
+const MIN_CLEARANCE = 0.8; // 漂开时离海底的最小高度
 const COLORS = ['#ffb11f', '#ff7a2f', '#f5d547', '#e86a8a'];
 const SPECKLE = 'diffuseColor.rgb *= 0.78 + 0.3 * step(0.45, vnoise(vCWorldPos * 26.0));'; // 身上的小斑点
 
@@ -74,7 +75,7 @@ export function createSeahorses() {
       const t = ctx.time;
       spots.forEach((h, i) => {
         dummy.position.set(h.x, h.y + Math.sin(t * 0.8 + h.phase) * 0.25, h.z);
-        dummy.position.add(driftAway(ctx.pointer, h, dummy.position, FLEE_RADIUS, dt)); // 被鼠标碰到时慢慢漂开
+        dummy.position.add(driftAway(ctx.pointer, h, dummy.position, FLEE_RADIUS, dt, { minY: groundHeight(h.x, h.z) + MIN_CLEARANCE })); // 被鼠标碰到时慢慢漂开，不沉进沙里
         dummy.rotation.set(0, h.yaw + Math.sin(t * 0.3 + h.phase) * 0.6, Math.sin(t * 1.1 + h.phase) * 0.08);
         dummy.scale.setScalar(h.s);
         dummy.updateMatrix();

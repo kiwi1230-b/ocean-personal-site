@@ -121,3 +121,10 @@
 - 用选择题确认了全部需求，写入 `docs/需求确认.md`
 - 建立 AGENTS.md 及 Claude / Gemini / Cursor / Copilot / Trae 的入口文件
 - git 初始化
+
+### 2026-11-25 Blender 双开分工
+- Codex 控制 Blender 5.3；Claude 控制便携版 Blender 4.5.3（C:\Tools\Blender45）。
+- Claude 这边不用 MCP，用 `tools/blender/exec-server.py`（在 Blender 里监听 127.0.0.1:8889，执行发来的 Python）+ `node tools/blender/send.mjs 脚本.py` 发送代码。
+- 启动：`blender.exe --python tools/blender/exec-server.py`（端口可用环境变量 BLENDER_EXEC_PORT 改）。
+- 分工约定：两边做不同槽位的模型；`npm run models` 只由一方在都导出完后统一运行。
+

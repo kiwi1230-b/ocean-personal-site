@@ -4,6 +4,7 @@ import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { Wanderer } from './wanderer.js';
 import { swapGroupWhenReady } from '../core/models.js';
+import { addFinFlap } from './fin-flap.js';
 
 // 机体沿 x（朝 +x 前进），翼展沿 z
 function mantaGeometry(top) {
@@ -45,6 +46,11 @@ const FLAP = /* glsl */ `
   transformed.y += sin(uTime * 1.3 + uSeed - s * 0.9) * pow(s, 1.5) * 0.3;
 `;
 
+const MANTA_SPEED = 1.6; // 平时游速
+const MODEL_FLAP_SPEED = 1.3; // 模型版本平时扇翅的快慢
+// 蝠鲼模型自身坐标里翼展沿 Z；body：躯干占半个翼展的比例；amount：翼尖摆幅
+const MODEL_FLAP = { axis: 'z', body: 0.22, amount: 0.3, key: 'manta-model' };
+
 export function createMantas(count = 2) {
   const rand = createRandom(808);
   const root = new THREE.Group();
@@ -69,18 +75,23 @@ export function createMantas(count = 2) {
     g.add(top, bottom, tail);
     g.scale.setScalar(rand.range(1.3, 1.7));
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    const flap = { value: rand() * 6.28 }; // 模型版本的扇翅相位
     swapGroupWhenReady('manta', g, (model) => {
       g.scale.setScalar(modelScale);
       if (model.mixer) mixers.push(model.mixer);
+      else addFinFlap(model.object, { ...MODEL_FLAP, flap }); // 模型没有自带动画：用着色器扇动双翼
     }, i); // 多只蝠鲼轮流使用不同变体
     root.add(g);
-    mantas.push(new Wanderer(g, { kind: 'manta', rand, speed: 1.6, height: [7, 12], ahead: [30, 80], spreadX: 18 }));
+    const wanderer = new Wanderer(g, { kind: 'manta', rand, speed: MANTA_SPEED, height: [7, 12], ahead: [30, 80], spreadX: 18, fleeRadius: 4 });
+    wanderer.flap = flap;
+    mantas.push(wanderer);
   }
   return {
     object: root,
     update(dt, ctx) {
       for (const m of mantas) {
-        m.update(dt, ctx, ctx.time);
+        const speed = m.update(dt, ctx, ctx.time);
+        m.flap.value += dt * MODEL_FLAP_SPEED * (speed / MANTA_SPEED); // 受惊游得快时扇得也快
         m.object.rotation.z = Math.sin(ctx.time * 0.3 + m.seed) * 0.08; // 轻微侧倾
       }
       mixers.forEach((mx) => mx.update(dt));

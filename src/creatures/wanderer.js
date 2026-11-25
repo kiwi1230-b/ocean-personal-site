@@ -3,6 +3,15 @@ import * as THREE from 'three';
 import { groundHeight } from '../core/env.js';
 import { zoneAt } from '../core/zones.js';
 
+// —— 受惊逃开（鼠标碰到时）——
+const FLEE_RADIUS = 3; // 默认受惊范围（可用 opt.fleeRadius 按体型调整）
+const FLEE_TURN = 4; // 转向远离鼠标的快慢
+const FLEE_BOOST = 3; // 受惊时速度最多变为平时的几倍（1 + 该值）
+const FLEE_CALM = 0.4; // 每秒恢复平静的程度（越小逃得越久）
+const FLEE_RISE = 2; // 受惊时上浮/下潜的速度
+const _away = new THREE.Vector3();
+const _flat = new THREE.Vector3();
+
 export class Wanderer {
   /**
    * @param {object} opt
@@ -11,6 +20,7 @@ export class Wanderer {
    * @param {number[]} opt.height  离海底高度范围
    * @param {number[]} opt.ahead   在镜头前方多远出现
    * @param {number} opt.spreadX   左右分布范围
+   * @param {number} [opt.fleeRadius] 受惊范围（体型大的设大一些）
    * @param {Function} opt.rand
    */
   constructor(object, opt) {
@@ -42,7 +52,17 @@ export class Wanderer {
     const p = this.object.position;
     if (this.jump !== ctx.travel.jumps) { this.jump = ctx.travel.jumps; this.active = false; }
     if (!this.active || p.z > camZ + 20 || p.z < camZ - this.opt.ahead[1] - 40 || Math.abs(p.x) > 45) this.respawn(camZ, !this.active);
-    const speed = this.opt.speed;
+    // 被鼠标碰到：转向远离鼠标、加速游走，并稍微上浮或下潜；之后慢慢恢复平常速度
+    const near = this.object.visible ? ctx.pointer.proximity(p, this.opt.fleeRadius ?? FLEE_RADIUS, _away) : 0;
+    if (near > 0) {
+      _flat.set(_away.x, 0, _away.z).normalize();
+      this.dir.lerp(_flat, Math.min(1, near * dt * FLEE_TURN)).normalize();
+      this.h += _away.y * near * dt * FLEE_RISE;
+      this.fright = Math.max(this.fright || 0, near);
+    }
+    this.fright = Math.max(0, (this.fright || 0) - dt * FLEE_CALM);
+    const speed = this.opt.speed * (1 + this.fright * FLEE_BOOST);
+
     this.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(t * 0.15 + this.seed) * 0.12 * dt);
     p.addScaledVector(this.dir, speed * dt);
     const targetY = groundHeight(p.x, p.z) + this.h + Math.sin(t * 0.4 + this.seed) * 0.6;

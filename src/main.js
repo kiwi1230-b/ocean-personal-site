@@ -139,7 +139,7 @@ pointer.onClick((p) => {
 // —— 调试信息（网址加 ?debug）——
 const debugEl = document.getElementById('debug');
 debugEl.hidden = !quality.debug;
-if (quality.debug) window.__ocean = { travel, camera, scene, renderer }; // 方便调试：__ocean.travel.flyTo(600)
+if (quality.debug) window.__ocean = { travel, camera, scene, renderer, pointer }; // 方便调试：__ocean.travel.flyTo(600)
 const fpsGuard = createFpsGuard(renderer, quality);
 
 function resize() {

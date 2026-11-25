@@ -7,6 +7,13 @@ import { patchMaterial } from '../core/material-patch.js';
 import { variantInstances } from '../core/variant-instances.js';
 import { createRandom } from '../core/random.js';
 
+// —— 螃蟹受惊（鼠标碰到时）——
+const CRAB_FLEE_RADIUS = 1.2; // 受惊范围
+const CRAB_FLEE_SPEED = 5; // 逃跑时速度是平时的几倍
+const CRAB_FLEE_TIME = 1.2; // 逃跑持续几秒
+const _crabPos = new THREE.Vector3();
+const _away = new THREE.Vector3();
+
 function crabGeometry() {
   const parts = [];
   const body = new THREE.SphereGeometry(1, 16, 10);
@@ -120,13 +127,21 @@ export function createCritters(quality) {
       crabState.forEach((c, i) => {
         if (c.jump !== ctx.travel.jumps) { placeCrab(c, camZ, true); c.jump = ctx.travel.jumps; } // 首帧或瞬移后
         else if (c.z > camZ + 4) placeCrab(c, camZ, false);
+        // 被鼠标碰到：朝远离鼠标的一侧横着快速逃开
+        _crabPos.set(c.x, groundHeight(c.x, c.z), c.z);
+        if (!c.hidden && ctx.pointer.proximity(_crabPos, CRAB_FLEE_RADIUS, _away) > 0) {
+          c.dir = Math.sign(Math.sin(c.yaw) * _away.x + Math.cos(c.yaw) * _away.z) || 1; // 横走方向里离鼠标更远的那一侧
+          c.flee = CRAB_FLEE_TIME;
+          c.timer = CRAB_FLEE_TIME;
+        }
+        c.flee = Math.max(0, (c.flee || 0) - dt);
         c.timer -= dt;
         if (c.timer < 0) { // 走走停停、偶尔转向
           c.dir = rand() < 0.25 ? 0 : rand.sign();
           if (rand() < 0.3) c.yaw += rand.range(-0.8, 0.8);
           c.timer = rand.range(0.8, 2.5);
         }
-        const step = c.dir * 0.5 * dt;
+        const step = c.dir * 0.5 * (c.flee > 0 ? CRAB_FLEE_SPEED : 1) * dt;
         // 螃蟹横着走：沿自身 z 轴移动
         c.x += Math.sin(c.yaw) * step;
         c.z += Math.cos(c.yaw) * step;

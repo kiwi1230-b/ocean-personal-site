@@ -37,6 +37,9 @@ const _e = new THREE.Euler(0, 0, 0, 'YZX');
 const _s = new THREE.Vector3(1, 1, 1);
 const _m = new THREE.Matrix4();
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+const _away = new THREE.Vector3();
+const FLEE_RADIUS = 2; // 鼠标离鱼多近时鱼会躲
+const FLEE_FORCE = 16; // 躲开的力度
 
 class Species {
   constructor(def, count, rand) {
@@ -112,7 +115,6 @@ class Species {
     const { def, pos, vel, off } = this;
     const camZ = ctx.camera.position.z;
     const t = shared.uTime.value;
-    const ray = ctx.pointer.active ? ctx.pointer.ray : null;
 
     for (const s of this.schools) {
       if (initial || s.center.z > camZ + 25 || s.center.z < camZ - 190) this.respawn(s, camZ, initial);
@@ -141,19 +143,10 @@ class Species {
       let dy = (s.center.y + off[i3 + 1] + wob * 0.4 - pos[i3 + 1]) * 1.1;
       let dz = (s.center.z + off[i3 + 2] - pos[i3 + 2]) * 1.1 + s.dir.z * s.speed;
 
-      // 躲避鼠标射线
-      if (ray) {
-        _v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]).sub(ray.origin);
-        const along = _v.dot(ray.direction);
-        if (along > 0 && along < 45) {
-          _v.addScaledVector(ray.direction, -along); // 垂直于射线的分量
-          const d = _v.length();
-          const R = 2 + along * 0.06;
-          if (d < R && d > 1e-4) {
-            const k = (1 - d / R) * 16 / d;
-            dx += _v.x * k; dy += _v.y * k; dz += _v.z * k;
-          }
-        }
+      // 躲避鼠标
+      const near = ctx.pointer.proximity(_v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]), FLEE_RADIUS, _away);
+      if (near > 0) {
+        dx += _away.x * near * FLEE_FORCE; dy += _away.y * near * FLEE_FORCE; dz += _away.z * near * FLEE_FORCE;
       }
 
       vel[i3] += (dx - vel[i3]) * steer;

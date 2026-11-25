@@ -2,6 +2,11 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-11-25 统一交付 GLB
+- 验证现有鹦嘴鱼与海马 GLB，并为海星 `models-src/starfish-work/starfish.glb`、海扇 `models-src/fan-work/sea-fan.glb`、橙色灌木珊瑚 `models-src/branchB-work/bush-coral.glb` 补充导出。5 个文件均重新导入 Blender 验证。
+- 新导出的程序材质用 `scripts/export-procedural-glb.py` 烘焙为内嵌底色和切线法线贴图，并检查回读渲染。底色未烘焙灯光，导出文件不含场景相机与灯光。没有增加 npm 依赖。
+- 灌木珊瑚保持 19790 个三角面。海星保留约 10.5 万三角面，海扇应用原工程细分后约 48.4 万三角面，两者是高细节交付版。若用于网站实时场景，再按对应槽位制作轻量版。
+
 ## 2026-11-25 橙色灌木珊瑚 Blender 模型
 - 按原参考图制作近球形橙色珊瑚，短枝从共同基部向外分叉。枝条体素融合后减面到 19790 个三角面，保留末梢浅凹与程序材质微孔。
 - `models-src/branchB-work/` 内保留可编辑 `.blend`、正反两侧斜视渲染、原参考图及来源记录。可用 `scripts/create-bush-coral.py` 重建，不增加 npm 依赖。

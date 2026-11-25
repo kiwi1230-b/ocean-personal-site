@@ -60,11 +60,10 @@ export function variantCount(slot) {
 
 /**
  * 启动时调用一次，不需要等待：场景先用代码生成的版本显示，模型在后台下载，到了就自动替换。
- * 低画质设备不加载模型（省流量、省性能）。清单不存在或某个模型失败都不影响网站运行
+ * 所有画质都加载模型（压缩后很小，是画面质感的关键）。清单不存在或某个模型失败都不影响网站运行
  * 清单格式：{ "槽位名": { "file": "x.glb", "rotateY": 90 } } 或 { "槽位名": [ {...}, {...} ] }（多个变体）
  */
-export async function loadModels(quality) {
-  if (quality?.tier === 'low') return;
+export async function loadModels() {
   let manifest = {};
   try {
     const res = await fetch('/models/models.json');

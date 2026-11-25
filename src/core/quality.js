@@ -4,7 +4,7 @@
 const PRESETS = {
   high: { pixelRatio: 2, fish: 700, coral: 1800, grass: 3500, particles: 3000, bubbles: 500, terrain: [160, 560], godrays: 16, rocks: 220, starfish: 160, crabs: 14, shadows: 2048, dof: true, ao: true, bloom: true, chroma: true },
   medium: { pixelRatio: 1.5, fish: 400, coral: 1100, grass: 2000, particles: 1800, bubbles: 300, terrain: [110, 380], godrays: 11, rocks: 140, starfish: 100, crabs: 10, shadows: 1024, dof: false, ao: false, bloom: true, chroma: true },
-  low: { pixelRatio: 1, fish: 200, coral: 600, grass: 1000, particles: 900, bubbles: 180, terrain: [70, 240], godrays: 7, rocks: 80, starfish: 60, crabs: 6, shadows: 0, dof: false, ao: false, bloom: false, chroma: false },
+  low: { pixelRatio: 1.5, fish: 200, coral: 600, grass: 1000, particles: 900, bubbles: 180, terrain: [70, 240], godrays: 7, rocks: 80, starfish: 60, crabs: 6, shadows: 0, dof: false, ao: false, bloom: false, chroma: false },
 };
 
 export function detectQuality() {
@@ -13,9 +13,10 @@ export function detectQuality() {
   const cores = navigator.hardwareConcurrency || 4;
   const memory = navigator.deviceMemory || 8;
 
+  // 手机统一用低画质档（生物数量少、无阴影泛光，但模型照常加载）；不用核心数判断手机，因为 iPhone 会隐藏真实核心数
   let tier = 'high';
-  if (mobile || cores <= 4 || memory <= 4) tier = 'medium';
-  if (mobile && cores <= 4) tier = 'low';
+  if (mobile) tier = 'low';
+  else if (cores <= 4 || memory <= 4) tier = 'medium';
   const forced = params.get('quality');
   if (forced && PRESETS[forced]) tier = forced;
 
@@ -34,7 +35,7 @@ export function detectQuality() {
   };
 }
 
-// 运行时监测帧率，持续偏低就降低分辨率
+// 运行时监测帧率，持续偏低就降低分辨率（手机上卡顿时会自动从 1.5 倍降下来）
 export function createFpsGuard(renderer, quality) {
   let frames = 0;
   let elapsed = 0;

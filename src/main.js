@@ -78,7 +78,7 @@ const content = loadContent();
 buildZoneLayout(content.sections); // 先算出各区域位置，地形和生物都依赖它
 document.title = content.site.title || document.title;
 const loader = createLoader(content.site);
-loadModels(quality); // 后台加载 public/models 里的模型：场景先用代码生成的版本显示，模型到了自动替换
+loadModels(); // 后台加载 public/models 里的模型：场景先用代码生成的版本显示，模型到了自动替换
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'));

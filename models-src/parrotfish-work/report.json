@@ -1,7 +1,7 @@
 {
-  "triangles": 5796,
+  "triangles": 8802,
   "orientation": "head +X, glTF up +Y",
   "material": "embedded reference color texture",
-  "method": "volumetric loft with separate bilateral fins, reference projection",
+  "method": "continuous body and tail mesh, modeled open beak with inner lips, reference projection",
   "reference": "OpenAI imagegen generated reference"
 }

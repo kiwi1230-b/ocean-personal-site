@@ -1,6 +1,6 @@
 # 3D 模型来源登记
 
-鹦嘴鱼新增交付素材：`models-src/parrotfish-work/parrotfish.glb`，Codex 使用 Blender 原创网格及 OpenAI imagegen 参考图制作，5796 三角面，详见同目录 `CREDITS.md`。目前仅交付，尚未接入网站登记表。
+鹦嘴鱼交付素材为 `models-src/parrotfish-work/parrotfish.glb`，Codex 使用 Blender 原创网格及 OpenAI imagegen 参考图制作，8802 三角面，详见同目录 `CREDITS.md`。目前为独立交付素材。
 
 | 文件 | 来源 | 制作方式 | 协议 / 授权 |
 |---|---|---|---|

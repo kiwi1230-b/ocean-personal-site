@@ -2,6 +2,10 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-11-25 疏朗带状海草参考图
+- 内置 imagegen 生成五片带状长叶的海草参考图，叶片从同一根点向上生长，高矮错落，叶间留白，深绿叶根渐变到黄绿叶尖。文件为 `models-src/grass2-work/reference.png`。
+- 本轮按最新请求交付图片。此前椭圆叶海藻已生成参考图，建模与 GLB 导出尚未进行，后续如恢复该任务需继续完成。
+
 ## 2026-11-25 统一交付 GLB
 - 验证现有鹦嘴鱼与海马 GLB，并为海星 `models-src/starfish-work/starfish.glb`、海扇 `models-src/fan-work/sea-fan.glb`、橙色灌木珊瑚 `models-src/branchB-work/bush-coral.glb` 补充导出。5 个文件均重新导入 Blender 验证。
 - 新导出的程序材质用 `scripts/export-procedural-glb.py` 烘焙为内嵌底色和切线法线贴图，并检查回读渲染。底色未烘焙灯光，导出文件不含场景相机与灯光。没有增加 npm 依赖。

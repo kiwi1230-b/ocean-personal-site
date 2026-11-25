@@ -10,6 +10,7 @@
 
 - **完整需求**：[`docs/需求确认.md`](docs/需求确认.md)（改需求时只改这里）
 - **当前进度 / 下一步**：[`docs/PROGRESS.md`](docs/PROGRESS.md)（开工先看这里）
+- **模型**：规范见 [`docs/模型制作规范.md`](docs/模型制作规范.md)，待做清单与生图提示词见 [`docs/模型生成提示词.md`](docs/模型生成提示词.md)
 
 ## 2. 技术栈（已定，不要擅自更换）
 - Vite + Three.js + 原生 JavaScript（ES Modules）。**不引入** React / Vue / TypeScript 等框架

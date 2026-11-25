@@ -65,13 +65,48 @@ function buildTurtle() {
   return { group: g, fins, head };
 }
 
+// —— 模型海龟的鳍肢划水（没有骨骼动画时使用）——
+const FLAP_SPEED = 1.6; // 划水快慢（越大越快）
+const FLAP_AMOUNT = 0.35; // 鳍尖上下摆动的幅度（相对半个翼展）
+const BODY_HALF = 0.32; // 龟壳占半个翼展的比例，龟壳范围内不动
+
+// 在模型自身坐标里：鳍肢沿 X 方向张开（与 Tripo 导出的海龟一致），离中心越远摆得越大
+const FLAP = /* glsl */ `
+  float side = (position.x - uCenterX) / uHalfSpan;
+  float reach = max(0.0, abs(side) - ${BODY_HALF.toFixed(2)}) / ${(1 - BODY_HALF).toFixed(2)};
+  transformed.y += sin(uTime * ${FLAP_SPEED.toFixed(2)} + uPhase - reach * 0.8) * reach * reach * uHalfSpan * ${FLAP_AMOUNT.toFixed(2)};
+`;
+
+function addFlipperFlap(object, phase) {
+  object.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox;
+    mesh.material = patchMaterial(mesh.material.clone(), {
+      key: 'turtle-model',
+      selfLit: 0.06,
+      vertexHead: 'uniform float uCenterX; uniform float uHalfSpan; uniform float uPhase;',
+      vertexTransform: FLAP,
+      uniforms: {
+        uCenterX: { value: (box.min.x + box.max.x) / 2 },
+        uHalfSpan: { value: (box.max.x - box.min.x) / 2 },
+        uPhase: { value: phase },
+      },
+    });
+  });
+}
+
 export function createTurtles(count = 2) {
   const rand = createRandom(404);
   const root = new THREE.Group();
   const turtles = Array.from({ length: count }, (_, index) => {
     // 先用代码生成的海龟；模型下载完成后替换（模型自带动画则播放，不再用代码划鳍）
     const t = buildTurtle();
-    swapGroupWhenReady('turtle', t.group, (model) => { t.fins = null; t.mixer = model.mixer; }, index); // 多只海龟轮流使用不同变体
+    swapGroupWhenReady('turtle', t.group, (model) => {
+      t.fins = null;
+      t.mixer = model.mixer;
+      if (!model.mixer) addFlipperFlap(model.object, rand() * 6.28); // 模型没有自带动画：用着色器让鳍肢划水
+    }, index); // 多只海龟轮流使用不同变体
     t.group.scale.setScalar(rand.range(0.9, 1.2));
     root.add(t.group);
     t.wander = new Wanderer(t.group, { kind: 'turtle', rand, speed: 1.1, height: [3, 7], ahead: [25, 70], spreadX: 14 });

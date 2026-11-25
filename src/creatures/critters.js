@@ -117,7 +117,6 @@ export function createCritters(quality) {
     object: group,
     update(dt, ctx) {
       const camZ = ctx.camera.position.z;
-      const boost = 1 + ctx.travel.speed01 * 3;
       crabState.forEach((c, i) => {
         if (c.jump !== ctx.travel.jumps) { placeCrab(c, camZ, true); c.jump = ctx.travel.jumps; } // 首帧或瞬移后
         else if (c.z > camZ + 4) placeCrab(c, camZ, false);
@@ -127,7 +126,7 @@ export function createCritters(quality) {
           if (rand() < 0.3) c.yaw += rand.range(-0.8, 0.8);
           c.timer = rand.range(0.8, 2.5);
         }
-        const step = c.dir * 0.5 * boost * dt;
+        const step = c.dir * 0.5 * dt;
         // 螃蟹横着走：沿自身 z 轴移动
         c.x += Math.sin(c.yaw) * step;
         c.z += Math.cos(c.yaw) * step;

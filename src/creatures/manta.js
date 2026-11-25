@@ -42,7 +42,7 @@ function mantaGeometry(top) {
 
 const FLAP = /* glsl */ `
   float s = abs(position.z);
-  transformed.y += sin(uTime * (1.3 + uSwimBoost * 1.6) + uSeed - s * 0.9) * pow(s, 1.5) * 0.3;
+  transformed.y += sin(uTime * 1.3 + uSeed - s * 0.9) * pow(s, 1.5) * 0.3;
 `;
 
 export function createMantas(count = 2) {
@@ -83,7 +83,7 @@ export function createMantas(count = 2) {
         m.update(dt, ctx, ctx.time);
         m.object.rotation.z = Math.sin(ctx.time * 0.3 + m.seed) * 0.08; // 轻微侧倾
       }
-      mixers.forEach((mx) => mx.update(dt * (1 + ctx.travel.speed01)));
+      mixers.forEach((mx) => mx.update(dt));
     },
   };
 }

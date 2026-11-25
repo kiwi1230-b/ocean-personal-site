@@ -63,7 +63,7 @@
   "turtle": [
     {
       "file": "turtle.glb",
-      "rotateY": 90
+      "rotateY": -90
     }
   ],
   "yellowTang": [

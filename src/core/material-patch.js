@@ -31,14 +31,12 @@ export function patchMaterial(material, opts) {
       uTime: shared.uTime,
       uLight: shared.uLight,
       uCaustic: shared.uCaustic,
-      uSwimBoost: shared.uSwimBoost,
       uSelfLit,
     });
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 uniform float uTime;
-uniform float uSwimBoost;
 varying vec3 vCWorldPos;
 varying vec3 vCWorldNormal;
 ${vertexHead}`)

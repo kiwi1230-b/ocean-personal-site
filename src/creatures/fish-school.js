@@ -26,8 +26,8 @@ const SPECIES = [
 // 鱼尾摆动：越靠近尾部摆幅越大
 const SWIM = /* glsl */ `
   float bodyT = clamp((uHalfLen - position.x) / (uHalfLen * 2.0), 0.0, 1.4);
-  float freq = (5.0 + uSwimBoost * 12.0) * aRate;
-  float amp = (0.07 + uSwimBoost * 0.05) * uHalfLen * 2.0;
+  float freq = 5.0 * aRate;
+  float amp = 0.07 * uHalfLen * 2.0;
   transformed.z += sin(uTime * freq - bodyT * 4.0 + aPhase) * amp * bodyT * bodyT;
 `;
 
@@ -111,7 +111,6 @@ class Species {
   update(dt, ctx, initial) {
     const { def, pos, vel, off } = this;
     const camZ = ctx.camera.position.z;
-    const boost = ctx.travel.speed01 * (ctx.reducedMotion ? 0.4 : 1);
     const t = shared.uTime.value;
     const ray = ctx.pointer.active ? ctx.pointer.ray : null;
 
@@ -121,7 +120,7 @@ class Species {
       const turn = Math.sin(t * 0.25 + s.seed) * 0.25 * dt;
       s.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
       if (Math.abs(s.center.x) > 34 && Math.sign(s.dir.x) === Math.sign(s.center.x)) s.dir.x *= -1;
-      s.speed = def.speed * s.speedMul * (1 + boost * 3.5);
+      s.speed = def.speed * s.speedMul; // 生物按自己的节奏游，不随访客滚动加速
       s.center.addScaledVector(s.dir, s.speed * dt);
       const gy = groundHeight(s.center.x, s.center.z) + s.yOff;
       s.center.y += (gy - s.center.y) * Math.min(1, dt * 0.6);
@@ -196,7 +195,6 @@ export function createFishSchools(quality) {
   return {
     object: group,
     update(dt, ctx) {
-      shared.uSwimBoost.value += (ctx.travel.speed01 - shared.uSwimBoost.value) * Math.min(1, dt * 3);
       const initial = seenJump !== ctx.travel.jumps; // 首帧或瞬移后：在镜头周围重新布置
       seenJump = ctx.travel.jumps;
       species.forEach((sp) => sp.update(dt, ctx, initial));

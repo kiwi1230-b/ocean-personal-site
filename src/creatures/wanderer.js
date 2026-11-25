@@ -42,7 +42,7 @@ export class Wanderer {
     const p = this.object.position;
     if (this.jump !== ctx.travel.jumps) { this.jump = ctx.travel.jumps; this.active = false; }
     if (!this.active || p.z > camZ + 20 || p.z < camZ - this.opt.ahead[1] - 40 || Math.abs(p.x) > 45) this.respawn(camZ, !this.active);
-    const speed = this.opt.speed * (1 + ctx.travel.speed01 * 2.2);
+    const speed = this.opt.speed;
     this.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(t * 0.15 + this.seed) * 0.12 * dt);
     p.addScaledVector(this.dir, speed * dt);
     const targetY = groundHeight(p.x, p.z) + this.h + Math.sin(t * 0.4 + this.seed) * 0.6;

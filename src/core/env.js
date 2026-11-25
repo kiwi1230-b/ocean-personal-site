@@ -12,7 +12,6 @@ export const shared = {
   uTime: { value: 0 },
   uLight: { value: 1 }, // 阳光强度 0~1，随区域变暗
   uCaustic: { value: 1 }, // 焦散光斑强度
-  uSwimBoost: { value: 0 }, // 游速加成 0~1，滚动越快越大
   uFogColor: { value: new THREE.Color() },
   uFogDensity: { value: 0.02 },
   uPixelRatio: { value: 1 },

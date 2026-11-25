@@ -133,3 +133,9 @@
 - 启动：`blender.exe --python tools/blender/exec-server.py`（端口可用环境变量 BLENDER_EXEC_PORT 改）。
 - 分工约定：两边做不同槽位的模型；`npm run models` 只由一方在都导出完后统一运行。
 
+
+### 2026-11-25 海马模型（Claude，Blender 4.5）
+- 按站主给的参考图建模：`scripts/create-seahorse.py`，成品在 `models-src/seahorse-work/seahorse.glb`（4486 面）。`scripts/render-preview.py` 渲染侧面和斜前方预览图。
+- **还没接入网站**：站主要求等全部模型到位再统一放。接入时把 glb 复制到 `models-src/seahorse.glb`，然后运行 `npm run models`。
+- 已知不足：吻部顶面和颈部前侧贴图有轻微拉伸；头冠比参考图小；骨环起伏主要靠贴图表现。
+

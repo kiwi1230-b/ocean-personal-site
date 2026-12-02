@@ -2,6 +2,10 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-02 花瓶海绵 GLB
+- 按参考图制作平底、厚壁、真实内腔与外翻杯口，交付 `models-src/vase-work/vase-sponge.glb`，9800 个三角面。颜色与微孔法线烘焙后内嵌，微孔使用贴图表现。
+- 同目录保留可编辑 `.blend` 和原模型/GLB 回读渲染；检查闭合网格、导出面数、两张内嵌贴图及回读外观。重建脚本 `scripts/create-vase-sponge.py`，烘焙复用已有 `export-procedural-glb.py`。后续可按 vase 槽位压缩接入。
+
 ## 2026-12-02 花瓶形海绵参考图
 - 使用内置 imagegen 生成 1:1 橙红色花瓶形海绵图片，厚壁高杯、向上渐宽、宽大外翻杯口、细孔表面、平整底部，浅灰背景。原图保存在 `models-src/vase-work/reference.png`，本次交付图片，后续可用作建模参考。
 

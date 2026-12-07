@@ -55,16 +55,47 @@ function tintTowardModel(inst) {
 }
 
 // 珊瑚种类；各区域出现哪些、比例多少由 core/zones.js 的 coralTypes 决定
+// radius：缩放为 1 时的占地半径（按模型实测宽度的一半），用来保持珊瑚之间的间距、避免互相穿插
 const TYPES = [
-  { name: 'branchA', colors: PALETTE.branch, scale: [0.9, 1.8], geo: () => branchCoral(3, { depth: 3, baseLen: 0.95 }) },
-  { name: 'branchB', colors: PALETTE.branch, scale: [0.9, 1.7], geo: () => branchCoral(19, { depth: 3, baseLen: 1 }) },
-  { name: 'fan', colors: PALETTE.fan, scale: [1.1, 2], geo: () => branchCoral(42, { flat: true, depth: 4, baseLen: 0.7, baseRad: 0.07 }) },
-  { name: 'brain', colors: PALETTE.brain, scale: [0.6, 1.6], geo: () => brainCoral(5) },
-  { name: 'tube', colors: PALETTE.tube, scale: [0.7, 1.4], geo: () => tubeSponge(8) },
-  { name: 'vase', colors: PALETTE.vase, scale: [0.6, 1.3], geo: () => vaseSponge() },
-  { name: 'table', colors: PALETTE.table, scale: [0.9, 1.8], geo: () => tableCoral(12) },
-  { name: 'anemone', colors: PALETTE.anemone, scale: [0.8, 1.4], geo: () => anemone(21), sway: true },
+  { name: 'branchA', radius: 0.8, colors: PALETTE.branch, scale: [0.9, 1.8], geo: () => branchCoral(3, { depth: 3, baseLen: 0.95 }) },
+  { name: 'branchB', radius: 0.8, colors: PALETTE.branch, scale: [0.9, 1.7], geo: () => branchCoral(19, { depth: 3, baseLen: 1 }) },
+  { name: 'fan', radius: 0.7, colors: PALETTE.fan, scale: [1.1, 2], geo: () => branchCoral(42, { flat: true, depth: 4, baseLen: 0.7, baseRad: 0.07 }) },
+  { name: 'brain', radius: 0.95, colors: PALETTE.brain, scale: [0.6, 1.6], geo: () => brainCoral(5) },
+  { name: 'tube', radius: 0.4, colors: PALETTE.tube, scale: [0.7, 1.4], geo: () => tubeSponge(8) },
+  { name: 'vase', radius: 0.85, colors: PALETTE.vase, scale: [0.6, 1.3], geo: () => vaseSponge() },
+  { name: 'table', radius: 0.95, colors: PALETTE.table, scale: [0.9, 1.8], geo: () => tableCoral(12) },
+  { name: 'anemone', radius: 0.5, colors: PALETTE.anemone, scale: [0.8, 1.4], geo: () => anemone(21), sway: true },
 ];
+const TYPE_BY_NAME = Object.fromEntries(TYPES.map((t) => [t.name, t]));
+
+// —— 防穿插参数 ——
+const OVERLAP = 0.8; // 两个物体中心距离至少为"占地半径之和 × OVERLAP"；越大越稀疏（1 = 刚好不碰，略小于 1 让枝叶边缘轻微交错更自然）
+const ROCK_FOOTPRINT = 0.9; // 礁石占地半径 = 礁石缩放 × 这个比例（礁石下半截埋在沙里，露出的部分比缩放小）
+const PLACE_TRIES = 8; // 位置被占时最多换几次，仍放不下就放弃这一株
+
+// 平面网格：快速查找附近已放下的物体，判断新位置会不会和它们穿插
+function createSpacing(cell = 4) {
+  const grid = new Map();
+  const cellOf = (v) => Math.floor(v / cell);
+  let maxR = 0;
+  return {
+    fits(x, z, r) {
+      const reach = Math.ceil((r + maxR) / cell);
+      for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) {
+        for (const p of grid.get(`${cellOf(x) + i},${cellOf(z) + j}`) || []) {
+          if (Math.hypot(p.x - x, p.z - z) < (p.r + r) * OVERLAP) return false;
+        }
+      }
+      return true;
+    },
+    add(x, z, r) {
+      const k = `${cellOf(x)},${cellOf(z)}`;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push({ x, z, r });
+      maxR = Math.max(maxR, r);
+    },
+  };
+}
 
 // 礁壁区（wallL 很大）的珊瑚贴着左侧礁壁长
 const sideX = (zone, rand) => {
@@ -78,7 +109,21 @@ export function createReef(quality) {
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
-  // 先按区域决定每个珊瑚的位置与类型（成簇分布，避开镜头正下方的通道）
+  const spacing = createSpacing();
+
+  // 礁石先定位置和大小，珊瑚再避开它们
+  const rockList = [];
+  forEachZoneCount(quality.rocks, 'rocks', (zone, count) => {
+    for (let i = 0; i < count; i++) {
+      const z = randomZ(zone, rand);
+      const x = rand.sign() * (4 + Math.pow(rand(), 0.6) * 40);
+      const s = rand.range(1, 4.5) * (1 + depthFactor(z) * 0.8) * (Math.abs(x) > 18 ? 1.5 : 1);
+      rockList.push({ x, z, s });
+      spacing.add(x, z, s * ROCK_FOOTPRINT);
+    }
+  });
+
+  // 再按区域决定每个珊瑚的类型、大小与位置（成簇分布，避开镜头正下方的通道，不和邻居穿插）；挤不下的就不放
   const placements = new Map(TYPES.map((t) => [t.name, []]));
   forEachZoneCount(quality.coral, 'coral', (zone, count) => {
     let placed = 0;
@@ -86,9 +131,17 @@ export function createReef(quality) {
       const cx = sideX(zone, rand);
       const cz = randomZ(zone, rand);
       for (let i = rand.int(5, 14); i > 0 && placed < count; i--, placed++) {
-        const x = cx + rand.range(-3.5, 3.5);
-        if (Math.abs(x) < 2.2) continue;
-        placements.get(pickWeighted(rand, zone.coralTypes)).push({ x, z: cz + rand.range(-3.5, 3.5) });
+        const type = TYPE_BY_NAME[pickWeighted(rand, zone.coralTypes)];
+        const s = rand.range(type.scale[0], type.scale[1]);
+        const r = type.radius * s;
+        for (let t = 0; t < PLACE_TRIES; t++) {
+          const x = cx + rand.range(-3.5, 3.5);
+          const z = cz + rand.range(-3.5, 3.5);
+          if (Math.abs(x) - r < 1.6 || !spacing.fits(x, z, r)) continue;
+          spacing.add(x, z, r);
+          placements.get(type.name).push({ x, z, s });
+          break;
+        }
       }
     }
   });
@@ -110,7 +163,7 @@ export function createReef(quality) {
       onModel: tintTowardModel, // 模型自带贴图颜色，只轻微染色
     });
     list.forEach((p, i) => {
-      const s = rand.range(type.scale[0], type.scale[1]);
+      const s = p.s;
       dummy.position.set(p.x, groundHeight(p.x, p.z) - 0.08, p.z);
       dummy.rotation.set(rand.range(-0.12, 0.12), rand() * Math.PI * 2, rand.range(-0.12, 0.12));
       dummy.scale.set(s, s * rand.range(0.85, 1.2), s);
@@ -127,14 +180,9 @@ export function createReef(quality) {
     applyPbr(new THREE.MeshStandardMaterial(), ROCK_TEXTURE, 1, 1, 1.6),
     { key: 'rock', selfLit: 0.03, fragmentColor: 'diffuseColor.rgb *= 1.3 * (0.8 + 0.3 * vnoise(vCWorldPos * 0.8));' },
   );
-  const rockList = [];
-  forEachZoneCount(quality.rocks, 'rocks', (zone, count) => {
-    for (let i = 0; i < count; i++) rockList.push({ z: randomZ(zone, rand), x: rand.sign() * (4 + Math.pow(rand(), 0.6) * 40) });
-  });
   const rocks = new THREE.InstancedMesh(rock(77), rockMat, Math.max(1, rockList.length));
   rocks.count = rockList.length;
-  rockList.forEach(({ x, z }, i) => {
-    const s = rand.range(1, 4.5) * (1 + depthFactor(z) * 0.8) * (Math.abs(x) > 18 ? 1.5 : 1);
+  rockList.forEach(({ x, z, s }, i) => {
     dummy.position.set(x, groundHeight(x, z) - s * 0.25, z);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
     dummy.scale.set(s * rand.range(0.8, 1.4), s, s * rand.range(0.8, 1.4));

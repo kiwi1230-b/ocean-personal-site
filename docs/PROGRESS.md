@@ -2,6 +2,10 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-07 删除海扇、珊瑚旁加海草丛（站主要求）
+- 删除红色海扇 fan：zones.js 的 coralTypes（礁壁区改为 table 2 / branchA 2 / tube 0.8）、reef.js 的 TYPES 与色板、models.js 的 MODEL_SLOTS、models.json、`public/models/fan_1.glb`。原始模型仍在 `models-src/fan-work/`。`public/models/CREDITS.md` 里还提到 fan_1.glb（该文件当时有别人未提交的改动，没去动），之后整理时删掉。
+- 珊瑚旁海草丛：`createReef` 返回 `corals`（位置与占地半径），`createPlants(quality, corals)` 让约 70% 的珊瑚在脚边长 1~2 丛海草（`plants.js` 顶部 `CORAL_GRASS`）；抽出 `addClump()` 供普通草丛和珊瑚旁草丛共用。
+
 ## 2026-12-07 撤回短草地毯
 - 试过“短草地毯铺满沙地”（17a0892：11 万片代码短草 + 草绿沙色），站主看后觉得草太多太丑，已用 git revert 撤回（6f7a72a），植物和沙色回到上一版。以后不要再把沙地铺满草。
 

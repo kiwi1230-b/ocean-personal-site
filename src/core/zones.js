@@ -26,12 +26,12 @@ export const ZONE_PRESETS = {
   },
   garden: {
     name: '珊瑚花园', water: '#0d96d8', density: 0.013, light: 0.9, floor: 6, dunes: 0.9, wallL: 1, wallR: 1, sand: '#efe6d4',
-    coral: 2.4, coralTypes: { branchA: 1, branchB: 1, fan: 0.8, brain: 1, tube: 1, vase: 0.8, table: 0.8, anemone: 1 }, rocks: 0.8, grass: 0.8, kelp: 0, starfish: 0.5, crabs: false,
+    coral: 2.4, coralTypes: { branchA: 1, branchB: 1, brain: 1, tube: 1, vase: 0.8, table: 0.8, anemone: 1 }, rocks: 0.8, grass: 0.8, kelp: 0, starfish: 0.5, crabs: false,
     fish: { clownfish: 1, blueTang: 1, butterfly: 1, anthias: 1, chromis: 1 }, wanderers: [], jelly: 0, prop: null,
   },
   wall: {
     name: '礁壁洞穴', water: '#0a80c9', density: 0.015, light: 0.75, floor: 12, dunes: 0.8, wallL: 5, wallR: 1, sand: '#d9d6cc',
-    coral: 1.2, coralTypes: { fan: 2, table: 2, branchA: 1, tube: 0.6 }, rocks: 1.6, grass: 0.4, kelp: 0, starfish: 0.3, crabs: false,
+    coral: 1.2, coralTypes: { table: 2, branchA: 2, tube: 0.8 }, rocks: 1.6, grass: 0.4, kelp: 0, starfish: 0.3, crabs: false,
     fish: { chromis: 1.5, blueTang: 0.6, anthias: 1 }, wanderers: ['manta'], jelly: 0, prop: 'arch',
   },
   kelp: {

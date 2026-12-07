@@ -12,7 +12,6 @@ import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, r
 // 珊瑚色板：鲜艳但偏自然（不是纯色塑料感）
 const PALETTE = {
   branch: ['#e8506e', '#f07a3c', '#d9a63a', '#a65bd9', '#e5486a', '#f2a65a'],
-  fan: ['#d6336c', '#9b4dca', '#e8673c', '#c9a227'],
   brain: ['#d8c25a', '#9fc55a', '#e39ab8', '#e0a35a', '#6fd6b8', '#b8a070'],
   tube: ['#8f56d6', '#e0763a', '#d65bb8', '#e6b83a', '#2fb8b0'],
   vase: ['#e0663d', '#e8a13a', '#c25bd6'],
@@ -60,7 +59,6 @@ function tintTowardModel(inst) {
 const TYPES = [
   { name: 'branchA', radius: 0.8, colors: PALETTE.branch, scale: [0.9, 1.8], geo: () => branchCoral(3, { depth: 3, baseLen: 0.95 }) },
   { name: 'branchB', radius: 0.8, colors: PALETTE.branch, scale: [0.9, 1.7], geo: () => branchCoral(19, { depth: 3, baseLen: 1 }) },
-  { name: 'fan', radius: 0.7, colors: PALETTE.fan, scale: [1.1, 2], geo: () => branchCoral(42, { flat: true, depth: 4, baseLen: 0.7, baseRad: 0.07 }) },
   { name: 'brain', radius: 0.95, colors: PALETTE.brain, scale: [0.6, 1.6], geo: () => brainCoral(5) },
   { name: 'tube', radius: 0.4, colors: PALETTE.tube, scale: [0.7, 1.4], geo: () => tubeSponge(8) },
   { name: 'vase', radius: 0.85, colors: PALETTE.vase, scale: [0.6, 1.3], geo: () => vaseSponge() },
@@ -146,6 +144,7 @@ export function createReef(quality, sections = []) {
 
   // 再按区域决定每个珊瑚的类型、大小与位置（成簇分布，避开镜头正下方的通道，不和邻居穿插）；挤不下的就不放
   const placements = new Map(TYPES.map((t) => [t.name, []]));
+  const corals = []; // 所有珊瑚的位置与占地半径，交给 plants.js 在旁边长海草
   forEachZoneCount(quality.coral, 'coral', (zone, count) => {
     let placed = 0;
     while (placed < count) {
@@ -161,6 +160,7 @@ export function createReef(quality, sections = []) {
           if (Math.abs(x) - r < 1.6 || !spacing.fits(x, z, r)) continue;
           spacing.add(x, z, r);
           placements.get(type.name).push({ x, z, s });
+          corals.push({ x, z, r });
           break;
         }
       }
@@ -218,5 +218,5 @@ export function createReef(quality, sections = []) {
   rocks.receiveShadow = true;
   group.add(rocks);
 
-  return { object: group };
+  return { object: group, corals };
 }

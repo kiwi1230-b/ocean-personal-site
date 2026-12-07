@@ -15,6 +15,9 @@ const PLANTS = {
   kelp: { count: 0.1, modelEvery: 3, modelScale: 1, clumpSize: [0.7, 1.3], clump: [3, 8], spread: 3, height: [7, 15], width: [2.5, 4], x: [6, 26], colors: ['#8a7a2a', '#6f8a2a', '#9a8a3a', '#7d6a22'] },
 };
 
+// 珊瑚旁的海草丛：chance 为每株珊瑚长草的概率；clumps 每株旁几丛；gap 离珊瑚边缘的距离；blades 每丛几片叶
+const CORAL_GRASS = { chance: 0.7, clumps: [1, 2], gap: [0.2, 0.8], spread: 0.7, blades: [5, 10] };
+
 function bladeGeometry() {
   const g = new THREE.PlaneGeometry(0.1, 1, 1, 10);
   g.translate(0, 0.5, 0);
@@ -57,28 +60,44 @@ function plantMatrix(b, def, isModel) {
   return dummy.matrix;
 }
 
-function createPlantInstances(kind, quality, rand) {
+// 在 (cx, cz) 放一丛 count 片叶子，返回实际放下的数量；每丛第一片叶子的位置在模型版本中放一个模型
+function addClump(blades, def, rand, cx, cz, count, spread) {
+  const base = rand.pick(def.colors);
+  const size = rand.range(def.clumpSize[0], def.clumpSize[1]); // 这一丛的整体大小
+  let n = 0; // 本丛已放的叶片数
+  for (let k = 0; k < count; k++) {
+    const x = cx + rand.range(-spread, spread);
+    if (Math.abs(x) < def.x[0] * 0.7) continue; // 不挡镜头通道
+    blades.push({
+      x, z: cz + rand.range(-spread, spread), base, lead: n++ % def.modelEvery === 0,
+      tiltX: rand.range(-0.2, 0.2), rotY: rand() * Math.PI * 2, tiltZ: rand.range(-0.2, 0.2),
+      width: rand.range(def.width[0], def.width[1]) * size, height: rand.range(def.height[0], def.height[1]) * size,
+    });
+  }
+  return count;
+}
+
+function createPlantInstances(kind, quality, rand, corals) {
   const def = PLANTS[kind];
   const blades = [];
   forEachZoneCount(quality.grass * def.count, kind, (zone, count) => {
     let placed = 0;
     while (placed < count) {
       const cx = rand.sign() * (def.x[0] + Math.pow(rand(), 1.2) * (def.x[1] - def.x[0]));
-      const cz = randomZ(zone, rand);
-      const base = rand.pick(def.colors);
-      const size = rand.range(def.clumpSize[0], def.clumpSize[1]); // 这一丛的整体大小
-      let n = 0; // 本丛已放的叶片数
-      for (let k = rand.int(def.clump[0], def.clump[1]); k > 0 && placed < count; k--, placed++) {
-        const x = cx + rand.range(-def.spread, def.spread);
-        if (Math.abs(x) < def.x[0] * 0.7) continue; // 不挡镜头通道
-        blades.push({
-          x, z: cz + rand.range(-def.spread, def.spread), base, lead: n++ % def.modelEvery === 0,
-          tiltX: rand.range(-0.2, 0.2), rotY: rand() * Math.PI * 2, tiltZ: rand.range(-0.2, 0.2),
-          width: rand.range(def.width[0], def.width[1]) * size, height: rand.range(def.height[0], def.height[1]) * size,
-        });
-      }
+      placed += addClump(blades, def, rand, cx, randomZ(zone, rand), Math.min(rand.int(def.clump[0], def.clump[1]), count - placed), def.spread);
     }
   });
+  // 海草额外长在珊瑚脚边，让珊瑚和沙地自然衔接
+  if (kind === 'grass') {
+    for (const c of corals) {
+      if (rand() > CORAL_GRASS.chance) continue;
+      for (let k = rand.int(CORAL_GRASS.clumps[0], CORAL_GRASS.clumps[1]); k > 0; k--) {
+        const a = rand() * Math.PI * 2;
+        const d = c.r + rand.range(CORAL_GRASS.gap[0], CORAL_GRASS.gap[1]);
+        addClump(blades, def, rand, c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, rand.int(CORAL_GRASS.blades[0], CORAL_GRASS.blades[1]), CORAL_GRASS.spread);
+      }
+    }
+  }
 
   // 先用代码生成的叶片；海草/海带模型（可多个变体）下载完成后，每丛换成一个模型
   const inst = variantInstances(kind, {
@@ -105,9 +124,10 @@ function createPlantInstances(kind, quality, rand) {
   return inst;
 }
 
-export function createPlants(quality) {
+/** @param {Array<{x:number,z:number,r:number}>} corals 珊瑚位置与占地半径（来自 reef.js），旁边会长海草丛 */
+export function createPlants(quality, corals = []) {
   const rand = createRandom(99);
   const group = new THREE.Group();
-  Object.keys(PLANTS).forEach((kind) => group.add(createPlantInstances(kind, quality, rand)));
+  Object.keys(PLANTS).forEach((kind) => group.add(createPlantInstances(kind, quality, rand, corals)));
   return { object: group };
 }

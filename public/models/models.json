@@ -45,11 +45,6 @@
       "rotateY": -90
     }
   ],
-  "fan": [
-    {
-      "file": "fan_1.glb"
-    }
-  ],
   "grass": [
     {
       "file": "grass_1.glb"

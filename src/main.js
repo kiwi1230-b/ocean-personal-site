@@ -82,11 +82,12 @@ loadModels(); // 后台加载 public/models 里的模型：场景先用代码生
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'));
+const reef = createReef(quality, content.sections);
 const modules = [
   water,
   createSeabed(quality),
-  createReef(quality, content.sections),
-  createPlants(quality),
+  reef,
+  createPlants(quality, reef.corals), // 珊瑚旁边会额外长出海草丛
   createProps(),
   createCritters(quality),
   createGodRays(quality),

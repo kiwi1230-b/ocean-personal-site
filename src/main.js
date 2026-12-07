@@ -32,7 +32,6 @@ import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
 import { createCritters } from './creatures/critters.js';
 import { createJellyfish } from './creatures/jellyfish.js';
-import { createSeahorses } from './creatures/seahorse.js';
 
 const quality = detectQuality();
 patchSettings.chroma = quality.chroma;
@@ -95,7 +94,6 @@ const modules = [
   createTurtles(2),
   createMantas(2),
   createJellyfish(quality.tier === 'low' ? 8 : 16),
-  createSeahorses(),
   bubbles,
   stations,
 ];

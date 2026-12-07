@@ -10,7 +10,7 @@ import { variantInstances } from '../core/variant-instances.js';
 // 换成模型后：每 modelEvery 片叶子的位置放一个模型（一个模型本身就是一小丛），模型高度 = 该叶片高度 × modelScale
 // count：占 quality.grass 的比例；clump：每丛几株；spread：丛的半径；height / width：缩放范围；x：离中线的距离范围
 const PLANTS = {
-  grass: { count: 1, modelEvery: 6, modelScale: 1.3, clump: [8, 25], spread: 1.6, height: [0.5, 1.8], width: [0.9, 1.6], x: [1.5, 24], colors: ['#6f9a3a', '#5c8a32', '#8aa83e', '#4f7f3a', '#7a9440'] },
+  grass: { count: 3, modelEvery: 6, modelScale: 1.3, clump: [8, 25], spread: 1.6, height: [0.5, 1.8], width: [0.9, 1.6], x: [1.5, 24], colors: ['#6f9a3a', '#5c8a32', '#8aa83e', '#4f7f3a', '#7a9440'] },
   kelp: { count: 0.1, modelEvery: 3, modelScale: 1, clump: [3, 8], spread: 3, height: [7, 15], width: [2.5, 4], x: [6, 26], colors: ['#8a7a2a', '#6f8a2a', '#9a8a3a', '#7d6a22'] },
 };
 

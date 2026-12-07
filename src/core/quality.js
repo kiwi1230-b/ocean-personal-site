@@ -2,9 +2,9 @@
 // 可用网址参数强制指定：?quality=high | medium | low
 
 const PRESETS = {
-  high: { pixelRatio: 2, fish: 700, coral: 1800, grass: 3500, particles: 3000, bubbles: 500, terrain: [160, 560], godrays: 16, rocks: 220, starfish: 160, crabs: 14, shadows: 2048, dof: true, ao: false, bloom: true, chroma: true },
-  medium: { pixelRatio: 1.5, fish: 400, coral: 1100, grass: 2000, particles: 1800, bubbles: 300, terrain: [110, 380], godrays: 11, rocks: 140, starfish: 100, crabs: 10, shadows: 1024, dof: false, ao: false, bloom: true, chroma: true },
-  low: { pixelRatio: 1.5, fish: 200, coral: 600, grass: 1000, particles: 900, bubbles: 180, terrain: [70, 240], godrays: 7, rocks: 80, starfish: 60, crabs: 6, shadows: 0, dof: false, ao: false, bloom: false, chroma: false },
+  high: { pixelRatio: 2, fish: 1400, coral: 900, grass: 3500, particles: 3000, bubbles: 500, terrain: [160, 560], godrays: 16, rocks: 220, starfish: 160, crabs: 14, shadows: 2048, dof: true, ao: false, bloom: true, chroma: true },
+  medium: { pixelRatio: 1.5, fish: 800, coral: 550, grass: 2000, particles: 1800, bubbles: 300, terrain: [110, 380], godrays: 11, rocks: 140, starfish: 100, crabs: 10, shadows: 1024, dof: false, ao: false, bloom: true, chroma: true },
+  low: { pixelRatio: 1.5, fish: 400, coral: 300, grass: 1000, particles: 900, bubbles: 180, terrain: [70, 240], godrays: 7, rocks: 80, starfish: 60, crabs: 6, shadows: 0, dof: false, ao: false, bloom: false, chroma: false },
 };
 
 export function detectQuality() {

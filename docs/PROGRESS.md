@@ -2,6 +2,11 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-07 珊瑚减半、海草×3、鱼群×2、删除海马（站主要求）
+- `core/quality.js`：珊瑚预算 high/medium/low 改为 900/550/300（实际约 500 株），鱼 1400/800/400。
+- `scene/plants.js`：低矮海草 grass 的 count 1→3（海带不变）。
+- 海马：删除 `creatures/seahorse.js`、`public/models/seahorse.glb` 及 models.json、CREDITS、MODEL_SLOTS、zones 里的相关项；原始模型仍在 `models-src/seahorse-work/`，以后要恢复可从 git 历史找回。
+
 ## 2026-12-07 珊瑚防穿插、远处黑点
 - 珊瑚穿插：`scene/reef.js` 放置时先定大小，再用平面网格检查与已放珊瑚、礁石的间距（每种珊瑚的 `radius` 占地半径，顶部常量 `OVERLAP`、`ROCK_FOOTPRINT`、`PLACE_TRIES`）；礁石改为先定位置，珊瑚避开。挤不下的珊瑚直接不放，珊瑚花园实际数量约 1040 株（原约 1260）。
 - 远处黑点：排查确认来自 GTAO 环境遮蔽，它在远处细碎的海扇等珊瑚枝上算出成片黑点，且让帧率约减半（本机 29→60）。高画质默认关闭 AO，网址 `?ao=1` 可临时打开对比。

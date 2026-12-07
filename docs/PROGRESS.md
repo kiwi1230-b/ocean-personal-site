@@ -2,6 +2,16 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-07 植物随机大小、小丑鱼×2（站主要求）
+- `scene/plants.js`：每丛植物整体随机缩放，参数 `clumpSize`（海草 0.5~1.7 倍，海带 0.7~1.3 倍），代码叶片和模型版本都生效。
+- `creatures/fish-school.js`：小丑鱼 share 0.05→0.1。
+
+## 2026-12-07 粉紫海葵模型
+
+- 参考站主提供的海葵四视图，用本机 Blender 5.3 原创建模，交付 `models-src/anemone_1.glb`；工作文件、贴图和侧面/俯视回读渲染在 `models-src/anemone-work/`，脚本在 `scripts/create-anemone.py`、`scripts/preview-anemone.py`。
+- 模型包含矮圆柱底座、下凹口盘和三圈共 60 根圆头触手；一张内嵌渐变贴图实现奶油色到粉紫色底座及浅粉触手。GLB 回读为 1 网格、1 材质、4966 三角面，满足 `anemone` 的 5000 面目标。Blender QA 通过；UV 重叠用于共享渐变贴图，平面封口保留 n-gon。
+- 当前没有可用的 Blender MCP 接口，因此按 Aholo Lux3D 技能支持的本机 Blender 路径建模。模型尚未运行 `npm run models` 接入公开目录；下一步若要在网站使用，压缩并登记 `models.json` 后检查场景比例与触手动画。
+
 ## 2026-12-07 珊瑚减半、海草×3、鱼群×2、删除海马（站主要求）
 - `core/quality.js`：珊瑚预算 high/medium/low 改为 900/550/300（实际约 500 株），鱼 1400/800/400。
 - `scene/plants.js`：低矮海草 grass 的 count 1→3（海带不变）。

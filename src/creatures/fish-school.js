@@ -13,7 +13,7 @@ import { createFishTexture } from './fish-textures.js';
 
 const SPECIES = [
   // share：占总数比例；size：整体放大倍数；school：每群条数；yOff：离海底高度；near：在镜头附近出现的概率；forward：顺着前进方向游的概率
-  { name: 'clownfish', share: 0.05, size: 1.9, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
+  { name: 'clownfish', share: 0.1, size: 1.9, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
   { name: 'blueTang', share: 0.12, size: 1.7, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 7], forward: 0.7, near: 0.4 },
   { name: 'yellowTang', share: 0.1, size: 1.7, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 6], forward: 0.6, near: 0.4 },
   { name: 'butterfly', share: 0.06, size: 1.6, body: { length: 0.6, height: 0.56, width: 0.1, tail: 0.14, tailH: 0.26, dorsal: 0.14, profile: 0.42 }, school: [2, 4], speed: 0.7, radius: 1.2, yOff: [1.2, 4], forward: 0.4, near: 0.5 },

@@ -19,26 +19,33 @@
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 8px 18px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  /* 深色半透明底 + 亮边：在明亮的浅海水色里也能看清 */
+  background: rgba(4, 32, 62, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 4px 18px rgba(0, 20, 45, 0.28), inset 0 0 0 1px rgba(127, 232, 255, 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: #fff; font: inherit; cursor: pointer;
-  text-shadow: 0 1px 6px rgba(0, 40, 80, 0.45);
+  text-shadow: 0 1px 4px rgba(0, 30, 60, 0.6);
   pointer-events: auto;
   visibility: hidden;
   transition: background 0.25s, box-shadow 0.25s, scale 0.25s;
   white-space: nowrap;
 }
 .station-label.is-visible { visibility: visible; }
+/* 标签下方的细线，指向海底的站点物件 */
+.station-label::after {
+  content: ''; position: absolute; left: 50%; top: 100%;
+  width: 1px; height: 14px; background: linear-gradient(rgba(255, 255, 255, 0.7), transparent);
+}
 .hero-on .station-label.is-visible { visibility: hidden; }
 .station-label.is-hovered {
-  background: rgba(255, 255, 255, 0.3);
-  box-shadow: 0 0 24px rgba(127, 232, 255, 0.6);
+  background: rgba(10, 70, 120, 0.6);
+  box-shadow: 0 0 24px rgba(127, 232, 255, 0.7);
   scale: 1.06;
 }
 .station-title { font-size: 17px; font-weight: 600; letter-spacing: 0.06em; }
-.station-sub { font-size: 12px; color: var(--text-soft); }
+.station-sub { font-size: 12px; color: rgba(255, 255, 255, 0.85); }
 
 /* —— 深度计 —— */
 .gauge {
@@ -119,8 +126,10 @@
 .panel {
   position: fixed; right: 0; top: 0; bottom: 0; width: min(560px, 94vw);
   display: flex; flex-direction: column;
-  background: rgba(6, 34, 70, 0.62); border-left: 1px solid var(--glass-border);
-  backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+  /* 模糊调轻，打开面板时仍能看到后面的海；左侧更透，向右逐渐加深以保证文字清楚 */
+  background: linear-gradient(90deg, rgba(6, 34, 70, 0.42), rgba(6, 34, 70, 0.6) 30%);
+  border-left: 1px solid var(--glass-border);
+  backdrop-filter: blur(6px) saturate(130%); -webkit-backdrop-filter: blur(6px) saturate(130%);
   transform: translateX(105%); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   z-index: 20;
 }

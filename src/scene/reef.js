@@ -1,7 +1,8 @@
 // 珊瑚礁：把各种珊瑚、海绵、海葵、礁石成簇地撒在旅途两侧，形成连续礁带（深海段逐渐稀少）
 import * as THREE from 'three';
 import { groundHeight, depthFactor } from '../core/env.js';
-import { forEachZoneCount, randomZ, pickWeighted } from '../core/zones.js';
+import { forEachZoneCount, randomZ, pickWeighted, world } from '../core/zones.js';
+import { stationSpot } from './stations.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
 import { variantInstances } from '../core/variant-instances.js';
@@ -71,6 +72,11 @@ const TYPE_BY_NAME = Object.fromEntries(TYPES.map((t) => [t.name, t]));
 // —— 防穿插参数 ——
 const OVERLAP = 0.8; // 两个物体中心距离至少为"占地半径之和 × OVERLAP"；越大越稀疏（1 = 刚好不碰，略小于 1 让枝叶边缘轻微交错更自然）
 const ROCK_FOOTPRINT = 0.9; // 礁石占地半径 = 礁石缩放 × 这个比例（礁石下半截埋在沙里，露出的部分比缩放小）
+const STATION_CLEAR = 3.5; // 站点物件周围留出的空地半径
+// 近景"画框"礁石：沿旅程每隔一段在镜头两侧近处放一块大礁石，让画面有前景遮挡和纵深
+const FRAME_EVERY = 11; // 平均间隔（世界单位）
+const FRAME_X = [5, 8.5]; // 离中线的距离
+const FRAME_SCALE = [1.8, 3]; // 大小
 const PLACE_TRIES = 8; // 位置被占时最多换几次，仍放不下就放弃这一株
 
 // 平面网格：快速查找附近已放下的物体，判断新位置会不会和它们穿插
@@ -103,7 +109,7 @@ const sideX = (zone, rand) => {
   return rand.sign() * (2.8 + Math.pow(rand(), 1.3) * 28);
 };
 
-export function createReef(quality) {
+export function createReef(quality, sections = []) {
   const rand = createRandom(2024);
   const group = new THREE.Group();
   const dummy = new THREE.Object3D();
@@ -111,8 +117,23 @@ export function createReef(quality) {
 
   const spacing = createSpacing();
 
+  // 站点物件先占位，礁石和珊瑚都避开
+  sections.forEach((section, i) => {
+    const { x, z } = stationSpot(section, i);
+    spacing.add(x, z, STATION_CLEAR);
+  });
+
   // 礁石先定位置和大小，珊瑚再避开它们
   const rockList = [];
+  // 近景画框礁石：左右随机，避开站点
+  for (let d = FRAME_EVERY; d < world.length; d += FRAME_EVERY * rand.range(0.6, 1.4)) {
+    const x = rand.sign() * rand.range(FRAME_X[0], FRAME_X[1]);
+    const z = -d;
+    const s = rand.range(FRAME_SCALE[0], FRAME_SCALE[1]);
+    if (!spacing.fits(x, z, s * ROCK_FOOTPRINT)) continue;
+    rockList.push({ x, z, s });
+    spacing.add(x, z, s * ROCK_FOOTPRINT);
+  }
   forEachZoneCount(quality.rocks, 'rocks', (zone, count) => {
     for (let i = 0; i < count; i++) {
       const z = randomZ(zone, rand);

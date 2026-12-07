@@ -5,8 +5,14 @@ import { createMarker } from './markers.js';
 
 const AHEAD = 14; // 物件放在站点距离前方多远（镜头停在站点时正好看到它）
 const SIDE_X = 4.2; // 左右交替的横向位置
+/** 第 i 个板块的站点物件所在位置 { x, z }（珊瑚礁据此给站点让出空地） */
+export function stationSpot(section, i) {
+  return { x: (i % 2 ? -1 : 1) * SIDE_X, z: -(section.distance + AHEAD) };
+}
+
 const LABEL_RANGE = 70; // 多远以内显示标签
 const LABEL_LIFT = 3; // 标签高出物件多少
+const LABEL_FADE = 8; // 标签在可见范围边缘多长距离内淡入（越小，远处标签越早变清楚）
 
 export function createStations(sections, labelLayer) {
   const root = new THREE.Group();
@@ -14,8 +20,7 @@ export function createStations(sections, labelLayer) {
 
   const items = sections.map((section, i) => {
     const { group, glow } = createMarker(section.marker);
-    const x = (i % 2 ? -1 : 1) * SIDE_X;
-    const z = -(section.distance + AHEAD);
+    const { x, z } = stationSpot(section, i);
     group.position.set(x, groundHeight(x, z) - 0.05, z);
     group.scale.setScalar(1.3);
     group.traverse((o) => {
@@ -76,7 +81,7 @@ export function createStations(sections, labelLayer) {
         _v.project(cam);
         const sx = (_v.x * 0.5 + 0.5) * window.innerWidth;
         const sy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
-        const fade = Math.min(1, (LABEL_RANGE + dist) / 20);
+        const fade = Math.min(1, (LABEL_RANGE + dist) / LABEL_FADE);
         item.label.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
         item.label.style.opacity = fade.toFixed(2);
       });

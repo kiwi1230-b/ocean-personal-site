@@ -1,5 +1,6 @@
 // 焦散光斑：阳光穿过起伏海面后在海底形成的、会流动的网状亮纹
 // 原理：两层动态 Voronoi 网格的"边缘"叠加，再用正弦扭曲让线条弯曲
+// 尺寸、强度、斑驳程度在 core/material-patch.js 顶部的 CAUSTIC_* 常量里调
 
 export const CAUSTICS_GLSL = /* glsl */ `
 vec2 cHash(vec2 p) {
@@ -30,14 +31,15 @@ float caustics(vec2 p, float t) {
   vec2 w = p + 0.3 * vec2(sin(p.y * 1.7 + t * 0.8), cos(p.x * 1.3 + t * 0.7));
   float a = cEdge(w, t);
   float b = cEdge(w * 1.6 + 3.7, t * 1.3);
-  float c = exp(-a * 13.0) + 0.6 * exp(-b * 15.0);
+  // 细亮线 + 一圈柔和的光晕，避免硬边网格像龟裂的地砖
+  float c = exp(-a * 16.0) * 0.8 + exp(-a * 5.0) * 0.2 + 0.5 * exp(-b * 18.0);
   return c * c * 0.8;
 }
 
-// 带彩虹色边的焦散（三个颜色通道错开采样）
+// 带极淡彩色边的焦散（三个颜色通道微微错开采样；错开太多会出现明显彩虹边）
 vec3 causticsRGB(vec2 p, float t) {
   #ifdef CAUSTIC_CHROMA
-    return vec3(caustics(p + vec2(0.018, 0.0), t), caustics(p, t), caustics(p - vec2(0.018, 0.0), t));
+    return vec3(caustics(p + vec2(0.006, 0.0), t), caustics(p, t), caustics(p - vec2(0.006, 0.0), t));
   #else
     return vec3(caustics(p, t));
   #endif

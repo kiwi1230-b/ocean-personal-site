@@ -3,6 +3,11 @@ import * as THREE from 'three';
 import { shared } from './env.js';
 import { CAUSTICS_GLSL, NOISE_GLSL } from '../scene/caustics.js';
 
+// —— 焦散光斑参数 ——
+const CAUSTIC_SCALE = 0.42; // 光斑网格密度：越大网格越小越细（原 0.22 网格过大，像龟裂地砖）
+const CAUSTIC_STRENGTH = 1.7; // 光斑亮度
+const CAUSTIC_PATCH = 0.65; // 斑驳程度 0~1：越大，光斑越成片出现、中间夹着暗处，不再均匀铺满
+
 // 全局设置：由 main.js 根据画质设定
 export const patchSettings = { chroma: true };
 
@@ -77,8 +82,11 @@ ${lightsBegin}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 ${caustics ? `{
   float facing = clamp(vCWorldNormal.y * 0.8 + 0.25, 0.0, 1.0);
-  vec3 c = causticsRGB(vCWorldPos.xz * 0.22, uTime * 0.6);
-  reflectedLight.directDiffuse += diffuseColor.rgb * c * uCaustic * facing * (0.25 + 0.75 * cShadow) * ${(2.6 * caustics).toFixed(2)};
+  vec3 c = causticsRGB(vCWorldPos.xz * ${CAUSTIC_SCALE.toFixed(3)}, uTime * 0.6);
+  // 大尺度缓慢流动的明暗斑块，让光斑有强有弱
+  float patchy = smoothstep(0.2, 0.75, vnoise(vec3(vCWorldPos.xz * 0.06, uTime * 0.05)));
+  c *= mix(1.0, 0.15 + 1.2 * patchy, ${CAUSTIC_PATCH.toFixed(2)});
+  reflectedLight.directDiffuse += diffuseColor.rgb * c * uCaustic * facing * (0.25 + 0.75 * cShadow) * ${(CAUSTIC_STRENGTH * caustics).toFixed(2)};
 }` : ''}`);
   };
   material.customProgramCacheKey = () => `patched-${key}-${patchSettings.chroma ? 1 : 0}`;

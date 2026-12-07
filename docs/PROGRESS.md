@@ -2,6 +2,14 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-07 审美改进（光斑、近景、标签、深海、面板）
+- 焦散光斑：网格缩小（`core/material-patch.js` 顶部 `CAUSTIC_SCALE` 0.22→0.42）、亮度降低（`CAUSTIC_STRENGTH`）、加大尺度明暗斑块（`CAUSTIC_PATCH`）；线条改为细亮线+柔光晕，彩色边错开量 0.018→0.006（`scene/caustics.js`）。
+- 近景画框：`scene/reef.js` 沿旅程每约 11 单位在镜头两侧近处放一块大礁石（`FRAME_*` 常量）；站点物件位置由 `stations.js` 的 `stationSpot()` 提供，礁石和珊瑚给它留出 `STATION_CLEAR` 空地（`createReef` 新增 sections 参数）。
+- 站点标签：深色半透明底+亮边+指向物件的细线，远处更早变清楚（`LABEL_FADE`）。
+- 深海终点：新增 `scene/abyss-glow.js`，深海区海底成丛的发光海笔（明灭、摇摆）+ 镜头周围闪烁的发光浮游生物，数量按画质分级，只在光照弱的区域可见。
+- 内容面板：背景模糊 20px→6px，左侧更透，打开时仍能看到后面的海。
+- 未做：站点物件和海扇的模型替换（站主暂缓）；个人内容占位文字需站主在 content/ 填写。
+
 ## 2026-12-07 植物随机大小、小丑鱼×2（站主要求）
 - `scene/plants.js`：每丛植物整体随机缩放，参数 `clumpSize`（海草 0.5~1.7 倍，海带 0.7~1.3 倍），代码叶片和模型版本都生效。
 - `creatures/fish-school.js`：小丑鱼 share 0.05→0.1。

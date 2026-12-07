@@ -10,6 +10,7 @@ import { createPostFX } from './core/postfx.js';
 import { createWaterVolume } from './scene/surface.js';
 import { createSeabed } from './scene/seabed.js';
 import { createReef } from './scene/reef.js';
+import { createAbyssGlow } from './scene/abyss-glow.js';
 import { createPlants } from './scene/plants.js';
 import { createProps } from './scene/props.js';
 import { buildZoneLayout } from './core/zones.js';
@@ -84,7 +85,7 @@ const stations = createStations(content.sections, document.getElementById('label
 const modules = [
   water,
   createSeabed(quality),
-  createReef(quality),
+  createReef(quality, content.sections),
   createPlants(quality),
   createProps(),
   createCritters(quality),
@@ -94,6 +95,7 @@ const modules = [
   createTurtles(2),
   createMantas(2),
   createJellyfish(quality.tier === 'low' ? 8 : 16),
+  createAbyssGlow(quality),
   bubbles,
   stations,
 ];

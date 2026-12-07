@@ -1,4 +1,5 @@
-// 沿途站点：每个一级板块在旅程中对应一个海底物件 + 浮动标签。悬停发光，点击打开内容
+// 沿途站点：每个一级板块在旅程中对应一个海底物件。物件一直缓慢"呼吸"发光（亮起、渐隐），提示可以点击；
+// 鼠标指上去时更亮，并在上方浮现无边框的标题文字；点击打开对应内容
 import * as THREE from 'three';
 import { groundHeight, shared } from '../core/env.js';
 import { createMarker } from './markers.js';
@@ -10,16 +11,42 @@ export function stationSpot(section, i) {
   return { x: (i % 2 ? -1 : 1) * SIDE_X, z: -(section.distance + AHEAD) };
 }
 
-const LABEL_RANGE = 70; // 多远以内显示标签
-const LABEL_LIFT = 3; // 标签高出物件多少
-const LABEL_FADE = 8; // 标签在可见范围边缘多长距离内淡入（越小，远处标签越早变清楚）
+const LABEL_RANGE = 70; // 多远以内计算标题位置
+const LABEL_LIFT = 3; // 标题高出物件多少
+// —— 呼吸发光 ——
+const BREATH_SPEED = 1.3; // 一亮一暗的快慢
+const BREATH_GLOW = [0.2, 1.2]; // 物件自发光强度：最暗 ~ 最亮
+const HOVER_GLOW = 1.6; // 鼠标指向时的发光强度
+const HALO_SIZE = 4.2; // 物件周围光晕的大小
+const HALO_OPACITY = [0.15, 0.85]; // 光晕透明度：最暗 ~ 最亮（指向时再加亮）
+const HALO_COLOR = '#bff6ff';
+
+// 光晕贴图：用代码画一张中心亮、边缘透明的圆形渐变
+function haloTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
 
 export function createStations(sections, labelLayer) {
   const root = new THREE.Group();
   const _v = new THREE.Vector3();
 
+  const halo = haloTexture();
   const items = sections.map((section, i) => {
     const { group, glow } = createMarker(section.marker);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: HALO_COLOR, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    sprite.position.y = 0.9;
+    sprite.scale.setScalar(HALO_SIZE);
+    sprite.userData.noAO = true;
+    group.add(sprite); // 光晕也参与鼠标检测，让物件更容易指中
     const { x, z } = stationSpot(section, i);
     group.position.set(x, groundHeight(x, z) - 0.05, z);
     group.scale.setScalar(1.3);
@@ -29,33 +56,27 @@ export function createStations(sections, labelLayer) {
     });
     root.add(group);
 
-    const label = document.createElement('button');
+    const label = document.createElement('div');
     label.className = 'station-label';
     label.innerHTML = `<span class="station-title"></span><span class="station-sub"></span>`;
     label.querySelector('.station-title').textContent = section.title;
     label.querySelector('.station-sub').textContent = section.subtitle || '';
     labelLayer.appendChild(label);
 
-    return { section, group, glow, label, hover: 0, baseY: group.position.y, anchor: new THREE.Vector3() };
+    return { section, group, glow, sprite, label, hover: 0, baseY: group.position.y };
   });
 
   let hovered = -1;
-  let labelHovered = -1;
-  items.forEach((item, i) => {
-    item.label.addEventListener('pointerenter', () => { labelHovered = i; });
-    item.label.addEventListener('pointerleave', () => { labelHovered = -1; });
-  });
 
   return {
     object: root,
     items,
     get hovered() { return hovered >= 0 ? items[hovered].section : null; },
-    onLabelClick(fn) { items.forEach((item) => item.label.addEventListener('click', () => fn(item.section))); },
 
     update(dt, ctx) {
       // 鼠标指向的物件
-      hovered = labelHovered;
-      if (hovered < 0 && ctx.pointer.active) {
+      hovered = -1;
+      if (ctx.pointer.active) {
         const hit = ctx.pointer.raycaster.intersectObject(root, true)[0];
         if (hit && hit.distance < 45) hovered = hit.object.userData.station;
       }
@@ -66,24 +87,23 @@ export function createStations(sections, labelLayer) {
       items.forEach((item, i) => {
         const on = i === hovered ? 1 : 0;
         item.hover += (on - item.hover) * Math.min(1, dt * 6);
-        const pulse = 0.5 + 0.5 * Math.sin(t * 4);
-        item.glow.forEach((m) => { m.emissiveIntensity = item.hover * (0.6 + pulse * 0.5); });
+        const breath = 0.5 + 0.5 * Math.sin(t * BREATH_SPEED + i * 1.7); // 各站点错开节奏
+        const glow = THREE.MathUtils.lerp(BREATH_GLOW[0] + (BREATH_GLOW[1] - BREATH_GLOW[0]) * breath, HOVER_GLOW, item.hover);
+        item.glow.forEach((m) => { m.emissiveIntensity = glow; });
+        item.sprite.material.opacity = HALO_OPACITY[0] + (HALO_OPACITY[1] - HALO_OPACITY[0]) * breath + item.hover * 0.4;
         item.group.position.y = item.baseY + item.hover * 0.15 * Math.sin(t * 2);
 
-        // 标签：把 3D 位置投影到屏幕
+        // 标题：只在鼠标指向时浮现；把 3D 位置投影到屏幕
         const dist = item.group.position.z - cam.position.z;
-        const visible = dist < -2 && dist > -LABEL_RANGE;
+        const visible = on === 1 && dist < -2 && dist > -LABEL_RANGE;
         item.label.classList.toggle('is-visible', visible);
-        item.label.classList.toggle('is-hovered', on === 1);
         if (!visible) return;
         _v.copy(item.group.position);
         _v.y += LABEL_LIFT + Math.sin(t * 1.2 + i) * 0.15;
         _v.project(cam);
         const sx = (_v.x * 0.5 + 0.5) * window.innerWidth;
         const sy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
-        const fade = Math.min(1, (LABEL_RANGE + dist) / LABEL_FADE);
         item.label.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
-        item.label.style.opacity = fade.toFixed(2);
       });
     },
   };

@@ -126,7 +126,6 @@ const router = createRouter(content.byRoute, (node) => {
   panel.open(node);
 });
 const panel = createPanel(uiRoot, { onClose: () => router.go(null) });
-stations.onLabelClick((section) => router.go(section));
 
 pointer.onClick((p) => {
   if (stations.hovered) router.go(stations.hovered);

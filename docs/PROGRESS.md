@@ -2,6 +2,10 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-07 站点交互改为发光物件（站主要求去掉标签框）
+- `scene/stations.js`：去掉常驻的玻璃标签框。站点物件一直缓慢呼吸发光（自发光 + 代码画的圆形光晕精灵，各站点节奏错开），鼠标指向时更亮，并在上方浮现无边框标题文字（发光文字阴影）；点击物件打开内容。参数在文件顶部 `BREATH_*`、`HOVER_GLOW`、`HALO_*`。
+- 标签不再可点击（`onLabelClick` 已删除），点击统一走画布射线；导航仍可用深度计和目录。
+
 ## 2026-12-07 审美改进（光斑、近景、标签、深海、面板）
 - 焦散光斑：网格缩小（`core/material-patch.js` 顶部 `CAUSTIC_SCALE` 0.22→0.42）、亮度降低（`CAUSTIC_STRENGTH`）、加大尺度明暗斑块（`CAUSTIC_PATCH`）；线条改为细亮线+柔光晕，彩色边错开量 0.018→0.006（`scene/caustics.js`）。
 - 近景画框：`scene/reef.js` 沿旅程每约 11 单位在镜头两侧近处放一块大礁石（`FRAME_*` 常量）；站点物件位置由 `stations.js` 的 `stationSpot()` 提供，礁石和珊瑚给它留出 `STATION_CLEAR` 空地（`createReef` 新增 sections 参数）。

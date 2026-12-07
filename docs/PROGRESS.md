@@ -2,6 +2,9 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-07 删除椭圆叶海藻 grass_3（站主要求）
+- 删除 `public/models/grass_3.glb`、`models-src/grass_3.glb`（避免 npm run models 重新加回）和 models.json 里的变体，海草只剩 grass_1、grass_2。可编辑工程和 GLB 仍在 `models-src/grass3-work/`。CREDITS.md 里的 grass_3 字样和 fan_1 一起待整理。
+
 ## 2026-12-07 删除海扇、珊瑚旁加海草丛（站主要求）
 - 删除红色海扇 fan：zones.js 的 coralTypes（礁壁区改为 table 2 / branchA 2 / tube 0.8）、reef.js 的 TYPES 与色板、models.js 的 MODEL_SLOTS、models.json、`public/models/fan_1.glb`。原始模型仍在 `models-src/fan-work/`。`public/models/CREDITS.md` 里还提到 fan_1.glb（该文件当时有别人未提交的改动，没去动），之后整理时删掉。
 - 珊瑚旁海草丛：`createReef` 返回 `corals`（位置与占地半径），`createPlants(quality, corals)` 让约 70% 的珊瑚在脚边长 1~2 丛海草（`plants.js` 顶部 `CORAL_GRASS`）；抽出 `addClump()` 供普通草丛和珊瑚旁草丛共用。

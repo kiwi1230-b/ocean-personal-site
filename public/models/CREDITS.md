@@ -1,9 +1,9 @@
 # 3D 模型来源登记
 
-鹦嘴鱼交付素材为 `models-src/parrotfish-work/parrotfish.glb`，Codex 使用 Blender 原创网格及 OpenAI imagegen 参考图制作，8802 三角面，详见同目录 `CREDITS.md`。目前为独立交付素材。
-
 | 文件 | 来源 | 制作方式 | 协议 / 授权 |
 |---|---|---|---|
+| `parrotfish.glb` `branchB_1.glb` `fan_1.glb` `vase_1.glb` `table_1.glb` `starfish.glb` `shrimp.glb` `grass_2.glb` `grass_3.glb` `kelp_2.glb` `kelp_3.glb` | Codex（Blender 5.3） | 参考图由 OpenAI imagegen 生成，在 Blender 里原创建模，没有使用第三方模型；压缩时自动减面（海扇 48 万→约 8000 面，海星 10.5 万→约 1500 面） | 参考图适用 OpenAI 服务条款；各自 `models-src/*-work/CREDITS.md` 有详细说明 |
+| `seahorse.glb` | Claude（Blender 4.5） | 站主提供的 AI 参考图，在 Blender 里用脚本 `scripts/create-seahorse.py` 原创建模，4486 面 | 参考图为 AI 生成；见 `models-src/seahorse-work/CREDITS.md` |
 | `clownfish.glb` | 站主制作 | 即梦（Seedream 5.5）生成参考图 → Tripo 图片生成 3D | Tripo 生成，仅供个人学习、非商用（见文末） |
 | `grass_1.glb` | 站主制作 | 豆包生成参考图 → Tripo 图片生成 3D；压缩时自动减面 10474 → 1496 | Tripo 生成，仅供个人学习、非商用（见文末） |
 | `blueTang.glb` `yellowTang.glb` `butterfly.glb` `anthias.glb` `chromis.glb` | 站主制作 | AI 生图 → Tripo；压缩时自动减面、修补灰色贴图 | Tripo 生成，仅供个人学习、非商用（见文末） |

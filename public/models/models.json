@@ -16,6 +16,11 @@
       "file": "branchA.glb"
     }
   ],
+  "branchB": [
+    {
+      "file": "branchB_1.glb"
+    }
+  ],
   "butterfly": [
     {
       "file": "butterfly.glb",
@@ -40,14 +45,31 @@
       "rotateY": -90
     }
   ],
+  "fan": [
+    {
+      "file": "fan_1.glb"
+    }
+  ],
   "grass": [
     {
       "file": "grass_1.glb"
+    },
+    {
+      "file": "grass_2.glb"
+    },
+    {
+      "file": "grass_3.glb"
     }
   ],
   "kelp": [
     {
       "file": "kelp_1.glb"
+    },
+    {
+      "file": "kelp_2.glb"
+    },
+    {
+      "file": "kelp_3.glb"
     }
   ],
   "manta": [
@@ -55,15 +77,45 @@
       "file": "manta.glb"
     }
   ],
+  "parrotfish": [
+    {
+      "file": "parrotfish.glb"
+    }
+  ],
+  "seahorse": [
+    {
+      "file": "seahorse.glb"
+    }
+  ],
   "shipwreck": [
     {
       "file": "shipwreck.glb"
+    }
+  ],
+  "shrimp": [
+    {
+      "file": "shrimp.glb"
+    }
+  ],
+  "starfish": [
+    {
+      "file": "starfish.glb"
+    }
+  ],
+  "table": [
+    {
+      "file": "table_1.glb"
     }
   ],
   "turtle": [
     {
       "file": "turtle.glb",
       "rotateY": -90
+    }
+  ],
+  "vase": [
+    {
+      "file": "vase_1.glb"
     }
   ],
   "yellowTang": [

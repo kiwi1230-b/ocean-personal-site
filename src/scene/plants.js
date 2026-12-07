@@ -1,5 +1,5 @@
-// 海底植物：海草（矮、成丛）与海带（高大、成林），共用同一种叶片几何与摆动着色器
-// 各区域的密度由 core/zones.js 的 grass / kelp 字段决定
+// 海底植物：短草地毯（铺满沙地的细短叶片）、海草（矮、成丛）与海带（高大、成林），共用同一种叶片几何与摆动着色器
+// 各区域的密度由 core/zones.js 的 turf / grass / kelp 字段决定
 import * as THREE from 'three';
 import { groundHeight } from '../core/env.js';
 import { forEachZoneCount, randomZ } from '../core/zones.js';
@@ -9,14 +9,18 @@ import { variantInstances } from '../core/variant-instances.js';
 
 // 换成模型后：每 modelEvery 片叶子的位置放一个模型（一个模型本身就是一小丛），模型高度 = 该叶片高度 × modelScale
 // count：占 quality.grass 的比例；clump：每丛几株；spread：丛的半径；height / width：缩放范围；x：离中线的距离范围
+// xBias：横向分布，1 = 均匀铺开，越大越集中在中线附近
 // clumpSize：每丛整体大小的随机倍数范围（整丛一起变大或变小，让植物高矮错落）
+// segments：叶片竖向分段数（越少越省，短草只需 3 段）
 const PLANTS = {
-  grass: { count: 3, modelEvery: 6, modelScale: 1.3, clumpSize: [0.5, 1.7], clump: [8, 25], spread: 1.6, height: [0.5, 1.8], width: [0.9, 1.6], x: [1.5, 24], colors: ['#6f9a3a', '#5c8a32', '#8aa83e', '#4f7f3a', '#7a9440'] },
-  kelp: { count: 0.1, modelEvery: 3, modelScale: 1, clumpSize: [0.7, 1.3], clump: [3, 8], spread: 3, height: [7, 15], width: [2.5, 4], x: [6, 26], colors: ['#8a7a2a', '#6f8a2a', '#9a8a3a', '#7d6a22'] },
+  // 短草地毯：没有模型，只用代码叶片；数量大但每片只有 6 个三角面，用来把沙地铺满
+  turf: { count: 32, segments: 3, modelEvery: 1, modelScale: 1, clumpSize: [0.6, 1.4], clump: [40, 80], spread: 3, height: [0.2, 0.6], width: [2.2, 3.4], x: [0.3, 16], xBias: 1, colors: ['#6f9a3a', '#5f8f34', '#7fa23c', '#55803a', '#86a845'] },
+  grass: { count: 3, segments: 10, modelEvery: 6, modelScale: 1.3, clumpSize: [0.5, 1.7], clump: [8, 25], spread: 2.2, height: [0.5, 1.8], width: [0.9, 1.6], x: [1.5, 30], xBias: 1, colors: ['#6f9a3a', '#5c8a32', '#8aa83e', '#4f7f3a', '#7a9440'] },
+  kelp: { count: 0.1, segments: 10, xBias: 1.2, modelEvery: 3, modelScale: 1, clumpSize: [0.7, 1.3], clump: [3, 8], spread: 3, height: [7, 15], width: [2.5, 4], x: [6, 26], colors: ['#8a7a2a', '#6f8a2a', '#9a8a3a', '#7d6a22'] },
 };
 
-function bladeGeometry() {
-  const g = new THREE.PlaneGeometry(0.1, 1, 1, 10);
+function bladeGeometry(segments = 10) {
+  const g = new THREE.PlaneGeometry(0.1, 1, 1, segments);
   g.translate(0, 0.5, 0);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -63,7 +67,7 @@ function createPlantInstances(kind, quality, rand) {
   forEachZoneCount(quality.grass * def.count, kind, (zone, count) => {
     let placed = 0;
     while (placed < count) {
-      const cx = rand.sign() * (def.x[0] + Math.pow(rand(), 1.2) * (def.x[1] - def.x[0]));
+      const cx = rand.sign() * (def.x[0] + Math.pow(rand(), def.xBias) * (def.x[1] - def.x[0]));
       const cz = randomZ(zone, rand);
       const base = rand.pick(def.colors);
       const size = rand.range(def.clumpSize[0], def.clumpSize[1]); // 这一丛的整体大小
@@ -84,7 +88,7 @@ function createPlantInstances(kind, quality, rand) {
   const inst = variantInstances(kind, {
     count: blades.length,
     receiveShadow: false,
-    geometry: bladeGeometry,
+    geometry: () => bladeGeometry(def.segments),
     material: () => new THREE.MeshStandardMaterial({ roughness: 0.75 }),
     patch: (m, key, isModel) => {
       m.side = THREE.DoubleSide;

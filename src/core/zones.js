@@ -10,38 +10,38 @@ const BLEND = 12; // 相邻区域之间渐变过渡的半宽
 /**
  * 区域预设。字段说明：
  * water 水色 / density 雾浓度 / light 阳光 0~1 / floor 海床下沉深度 / dunes 沙丘起伏 / wallL、wallR 两侧礁壁陡峭度 / sand 沙色
- * coral 珊瑚密度倍数 / coralTypes 珊瑚种类权重 / rocks 礁石 / grass 海草 / kelp 海带 / starfish 海星 / crabs 是否有螃蟹
+ * turf 铺满沙地的短草密度 / coral 珊瑚密度倍数 / coralTypes 珊瑚种类权重 / rocks 礁石 / grass 海草 / kelp 海带 / starfish 海星 / crabs 是否有螃蟹
  * fish 各鱼种出现权重 / wanderers 大型生物 / jelly 水母密度 / prop 地标物件
  */
 export const ZONE_PRESETS = {
   sandbar: {
     name: '阳光沙洲', water: '#16b6e8', density: 0.011, light: 1, floor: 0, dunes: 0.35, wallL: 0.5, wallR: 0.5, sand: '#f4ede0',
-    coral: 0.35, coralTypes: { brain: 1, tube: 0.6, anemone: 0.8 }, rocks: 0.4, grass: 1.0, kelp: 0, starfish: 1.8, crabs: true,
+    coral: 0.35, coralTypes: { brain: 1, tube: 0.6, anemone: 0.8 }, rocks: 0.4, turf: 1, grass: 1.6, kelp: 0, starfish: 1.8, crabs: true,
     fish: { clownfish: 1, yellowTang: 1, butterfly: 1, chromis: 0.6 }, wanderers: [], jelly: 0, prop: null,
   },
   meadow: {
     name: '海草草甸', water: '#13a9c4', density: 0.013, light: 0.95, floor: 3, dunes: 0.6, wallL: 0.7, wallR: 0.7, sand: '#e6dfc6',
-    coral: 0.25, coralTypes: { brain: 1, vase: 1, anemone: 0.5 }, rocks: 0.6, grass: 3.2, kelp: 0, starfish: 0.6, crabs: true,
+    coral: 0.25, coralTypes: { brain: 1, vase: 1, anemone: 0.5 }, rocks: 0.6, turf: 1.3, grass: 3.2, kelp: 0, starfish: 0.6, crabs: true,
     fish: { parrotfish: 1, anthias: 0.7, shrimp: 1, yellowTang: 0.5 }, wanderers: [], jelly: 0, prop: 'shipwreck',
   },
   garden: {
     name: '珊瑚花园', water: '#0d96d8', density: 0.013, light: 0.9, floor: 6, dunes: 0.9, wallL: 1, wallR: 1, sand: '#efe6d4',
-    coral: 2.4, coralTypes: { branchA: 1, branchB: 1, fan: 0.8, brain: 1, tube: 1, vase: 0.8, table: 0.8, anemone: 1 }, rocks: 0.8, grass: 0.8, kelp: 0, starfish: 0.5, crabs: false,
+    coral: 2.4, coralTypes: { branchA: 1, branchB: 1, fan: 0.8, brain: 1, tube: 1, vase: 0.8, table: 0.8, anemone: 1 }, rocks: 0.8, turf: 1, grass: 1.4, kelp: 0, starfish: 0.5, crabs: false,
     fish: { clownfish: 1, blueTang: 1, butterfly: 1, anthias: 1, chromis: 1 }, wanderers: [], jelly: 0, prop: null,
   },
   wall: {
     name: '礁壁洞穴', water: '#0a80c9', density: 0.015, light: 0.75, floor: 12, dunes: 0.8, wallL: 5, wallR: 1, sand: '#d9d6cc',
-    coral: 1.2, coralTypes: { fan: 2, table: 2, branchA: 1, tube: 0.6 }, rocks: 1.6, grass: 0.4, kelp: 0, starfish: 0.3, crabs: false,
+    coral: 1.2, coralTypes: { fan: 2, table: 2, branchA: 1, tube: 0.6 }, rocks: 1.6, turf: 0.8, grass: 0.9, kelp: 0, starfish: 0.3, crabs: false,
     fish: { chromis: 1.5, blueTang: 0.6, anthias: 1 }, wanderers: ['manta'], jelly: 0, prop: 'arch',
   },
   kelp: {
     name: '海带森林', water: '#0d7f8f', density: 0.017, light: 0.6, floor: 18, dunes: 0.6, wallL: 0.8, wallR: 0.8, sand: '#c9c4b0',
-    coral: 0.3, coralTypes: { brain: 1, tube: 1 }, rocks: 1, grass: 1.2, kelp: 3.2, starfish: 0.4, crabs: true,
+    coral: 0.3, coralTypes: { brain: 1, tube: 1 }, rocks: 1, turf: 1, grass: 1.2, kelp: 3.2, starfish: 0.4, crabs: true,
     fish: { anthias: 1, shrimp: 0.5, yellowTang: 0.4 }, wanderers: ['turtle', 'manta'], jelly: 0.2, prop: null,
   },
   abyss: {
     name: '发光深海', water: '#04173a', density: 0.03, light: 0.1, floor: 45, dunes: 0.4, wallL: 1, wallR: 1, sand: '#8a8f99',
-    coral: 0.05, coralTypes: { tube: 1 }, rocks: 1.2, grass: 0, kelp: 0, starfish: 0.1, crabs: false,
+    coral: 0.05, coralTypes: { tube: 1 }, rocks: 1.2, turf: 0, grass: 0, kelp: 0, starfish: 0.1, crabs: false,
     fish: {}, wanderers: [], jelly: 1, prop: null,
   },
 };

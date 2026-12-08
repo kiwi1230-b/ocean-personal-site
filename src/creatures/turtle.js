@@ -5,6 +5,9 @@ import { createRandom } from '../core/random.js';
 import { Wanderer } from './wanderer.js';
 import { swapGroupWhenReady } from '../core/models.js';
 import { addFinFlap } from './fin-flap.js';
+import { rayDistance } from '../core/pointer.js';
+
+const CLICK_REACH = 1.8; // 点击离海龟多近算点中
 
 function shellTexture() {
   const c = document.createElement('canvas');
@@ -92,6 +95,12 @@ export function createTurtles(count = 2) {
   });
   return {
     object: root,
+    /** 点击时调用：点中了某只海龟，它会陪游一段，返回 true */
+    click(pointer) {
+      const hit = turtles.find((t) => t.group.visible && rayDistance(pointer.ray, t.group.position, 40) < CLICK_REACH);
+      hit?.wander.befriend();
+      return !!hit;
+    },
     update(dt, ctx) {
       const time = ctx.time;
       for (const t of turtles) {

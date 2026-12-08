@@ -44,6 +44,9 @@ const CAM_CLEAR = 4.5; // 鱼与镜头保持的距离：再近就绕开，不贴
 const CAM_CLEAR_PER_LENGTH = 2; // 鱼越长离镜头越远：每 1 单位身长多保持这么多距离（大鱼贴近时特别占画面）
 const CAM_FORCE = 5; // 绕开镜头的力度
 const NEAR_X = [2.5, 8]; // 近景鱼群离航线中心的横向距离（不正对镜头）
+const LURE_RANGE = 16; // 气泡离鱼群多近，鱼群会好奇地游过来
+const LURE_TIME = 5; // 好奇多少秒
+const LURE_TURN = 2.5; // 转向气泡的快慢
 const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大小）
 
 class Species {
@@ -128,9 +131,15 @@ class Species {
       const turn = Math.sin(t * 0.25 + s.seed) * 0.25 * dt;
       s.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
       if (Math.abs(s.center.x) > 34 && Math.sign(s.dir.x) === Math.sign(s.center.x)) s.dir.x *= -1;
-      s.speed = def.speed * s.speedMul; // 生物按自己的节奏游，不随访客滚动加速
+      // 被气泡吸引：转向气泡的位置，游到跟前就在附近打转
+      if (s.lureT > 0) {
+        s.lureT -= dt;
+        _v.copy(s.lure).sub(s.center).setY(0);
+        if (_v.length() > 1.5) s.dir.lerp(_v.normalize(), Math.min(1, dt * LURE_TURN)).normalize();
+      }
+      s.speed = def.speed * s.speedMul * (s.lureT > 0 ? 1.6 : 1); // 生物按自己的节奏游，不随访客滚动加速
       s.center.addScaledVector(s.dir, s.speed * dt);
-      const gy = groundHeight(s.center.x, s.center.z) + s.yOff;
+      const gy = s.lureT > 0 ? s.lure.y : groundHeight(s.center.x, s.center.z) + s.yOff;
       s.center.y += (gy - s.center.y) * Math.min(1, dt * 0.6);
     }
 
@@ -209,6 +218,14 @@ export function createFishSchools(quality) {
   let seenJump = -1;
   return {
     object: group,
+    /** 在 point 冒了气泡：附近的鱼群好奇地游过来 */
+    lure(point) {
+      for (const sp of species) for (const s of sp.schools) {
+        if (s.hidden || s.center.distanceTo(point) > LURE_RANGE) continue;
+        s.lure = (s.lure || new THREE.Vector3()).copy(point);
+        s.lureT = LURE_TIME;
+      }
+    },
     update(dt, ctx) {
       const initial = seenJump !== ctx.travel.jumps; // 首帧或瞬移后：在镜头周围重新布置
       seenJump = ctx.travel.jumps;

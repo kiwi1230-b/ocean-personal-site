@@ -1,10 +1,12 @@
-// 结尾：游到旅程终点时浮现的一句话和按钮（内容来自 content/site.json 的 ending）；离开终点或打开内容面板时隐藏
+// 结尾：游到旅程终点时浮现的一句话和按钮（内容来自 content/site.json 的 ending）；离开终点或打开内容面板时隐藏。
+// 有珍珠时多一行：没集齐显示还差几颗，集齐了显示彩蛋 ending.secret
 import { world } from '../core/zones.js';
 import { el } from './dom.js';
 
 const SHOW_WITHIN = 5; // 离终点多远以内显示
 
-export function createEnding(root, ending, { onSurface }) {
+/** @param pearlCount 珍珠总数；progress 见 core/progress.js */
+export function createEnding(root, ending, { onSurface, progress, pearlCount = 0 }) {
   if (!ending) return { update() {} };
   const box = el('footer', 'ending is-hidden');
   if (ending.title) box.append(el('h2', 'ending-title', ending.title));
@@ -17,7 +19,16 @@ export function createEnding(root, ending, { onSurface }) {
     if (!a.route) btn.addEventListener('click', (e) => { e.preventDefault(); onSurface(); });
     actions.append(btn);
   });
-  box.append(actions);
+  const pearls = el('p', 'ending-pearls');
+  const renderPearls = () => {
+    const left = pearlCount - progress.count('pearls');
+    pearls.hidden = !pearlCount;
+    pearls.classList.toggle('is-complete', left <= 0);
+    pearls.textContent = left > 0 ? `还有 ${left} 颗珍珠藏在路上` : ending.secret || '你找齐了所有珍珠';
+  };
+  progress.onChange(renderPearls);
+  renderPearls();
+  box.append(pearls, actions);
   root.appendChild(box);
 
   return {

@@ -26,7 +26,7 @@ const HALO_OPACITY = [0.1, 0.5]; // 光晕透明度：最暗 ~ 最亮（指向�
 const HALO_COLOR = '#8fe6f0';
 
 // 光晕贴图：用代码画一张中心亮、边缘透明的圆形渐变
-function haloTexture() {
+export function haloTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');

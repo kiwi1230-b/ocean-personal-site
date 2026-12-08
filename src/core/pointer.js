@@ -56,6 +56,17 @@ export class Pointer {
   }
 }
 
+/**
+ * 位置 pos 离射线 ray 有多远（点击 / 触碰判定用，不要求鼠标悬停，触屏也能用）
+ * 在身后或超过 maxDistance 返回 Infinity；越远判定略宽松（每远 1 单位减 slack）
+ */
+export function rayDistance(ray, pos, maxDistance = 30, slack = 0.03) {
+  _d.copy(pos).sub(ray.origin);
+  const along = _d.dot(ray.direction);
+  if (along <= 0 || along > maxDistance) return Infinity;
+  return _d.addScaledVector(ray.direction, -along).length() - along * slack;
+}
+
 const AVOID_MAX_DISTANCE = 45; // 超过这个距离的生物不躲
 const AVOID_DISTANCE_GROWTH = 0.06; // 每远 1 个单位，受惊范围增加多少
 const _d = new THREE.Vector3();

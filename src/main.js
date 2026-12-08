@@ -17,10 +17,13 @@ import { createProps } from './scene/props.js';
 import { buildZoneLayout } from './core/zones.js';
 import { createHero } from './ui/hero.js';
 import { createEnding } from './ui/ending.js';
+import { createDiveLog } from './ui/divelog.js';
+import { createProgress } from './core/progress.js';
+import { createPearls } from './scene/pearls.js';
 import { createGodRays } from './scene/godrays.js';
 import { createParticles } from './scene/particles.js';
 import { createBubbles } from './scene/bubbles.js';
-import { createStations } from './scene/stations.js';
+import { createStations, haloTexture } from './scene/stations.js';
 import { loadContent } from './content/loader.js';
 import { createRouter } from './ui/router.js';
 import { createPanel } from './ui/panel.js';
@@ -85,6 +88,12 @@ const water = createWaterVolume();
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'), (section) => router.go(section));
 const reef = createReef(quality, content.sections);
+// 小游戏：沿途的珍珠（每颗对应 site.json 里 pearls 的一句话）、会陪游的海龟、追气泡的鱼群
+const progress = createProgress();
+const pearlTexts = content.site.pearls || [];
+const pearls = createPearls(pearlTexts.length, haloTexture(), progress, (i, pos) => { bubbles.burst(pos, 10); sound.bubbles(5); diveLog.announce(i); });
+const fishSchools = createFishSchools(quality);
+const turtles = createTurtles(2);
 const modules = [
   water,
   createSeabed(quality),
@@ -94,8 +103,9 @@ const modules = [
   createCritters(quality),
   createGodRays(quality),
   createParticles(quality),
-  createFishSchools(quality),
-  createTurtles(2),
+  fishSchools,
+  turtles,
+  pearls,
   createMantas(2),
   createJellyfish(quality.tier === 'low' ? 8 : 16),
   createAbyssGlow(quality),
@@ -119,7 +129,8 @@ const SWIM_RANGE = 40; // 小于这个距离直接游过去，否则转场瞬移
 const uiRoot = document.getElementById('ui');
 const hero = createHero(uiRoot, content.site, { onDive: () => travel.flyTo(content.sections[0]?.distance ?? 30) });
 // 结尾的"回到水面"：转场后回到起点
-const ending = createEnding(uiRoot, content.site.ending, { onSurface: () => { router.go(null); veil.cover(() => travel.jumpTo(0)); } });
+const ending = createEnding(uiRoot, content.site.ending, { onSurface: () => { router.go(null); veil.cover(() => travel.jumpTo(0)); }, progress, pearlCount: pearlTexts.length });
+const diveLog = createDiveLog(uiRoot, { pearls: pearlTexts, sections: content.sections, progress, onReset: () => pearls.restore() });
 const gauge = createDepthGauge(uiRoot, content.sections);
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
@@ -141,8 +152,12 @@ window.addEventListener('keydown', (e) => {
 
 pointer.onClick((p) => {
   if (stations.hovered) router.go(stations.hovered);
+  else if (pearls.click(p)) return; // 点中珍珠：收下
+  else if (turtles.click(p)) { progress.add('friends', 'turtle'); sound.bubbles(2); } // 点中海龟：陪游一段
   else {
-    bubbles.burst(p.ray.at(7, new THREE.Vector3()));
+    const point = p.ray.at(7, new THREE.Vector3());
+    bubbles.burst(point);
+    fishSchools.lure(point); // 附近的鱼群好奇地游过来
     sound.bubbles(4);
   }
 });
@@ -186,6 +201,7 @@ renderer.setAnimationLoop(() => {
   lights.sun.position.copy(sunTarget).addScaledVector(water.sunDir, 80);
 
   ctx.panelOpen = panel.isOpen;
+  if (stations.arrived) progress.add('stations', stations.arrived.id); // 潜水日志：记下到过的站
   for (const m of modules) m.update?.(dt, ctx);
   gauge.update(travel);
   loader.tick();

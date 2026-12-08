@@ -17,7 +17,7 @@ const SPECIES = [
   { name: 'blueTang', share: 0.12, size: 1.05, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 7], forward: 0.7, near: 0.4 },
   { name: 'yellowTang', share: 0.1, size: 1.05, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 6], forward: 0.6, near: 0.4 },
   { name: 'butterfly', share: 0.06, size: 1.0, body: { length: 0.6, height: 0.56, width: 0.1, tail: 0.14, tailH: 0.26, dorsal: 0.14, profile: 0.42 }, school: [2, 4], speed: 0.7, radius: 1.2, yOff: [1.2, 4], forward: 0.4, near: 0.5 },
-  { name: 'parrotfish', share: 0.03, size: 1.0, body: { length: 1.6, height: 0.62, width: 0.34, tail: 0.38, tailH: 0.55, dorsal: 0.1, profile: 0.5 }, school: [1, 3], speed: 0.9, radius: 2, yOff: [1.5, 5], forward: 0.5, near: 0.7 },
+  { name: 'parrotfish', share: 0.03, size: 0.72, body: { length: 1.6, height: 0.62, width: 0.34, tail: 0.38, tailH: 0.55, dorsal: 0.1, profile: 0.5 }, school: [1, 3], speed: 0.9, radius: 2, yOff: [1.5, 5], forward: 0.5, near: 0.25 },
   { name: 'anthias', share: 0.27, size: 1.0, body: { length: 0.4, height: 0.16, width: 0.08, tail: 0.16, tailH: 0.18, dorsal: 0.06, profile: 0.6 }, school: [25, 45], speed: 1.6, radius: 4, yOff: [2.5, 9], forward: 0.75, near: 0.35 },
   { name: 'chromis', share: 0.33, size: 0.95, body: { length: 0.32, height: 0.14, width: 0.07, tail: 0.12, tailH: 0.14, dorsal: 0.05, profile: 0.6 }, school: [30, 55], speed: 1.8, radius: 5, yOff: [3, 10], forward: 0.8, near: 0.3 },
   { name: 'shrimp', share: 0.04, size: 0.9, body: { length: 0.36, height: 0.1, width: 0.1, tail: 0.1, tailH: 0.12, dorsal: 0, profile: 0.35 }, school: [3, 6], speed: 0.35, radius: 0.8, yOff: [0.15, 0.5], forward: 0.3, near: 0.4 },
@@ -41,6 +41,7 @@ const _away = new THREE.Vector3();
 const FLEE_RADIUS = 2; // 鼠标离鱼多近时鱼会躲
 const FLEE_FORCE = 16; // 躲开的力度
 const CAM_CLEAR = 4.5; // 鱼与镜头保持的距离：再近就绕开，不贴脸挡画面
+const CAM_CLEAR_PER_LENGTH = 2; // 鱼越长离镜头越远：每 1 单位身长多保持这么多距离（大鱼贴近时特别占画面）
 const CAM_FORCE = 5; // 绕开镜头的力度
 const NEAR_X = [2.5, 8]; // 近景鱼群离航线中心的横向距离（不正对镜头）
 const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大小）
@@ -157,8 +158,9 @@ class Species {
       // 绕开镜头：离得太近时被推开
       const cx = pos[i3] - cam.x, cy = pos[i3 + 1] - cam.y, cz = pos[i3 + 2] - cam.z;
       const cd = Math.hypot(cx, cy, cz);
-      if (cd < CAM_CLEAR && cd > 0.001) {
-        const push = ((CAM_CLEAR - cd) / cd) * CAM_FORCE;
+      const clear = CAM_CLEAR + def.body.length * this.scale[i] * CAM_CLEAR_PER_LENGTH;
+      if (cd < clear && cd > 0.001) {
+        const push = ((clear - cd) / cd) * CAM_FORCE;
         dx += cx * push; dy += cy * push; dz += cz * push;
       }
 

@@ -47,6 +47,9 @@ const SWAY = /* glsl */ `
 // 叶片从根部深色渐变到叶尖浅色
 const BLADE_COLOR = 'diffuseColor.rgb *= 0.55 + 0.6 * smoothstep(0.0, 1.0, vBladeY);';
 
+// 模型版本：贴图自带明暗渐变，只把过于鲜亮的绿色压低一点、略偏橄榄色，和整体色调保持一致
+const MODEL_MUTE = 'diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.78) * vec3(0.94, 0.95, 0.86);';
+
 const dummy = new THREE.Object3D();
 
 // 单根叶片（代码版本）或整丛（模型版本）的变换矩阵
@@ -108,7 +111,7 @@ function createPlantInstances(kind, quality, rand, corals) {
     patch: (m, key, isModel) => {
       m.side = THREE.DoubleSide;
       // 模型贴图自带明暗渐变，不再叠加代码版本的根暗尖亮
-      return patchMaterial(m, { key: `plants-${key}`, vertexHead: 'varying float vBladeY;', vertexTransform: SWAY, fragmentHead: 'varying float vBladeY;', fragmentColor: isModel ? '' : BLADE_COLOR, selfLit: 0.05 });
+      return patchMaterial(m, { key: `plants-${key}`, vertexHead: 'varying float vBladeY;', vertexTransform: SWAY, fragmentHead: 'varying float vBladeY;', fragmentColor: isModel ? MODEL_MUTE : BLADE_COLOR, selfLit: 0.05 });
     },
     onModel: (target) => {
       blades.forEach((b, i) => target.setMatrixAt(i, plantMatrix(b, def, true)));

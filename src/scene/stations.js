@@ -18,8 +18,8 @@ const BREATH_SPEED = 1.3; // 一亮一暗的快慢
 const BREATH_GLOW = [0.2, 1.2]; // 物件自发光强度：最暗 ~ 最亮
 const HOVER_GLOW = 1.6; // 鼠标指向时的发光强度
 const HALO_SIZE = 4.2; // 物件周围光晕的大小
-const HALO_OPACITY = [0.15, 0.85]; // 光晕透明度：最暗 ~ 最亮（指向时再加亮）
-const HALO_COLOR = '#bff6ff';
+const HALO_OPACITY = [0.1, 0.5]; // 光晕透明度：最暗 ~ 最亮（指向时再加亮）
+const HALO_COLOR = '#8fe6f0';
 
 // 光晕贴图：用代码画一张中心亮、边缘透明的圆形渐变
 function haloTexture() {

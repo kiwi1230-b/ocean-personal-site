@@ -8,6 +8,11 @@ const CAUSTIC_SCALE = 0.42; // 光斑网格密度：越大网格越小越细（�
 const CAUSTIC_STRENGTH = 1.7; // 光斑亮度
 const CAUSTIC_PATCH = 0.65; // 斑驳程度 0~1：越大，光斑越成片出现、中间夹着暗处，不再均匀铺满
 
+// —— 水下色彩衰减 ——
+// 海水会先吸收红光、再吸收绿光：物体离镜头越远，红橙色越先消失，整体偏蓝绿。
+// 所有经过 patchMaterial 的物体都按同一规律变色，这是画面统一色调、分出远近主次的关键
+const ABSORB = [0.022, 0.006, 0.003]; // 每个世界单位吸收多少红 / 绿 / 蓝（越大，该颜色在远处消失得越快）
+
 // 全局设置：由 main.js 根据画质设定
 export const patchSettings = { chroma: true };
 
@@ -87,7 +92,11 @@ ${caustics ? `{
   float patchy = smoothstep(0.2, 0.75, vnoise(vec3(vCWorldPos.xz * 0.06, uTime * 0.05)));
   c *= mix(1.0, 0.15 + 1.2 * patchy, ${CAUSTIC_PATCH.toFixed(2)});
   reflectedLight.directDiffuse += diffuseColor.rgb * c * uCaustic * facing * (0.25 + 0.75 * cShadow) * ${(CAUSTIC_STRENGTH * caustics).toFixed(2)};
-}` : ''}`);
+}` : ''}`)
+      .replace('#include <fog_fragment>', `#ifdef USE_FOG
+  gl_FragColor.rgb *= exp(-vFogDepth * vec3(${ABSORB.map((v) => v.toFixed(4)).join(', ')}));
+#endif
+#include <fog_fragment>`);
   };
   material.customProgramCacheKey = () => `patched-${key}-${patchSettings.chroma ? 1 : 0}`;
   return material;

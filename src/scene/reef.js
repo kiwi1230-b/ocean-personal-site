@@ -9,14 +9,15 @@ import { variantInstances } from '../core/variant-instances.js';
 import { createRandom } from '../core/random.js';
 import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, rock } from './coral-shapes.js';
 
-// 珊瑚色板：鲜艳但偏自然（不是纯色塑料感）
+// 珊瑚色板：统一成一个暖色家族（珊瑚粉、三文鱼橙、桃色、赭黄、灰玫瑰），只留少量灰紫做点缀。
+// 所有种类都从这个家族里取色，画面才有主色调；鲜艳的颜色留给鱼
 const PALETTE = {
-  branch: ['#e8506e', '#f07a3c', '#d9a63a', '#a65bd9', '#e5486a', '#f2a65a'],
-  brain: ['#d8c25a', '#9fc55a', '#e39ab8', '#e0a35a', '#6fd6b8', '#b8a070'],
-  tube: ['#8f56d6', '#e0763a', '#d65bb8', '#e6b83a', '#2fb8b0'],
-  vase: ['#e0663d', '#e8a13a', '#c25bd6'],
-  table: ['#c8b27a', '#a9c27a', '#d89a6a', '#9a7fd0'],
-  anemone: ['#f3d6a8', '#e88fb0', '#9be0c0', '#c9a0ff'],
+  branch: ['#e07a66', '#e2697a', '#eaa27a', '#d4a45c', '#c77a90', '#8d74c4'],
+  brain: ['#cdb46a', '#bca774', '#d9b98a', '#aab072', '#d4a45c'],
+  tube: ['#d98560', '#c77a90', '#dcae62', '#8d74c4'],
+  vase: ['#d9764f', '#e09a5e', '#c77a90'],
+  table: ['#c8b27a', '#b6b97c', '#d8a274'],
+  anemone: ['#f0d8b0', '#e89aa8', '#c9a8e0'],
   rock: ['#8f8277', '#9a8f86', '#7d7068', '#a69585'],
 };
 
@@ -45,7 +46,20 @@ const ANEMONE_SWAY = /* glsl */ `
 `;
 
 export const ROCK_TEXTURE = 'coral_ground_02'; // 礁石与岩拱共用的珊瑚岩贴图
-const MODEL_TINT = 0.9; // 使用外部模型时，色板颜色向白色靠拢的比例（越大越接近模型原色）
+// 礁石与岩拱共用的表面处理：贴图只当明暗细节用（它在球面上会被拉伸，直接当颜色会像树皮），
+// 颜色改用冷灰褐色；朝上的面落一层沙色，和海底融在一起；背阴处带一点藻绿
+export const ROCK_LOOK = /* glsl */ `
+{
+  float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 base = mix(vec3(0.34, 0.32, 0.31), vec3(0.60, 0.56, 0.52), vnoise(vCWorldPos * 0.35));
+  vec3 rockCol = base * (0.6 + 1.2 * lum);
+  float top = smoothstep(0.45, 0.9, vCWorldNormal.y);
+  float algae = smoothstep(0.5, 0.8, vnoise(vCWorldPos * 0.9 + 7.0)) * (1.0 - top);
+  rockCol = mix(rockCol, vec3(0.30, 0.40, 0.30), algae * 0.4);
+  rockCol = mix(rockCol, vec3(0.80, 0.76, 0.66), top * (0.18 + 0.3 * vnoise(vCWorldPos * 1.7)));
+  diffuseColor.rgb = rockCol;
+}`;
+const MODEL_TINT = 0.68; // 使用外部模型时，色板颜色向白色靠拢的比例（越大越接近模型原色）
 const WHITE = new THREE.Color('#ffffff');
 
 // 换成模型后：把已有的色板颜色向白色靠拢，让模型贴图颜色显出来
@@ -179,7 +193,7 @@ export function createReef(quality, sections = []) {
       material: () => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
       patch: (m, key, isModel) => {
         m.side = THREE.DoubleSide;
-        return patchMaterial(m, { key: `reef-${key}`, selfLit: isModel ? 0.22 : 0.08, vertexHead: CORAL_VERT, vertexTransform: type.sway ? ANEMONE_SWAY : CORAL_TRANSFORM, fragmentHead: CORAL_VERT, fragmentColor: isModel ? "" : CORAL_COLOR }); // 模型自带贴图细节，不再叠加代码版本的明暗渐变
+        return patchMaterial(m, { key: `reef-${key}`, selfLit: isModel ? 0.14 : 0.08, vertexHead: CORAL_VERT, vertexTransform: type.sway ? ANEMONE_SWAY : CORAL_TRANSFORM, fragmentHead: CORAL_VERT, fragmentColor: isModel ? "" : CORAL_COLOR }); // 模型自带贴图细节，不再叠加代码版本的明暗渐变
       },
       onModel: tintTowardModel, // 模型自带贴图颜色，只轻微染色
     });
@@ -199,7 +213,7 @@ export function createReef(quality, sections = []) {
   // 礁石：两侧更大更密，形成礁壁
   const rockMat = patchMaterial(
     applyPbr(new THREE.MeshStandardMaterial(), ROCK_TEXTURE, 1, 1, 1.6),
-    { key: 'rock', selfLit: 0.03, fragmentColor: 'diffuseColor.rgb *= 1.3 * (0.8 + 0.3 * vnoise(vCWorldPos * 0.8));' },
+    { key: 'rock', selfLit: 0.03, fragmentColor: ROCK_LOOK },
   );
   const rocks = new THREE.InstancedMesh(rock(77), rockMat, Math.max(1, rockList.length));
   rocks.count = rockList.length;

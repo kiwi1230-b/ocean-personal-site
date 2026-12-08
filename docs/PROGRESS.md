@@ -2,6 +2,21 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-08 统一画面风格（第一步：色彩与材质）
+背景：整体评估后最大问题是美术风格不统一、颜色全部高饱和。本轮只动色彩和材质，没换模型。
+- 水下色彩衰减：`core/material-patch.js` 顶部 `ABSORB`，所有经 patchMaterial 的物体按离镜头距离先失去红色、再失去绿色，远处自然融进蓝绿色调（在 fog 之前相乘）。
+- 统一调色：`core/postfx.js` 末尾新增 GradeShader（`GRADE`：饱和度 0.86、对比 1.1、暗部青蓝/亮部暖白、暗角）。只在有后期时生效，low 档（无后期）没有这一步。
+- 珊瑚色板：`scene/reef.js` 的 PALETTE 收敛为一个暖色家族 + 少量灰紫；`MODEL_TINT` 0.9→0.68 让模型珊瑚也带上色板色；模型珊瑚自发光 0.22→0.14。
+- 礁石与岩拱：共用 `ROCK_LOOK`（reef.js 导出）：贴图只当明暗细节，颜色改冷灰褐，朝上的面落沙色，背阴带藻绿，不再像树皮。
+- 海草/海带模型压低绿色饱和度（plants.js `MODEL_MUTE`）；站点光晕调暗（`HALO_OPACITY`、`HALO_COLOR`）。
+- 评估里还没做的：鱼和沉船的比例、光束像玻璃板、水面折线、深海仍有光斑、构图雷同、界面字体排版、站点到站交互、导航重复、加载页、深海收尾。
+
+## 2026-12-08 安装 Forma（现名 Sculta）
+
+- 从官方仓库 `wrong-nebula/sculta` 浅克隆到 `tools/sculta/`。旧地址 `wrong-nebula/forma` 已重定向到该仓库。
+- 用仓库自带的 WebAssembly CLI 执行了立方体建模并成功导出 GLB，随后移除测试文件；使用入口为 `node tools/sculta/bin/sculta.mjs`。这是独立的 AI 建模引擎，MCP 服务入口为 `bin/sculta-mcp.mjs`，不是直接控制 Blender 的插件。
+- 没有新增项目 npm 依赖，也未修改网站运行代码。后续如需在 Codex 中直接调用 MCP，需要在客户端配置 Sculta 服务并重启连接。
+
 ## 2026-12-07 删除椭圆叶海藻 grass_3（站主要求）
 - 删除 `public/models/grass_3.glb`、`models-src/grass_3.glb`（避免 npm run models 重新加回）和 models.json 里的变体，海草只剩 grass_1、grass_2。可编辑工程和 GLB 仍在 `models-src/grass3-work/`。CREDITS.md 里的 grass_3 字样和 fan_1 一起待整理。
 

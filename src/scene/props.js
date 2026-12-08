@@ -4,7 +4,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, world } from '../core/env.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
-import { ROCK_TEXTURE } from './reef.js';
+import { ROCK_TEXTURE, ROCK_LOOK } from './reef.js';
 import { swapGroupWhenReady } from '../core/models.js';
 
 const SHIP_OFFSET = 36; // 沉船放在区域起点后多远（镜头停靠点右前方）
@@ -75,7 +75,7 @@ function rockArch() {
   geo.computeVertexNormals();
   const mat = patchMaterial(
     applyPbr(new THREE.MeshStandardMaterial({ color: '#b8aca0' }), ROCK_TEXTURE, 10, 2, 1.6),
-    { key: 'arch', selfLit: 0.03, fragmentColor: 'diffuseColor.rgb *= 1.2 * (0.8 + 0.3 * vnoise(vCWorldPos * 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.5, 0.6), smoothstep(0.7, 0.8, vnoise(vCWorldPos * 3.0)) * 0.25);' },
+    { key: 'arch', selfLit: 0.03, fragmentColor: ROCK_LOOK },
   );
   return new THREE.Mesh(geo, mat);
 }

@@ -1,6 +1,7 @@
 // 镜头：沿旅程前进 + 静止时的轻微漂浮 + 游动时的划水起伏 + 鼠标视差 + 速度感（视野变宽）
 import { rhythmAt, world } from './zones.js';
-import { baseHeight, CAMERA_HEIGHT, SURFACE_Y, smoothstep } from './env.js';
+import { baseHeight, cameraHeight, CAMERA_HEIGHT, SURFACE_Y, smoothstep, shared } from './env.js';
+import { CINE } from './look.js';
 
 const BASE_FOV = 60; // 横屏的竖直视野角
 const MAX_FOV = 85; // 竖屏时最多放宽到多少
@@ -50,13 +51,15 @@ export function createCameraRig(camera, travel, pointer, quality) {
 
       // 起点在水面下方不远，往前游的过程中潜到海底附近
       const dive = smoothstep(0, DIVE_LENGTH, travel.distance);
-      const y = SURFACE_Y - 3 + (baseHeight(z) + CAMERA_HEIGHT - (SURFACE_Y - 3)) * dive;
+      const cine = shared.uCine.value; // 试验画面的"电影感程度"，平时为 0
+      const height = cameraHeight();
+      const y = SURFACE_Y - 3 + (baseHeight(z) + height - (SURFACE_Y - 3)) * dive;
       const lean = rhythmAt(travel.distance).lean * dive; // 这一段礁石主体在哪一侧（-1 左 ~ 1 右）
       camera.position.set(driftX + strokeX - lean * PATH_SWAY, y + driftY + strokeY, z);
 
       // 下潜时镜头随坡度低头；在水面附近略微俯视
       const slope = (baseHeight(z - 6) - baseHeight(z + 6)) / 12;
-      const pitch = -0.06 + Math.atan(slope) * 0.9 - (1 - dive) * 0.18;
+      const pitch = -0.06 + Math.atan(slope) * 0.9 - (1 - dive) * 0.18 + CINE.pitch * cine * dive;
       const parallax = quality.reducedMotion ? 0.3 : 1;
 let yaw = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
       let tilt = pitch + pointer.smooth.y * 0.08 * parallax + Math.sin(t * 0.27 + 0.7) * 0.022 * calm - Math.cos(stroke * 2) * 0.012 * swim;
@@ -68,8 +71,8 @@ let yaw = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 
       focusW += ((focus ? 1 : 0) - focusW) * Math.min(1, dt * FOCUS_SPEED);
       if (focusW > 0.001) {
         const p = camera.position;
-        const k = focusW * FOCUS_DOLLY;
-        p.set(p.x + (focusX - p.x) * k, p.y - focusW * FOCUS_DROP, p.z + (focusZ - p.z) * k);
+        const k = focusW * (FOCUS_DOLLY + (CINE.focusDolly - FOCUS_DOLLY) * cine);
+        p.set(p.x + (focusX - p.x) * k, p.y - focusW * FOCUS_DROP * (height / CAMERA_HEIGHT), p.z + (focusZ - p.z) * k); // 镜头本来就低时少降一些，免得钻进沙里
         const dx = focusX - p.x, dy = focusY + FOCUS_LIFT - p.y, dz = focusZ - p.z;
         const panelShare = Math.min(PANEL_WIDTH, window.innerWidth * 0.94) / window.innerWidth;
         const side = panelShare < 0.7 ? Math.atan(panelShare * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) : 0;
@@ -81,7 +84,7 @@ let yaw = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 
       camera.rotation.z = (Math.sin(t * 0.19) * 0.014 + Math.sin(stroke) * 0.025 * swim) * calm;
 
       // 速度感：游得越快视野越宽
-      const fov = baseFov(camera.aspect) + swim * 9 * calm;
+      const fov = baseFov(camera.aspect) + (CINE.fov - BASE_FOV) * cine + swim * 9 * calm;
       if (Math.abs(camera.fov - fov) > 0.01) {
         camera.fov = fov;
         camera.updateProjectionMatrix();

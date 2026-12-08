@@ -1,6 +1,7 @@
 // 区域：每个一级板块对应一个独特的海底场景。这里定义各区域的水色、地形、植被、生物，
 // 并根据 content/sections 计算每个区域在旅程中的位置
 import * as THREE from 'three';
+import { zoneLook } from './look.js';
 
 const INTRO = 30; // 起点（水面下潜段）长度
 const ZONE_LENGTH = 52; // 每个区域的长度
@@ -51,13 +52,19 @@ const DEFAULT_ORDER = ['sandbar', 'meadow', 'garden', 'wall', 'kelp'];
 
 export const world = { length: 300, zones: [] };
 
+// 按预设生成一个区域；试验画面（core/look.js）可以改写其中的字段，cine 是"电影感程度"，平时为 0
+function makeZone(id, start, end) {
+  const preset = { cine: 0, ...ZONE_PRESETS[id], ...zoneLook(id) };
+  return { ...preset, id, start, end, water: new THREE.Color(preset.water), sand: new THREE.Color(preset.sand) };
+}
+
 /** 根据板块列表计算区域布局，并写回每个板块的 distance（镜头停靠点） */
 export function buildZoneLayout(sections) {
   const n = sections.length;
   world.zones = sections.map((s, i) => {
     const id = ZONE_PRESETS[s.zone] ? s.zone : i === n - 1 && n > 1 ? 'abyss' : DEFAULT_ORDER[i % DEFAULT_ORDER.length];
     const start = INTRO + i * ZONE_LENGTH;
-    const zone = { ...ZONE_PRESETS[id], id, start, end: start + ZONE_LENGTH, water: new THREE.Color(ZONE_PRESETS[id].water), sand: new THREE.Color(ZONE_PRESETS[id].sand) };
+    const zone = makeZone(id, start, start + ZONE_LENGTH);
     // from/to：布置植被生物的范围，首尾区域向外延伸，覆盖起点和终点
     zone.from = i === 0 ? -20 : start;
     zone.to = i === n - 1 ? zone.end + OUTRO + 40 : zone.end;
@@ -65,7 +72,7 @@ export function buildZoneLayout(sections) {
     s.distance = start + ZONE_LENGTH * 0.35; // 停在区域靠前的位置，站点物件在前方
     return zone;
   });
-  if (!world.zones.length) world.zones.push({ ...ZONE_PRESETS.sandbar, id: 'sandbar', start: 0, end: 100, from: -20, to: 150, water: new THREE.Color(ZONE_PRESETS.sandbar.water), sand: new THREE.Color(ZONE_PRESETS.sandbar.sand) });
+  if (!world.zones.length) world.zones.push({ ...makeZone('sandbar', 0, 100), from: -20, to: 150 });
   world.length = world.zones[world.zones.length - 1].end + OUTRO;
   return world;
 }

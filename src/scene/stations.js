@@ -2,13 +2,18 @@
 // 游到站点附近（到站）或鼠标指上去时更亮，并在上方浮现无边框的标题文字；点击物件或标题打开对应内容
 import * as THREE from 'three';
 import { groundHeight, shared } from '../core/env.js';
+import { zoneValue } from '../core/zones.js';
+import { CINE } from '../core/look.js';
 import { createMarker } from './markers.js';
 
 const AHEAD = 14; // 物件放在站点距离前方多远（镜头停在站点时正好看到它）
 const SIDE_X = 4.2; // 左右交替的横向位置
+const SCALE = 1.3; // 物件大小
+const { lerp } = THREE.MathUtils;
 /** 第 i 个板块的站点物件所在位置 { x, z }（珊瑚礁据此给站点让出空地） */
 export function stationSpot(section, i) {
-  return { x: (i % 2 ? -1 : 1) * SIDE_X, z: -(section.distance + AHEAD) };
+  const k = zoneValue(section.distance, 'cine'); // 试验画面（core/look.js）里物件离停靠位置更近、更靠中间；平时 k = 0
+  return { x: (i % 2 ? -1 : 1) * lerp(SIDE_X, CINE.stationSide, k), z: -(section.distance + lerp(AHEAD, CINE.stationAhead, k)) };
 }
 
 const ARRIVE_RANGE = 9; // 离站点停靠位置多近算"到站"（标题自动浮现、物件亮起）
@@ -24,6 +29,9 @@ const HOVER_GLOW = 1.6; // 鼠标指向时的发光强度
 const HALO_SIZE = 4.2; // 物件周围光晕的大小
 const HALO_OPACITY = [0.1, 0.5]; // 光晕透明度：最暗 ~ 最亮（指向时再加亮）
 const HALO_COLOR = '#8fe6f0';
+// —— 试验画面（core/look.js）用：前方最近的站点被一圈阳光照亮，景深对准它 ——
+const SPOT_BEHIND = 5; // 游过站点多远之后，才把"前方最近的站点"换成下一个
+const SPOT_FADE = 0.7; // 换到下一个站点时，那圈光亮起来的快慢
 
 // 光晕贴图：用代码画一张中心亮、边缘透明的圆形渐变
 export function haloTexture() {
@@ -54,7 +62,7 @@ export function createStations(sections, labelLayer, onOpen) {
     group.add(sprite); // 光晕也参与鼠标检测，让物件更容易指中
     const { x, z } = stationSpot(section, i);
     group.position.set(x, groundHeight(x, z) - 0.05, z);
-    group.scale.setScalar(1.3);
+    group.scale.setScalar(lerp(SCALE, CINE.stationScale, zoneValue(section.distance, 'cine')));
     group.traverse((o) => {
       o.userData.station = i;
       if (o.isMesh) o.castShadow = true;
@@ -76,6 +84,9 @@ export function createStations(sections, labelLayer, onOpen) {
   let hovered = -1;
   let arrived = -1; // 当前到站的站点序号
   let dim = 1; // 面板打开时整体调暗的系数
+  let spot = -1; // 前方最近的站点序号
+  let spotFade = 0; // 它那圈光的亮起程度 0~1
+  let spotDistance = Infinity; // 它离镜头多远
 
   return {
     object: root,
@@ -84,6 +95,8 @@ export function createStations(sections, labelLayer, onOpen) {
     get arrived() { return arrived >= 0 ? items[arrived].section : null; },
     /** 板块对应物件的位置（镜头聚焦用） */
     spotOf(section) { return items.find((it) => it.section === section)?.group.position ?? null; },
+    /** 前方最近的站点物件离镜头多远（没有则为无穷大） */
+    get spotDistance() { return spotDistance; },
 
     update(dt, ctx) {
       // 鼠标指向的物件
@@ -96,8 +109,19 @@ export function createStations(sections, labelLayer, onOpen) {
 
       const t = shared.uTime.value;
       const cam = ctx.camera;
+      // 前方最近的站点（刚游过的也算）：位置写进共享 uniform；换目标时先暗后亮，免得远处突然跳亮
+      const ahead = items.findIndex((it) => it.group.position.z < cam.position.z + SPOT_BEHIND);
+      if (ahead !== spot) { spot = ahead; spotFade = 0; }
+      spotFade = Math.min(1, spotFade + dt * SPOT_FADE);
+      const spotPos = items[spot]?.group.position;
+      spotDistance = spotPos ? cam.position.distanceTo(spotPos) : Infinity;
+      if (spotPos) shared.uSpot.value.set(spotPos.x, spotPos.y, spotPos.z, spotFade);
+      else shared.uSpot.value.w = 0;
       arrived = -1;
       dim += ((ctx.panelOpen ? OPEN_DIM : 1) - dim) * Math.min(1, dt * 3);
+      // 试验画面里物件由阳光照亮，自己少发光
+      const glowScale = dim * lerp(1, CINE.stationGlow, shared.uCine.value);
+      const haloScale = dim * lerp(1, CINE.stationHalo, shared.uCine.value);
       items.forEach((item, i) => {
         const on = i === hovered ? 1 : 0;
         item.hover += (on - item.hover) * Math.min(1, dt * 6);
@@ -108,8 +132,8 @@ export function createStations(sections, labelLayer, onOpen) {
         if (here) arrived = i;
         const calmGlow = THREE.MathUtils.lerp(BREATH_GLOW[0] + (BREATH_GLOW[1] - BREATH_GLOW[0]) * breath, ARRIVE_GLOW, item.near);
         const glow = THREE.MathUtils.lerp(calmGlow, HOVER_GLOW, item.hover);
-        item.glow.forEach((m) => { m.emissiveIntensity = glow * dim; });
-        item.sprite.material.opacity = (HALO_OPACITY[0] + (HALO_OPACITY[1] - HALO_OPACITY[0]) * breath + item.hover * 0.4 + item.near * 0.25) * dim;
+        item.glow.forEach((m) => { m.emissiveIntensity = glow * glowScale; });
+        item.sprite.material.opacity = (HALO_OPACITY[0] + (HALO_OPACITY[1] - HALO_OPACITY[0]) * breath + item.hover * 0.4 + item.near * 0.25) * haloScale;
         item.group.position.y = item.baseY + item.hover * 0.15 * Math.sin(t * 2);
 
         // 标题：到站时自动浮现（可点击），其余时候只在鼠标指向时浮现；内容面板打开时隐藏。把 3D 位置投影到屏幕

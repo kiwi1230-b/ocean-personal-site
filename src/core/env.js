@@ -2,6 +2,7 @@
 // 区域的具体参数在 core/zones.js
 import * as THREE from 'three';
 import { world, zoneValue, zoneColor } from './zones.js';
+import { CINE } from './look.js';
 
 export { world };
 export const SURFACE_Y = 22; // 海面高度
@@ -18,7 +19,11 @@ export const shared = {
   uFogColor: { value: new THREE.Color() },
   uFogDensity: { value: 0.02 },
   uPixelRatio: { value: 1 },
+  uCine: { value: 0 }, // 试验画面（core/look.js）的"电影感程度" 0~1，平时一直是 0
+  uSpot: { value: new THREE.Vector4() }, // 前方最近的站点物件：xyz 位置，w 亮起程度（试验画面的光池用，由 scene/stations.js 更新）
 };
+
+const { lerp } = THREE.MathUtils;
 
 export function smoothstep(a, b, x) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -60,6 +65,13 @@ export function updateEnvironment(z, scene, lights) {
   const light = zoneValue(d, 'light');
   shared.uLight.value = light;
   shared.uCaustic.value = Math.pow(Math.max(0, (light - CAUSTIC_FLOOR) / (1 - CAUSTIC_FLOOR)), 1.4); // 光照低于下限（深水）就没有光斑
-  lights.hemi.intensity = HEMI_LIGHT * light + 0.12;
-  lights.sun.intensity = SUN_LIGHT * light;
+  const cine = zoneValue(d, 'cine');
+  shared.uCine.value = cine;
+  lights.hemi.intensity = (HEMI_LIGHT * light + 0.12) * lerp(1, CINE.hemi, cine);
+  lights.sun.intensity = SUN_LIGHT * light * lerp(1, CINE.sun, cine);
+}
+
+/** 镜头离海底的高度（试验画面里压低） */
+export function cameraHeight() {
+  return lerp(CAMERA_HEIGHT, CINE.camHeight, shared.uCine.value);
 }

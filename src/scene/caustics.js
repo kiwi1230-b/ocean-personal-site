@@ -46,6 +46,35 @@ vec3 causticsRGB(vec2 p, float t) {
 }
 `;
 
+// 折射版焦散（近看用，试验画面 core/look.js 在用）：把水面当成几组方向、疏密不同的波浪叠在一起，
+// 阳光穿过波面后在海底有的地方汇聚、有的地方散开，按光线被"挤"了多少倍来算亮度。
+// 亮线天然是弯的、粗细不匀、时断时续，不像网格版那样近看是一块块直边地砖
+// focus：汇聚强度（越大亮线越多越细）；spread：红绿蓝三色折射的差别（亮线边缘的彩边）
+export const CAUSTICS_WAVE_GLSL = /* glsl */ `
+vec3 causticsWave(vec2 p, float t, float focus, float spread) {
+  // 先把坐标揉一揉，波峰线才不是笔直的
+  p += 0.35 * vec2(sin(p.y * 0.9 + t * 0.31), cos(p.x * 0.8 - t * 0.27));
+  p += 0.12 * vec2(sin(p.y * 2.3 - t * 0.5), cos(p.x * 2.1 + t * 0.45));
+  // 波面弯曲程度（二阶导数）的三个分量，逐组波累加。每组波：方向 (dx, dy)、疏密 k、强弱 a、快慢 w、起始相位 ph
+  float hxx = 0.0, hxy = 0.0, hyy = 0.0;
+  #define C_WAVE(dx, dy, k, a, w, ph) { float s = (a) * sin(((dx) * p.x + (dy) * p.y) * (k) + t * (w) + (ph)); hxx -= s * (dx) * (dx); hxy -= s * (dx) * (dy); hyy -= s * (dy) * (dy); }
+  C_WAVE(0.985, 0.174, 2.1, 0.30, 1.1, 0.0)
+  C_WAVE(-0.342, 0.940, 2.7, 0.30, -0.9, 1.7)
+  C_WAVE(0.707, 0.707, 3.6, 0.28, 1.3, 4.1)
+  C_WAVE(-0.809, 0.588, 4.4, 0.27, 1.7, 2.6)
+  C_WAVE(0.259, -0.966, 5.3, 0.25, -1.5, 5.3)
+  C_WAVE(0.921, -0.391, 6.4, 0.23, 2.1, 0.9)
+  C_WAVE(0.174, 0.985, 7.7, 0.20, -1.9, 3.3)
+  // 一小束光落到海底后面积变成原来的 det 倍：det 越接近 0，光越集中、越亮
+  vec3 d = focus * vec3(1.0 + spread, 1.0, 1.0 - spread);
+  vec3 det = 1.0 + d * (hxx + hyy) + d * d * (hxx * hyy - hxy * hxy);
+  // 亮线：det 过零的地方。线宽至少一个多像素（远处的线自动变宽变淡，不会闪烁），外面再罩一层很淡的光晕
+  vec3 a = abs(det);
+  float w = max(fwidth(det.g) * 1.2, 0.07);
+  return 1.3 * exp(-a / w) * (0.07 / w) + 0.2 * exp(-a * 3.5);
+}
+`;
+
 // 三维值噪声：用于沙粒、珊瑚孔洞等细节
 export const NOISE_GLSL = /* glsl */ `
 float nHash(vec3 p) {

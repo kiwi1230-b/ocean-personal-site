@@ -2,13 +2,22 @@
 // 在 content/sections/*.json 中用 "marker" 字段选择
 import * as THREE from 'three';
 import { patchMaterial } from '../core/material-patch.js';
+import { LOOK_ON } from '../core/look.js';
 
-const std = (key, params, selfLit = 0.1) => patchMaterial(new THREE.MeshStandardMaterial(params), { key, selfLit });
+const std = (key, params, selfLit = 0.1, opts = {}) => patchMaterial(new THREE.MeshStandardMaterial(params), { key, selfLit, ...opts });
+
+// 试验画面（core/look.js）里的玻璃质感：正对镜头的地方通透，斜着看的边缘厚实、泛白
+const GLASS_LOOK = !LOOK_ON ? '' : /* glsl */ `
+{
+  float edge = pow(1.0 - abs(dot(normalize(vCWorldNormal), normalize(cameraPosition - vCWorldPos))), 2.2);
+  diffuseColor.a = mix(0.3, 0.92, edge);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 1.0, 0.97), edge * 0.55);
+}`;
 
 function bottle() {
   const g = new THREE.Group();
   const pts = [[0, 0], [0.32, 0], [0.36, 0.1], [0.36, 0.75], [0.3, 0.95], [0.13, 1.1], [0.11, 1.45], [0.13, 1.5]].map(([x, y]) => new THREE.Vector2(x, y));
-  const glass = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), std('glass', { color: '#6fe6c8', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.72, emissive: '#7ffcff', emissiveIntensity: 0 }, 0.2));
+  const glass = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), std('glass', { color: '#6fe6c8', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.72, emissive: '#7ffcff', emissiveIntensity: 0 }, 0.2, { fragmentColor: GLASS_LOOK }));
   const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#fff1c7', roughness: 0.9, emissive: '#fff1c7', emissiveIntensity: 0.15 }));
   paper.position.y = 0.45;
   const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.18, 10), new THREE.MeshStandardMaterial({ color: '#b07a45', roughness: 1 }));

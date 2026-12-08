@@ -1,6 +1,7 @@
 // 入口：组装场景、主循环
 import * as THREE from 'three';
-import { shared, updateEnvironment, depthFactor } from './core/env.js';
+import { shared, updateEnvironment, depthFactor, baseHeight } from './core/env.js';
+import { lookFocus } from './core/look.js';
 import { detectQuality, createFpsGuard } from './core/quality.js';
 import { patchSettings } from './core/material-patch.js';
 import { Travel } from './core/travel.js';
@@ -214,6 +215,7 @@ renderer.setAnimationLoop(() => {
   hero.update(travel, panel.isOpen);
   ending.update(travel, panel.isOpen);
   sound.update(shared.uLight.value, t);
+  postfx?.update(dt, shared.uCine.value, lookFocus(stations.spotDistance, camera.position.y - baseHeight(travel.z)), quality.reducedMotion); // 试验画面（core/look.js）的景深与调色
   if (postfx) postfx.render();
   else renderer.render(scene, camera);
 

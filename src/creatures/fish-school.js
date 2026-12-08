@@ -76,7 +76,7 @@ class Species {
       material: () => new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05 }),
       patch: (m, key) => {
         m.side = THREE.DoubleSide;
-        return patchMaterial(m, { key: `fish-${key}`, selfLit: 0.14, vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;', vertexTransform: SWIM, uniforms: { uHalfLen: { value: def.body.length / 2 } } });
+        return patchMaterial(m, { key: `fish-${key}`, selfLit: 0.14, shade: 0.6, vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;', vertexTransform: SWIM, uniforms: { uHalfLen: { value: def.body.length / 2 } } });
       },
     });
     const phase = new Float32Array(count);

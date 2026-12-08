@@ -1,7 +1,8 @@
 // 给 Three.js 标准材质注入：顶点动画（鱼尾、海草）、海底焦散光斑（受阴影遮挡）、表面细节、自发光保色
 import * as THREE from 'three';
 import { shared } from './env.js';
-import { CAUSTICS_GLSL, NOISE_GLSL } from '../scene/caustics.js';
+import { CAUSTICS_GLSL, CAUSTICS_WAVE_GLSL, NOISE_GLSL } from '../scene/caustics.js';
+import { LOOK_ON, POOL_GLSL, poolApplyGlsl, causticLookGlsl } from './look.js';
 
 // —— 焦散光斑参数 ——
 const CAUSTIC_SCALE = 0.42; // 光斑网格密度：越大网格越小越细（原 0.22 网格过大，像龟裂地砖）
@@ -30,9 +31,10 @@ const SHADOW_LINE = /directLight\.color \*= (\( directLight\.visible && receiveS
  * @param {object} [opts.uniforms]       额外 uniform
  * @param {number} [opts.selfLit]        自发光比例，让颜色在蓝色水体中保持鲜艳
  * @param {number} [opts.caustics]       焦散强度倍数，0 为关闭
+ * @param {number} [opts.shade]          试验画面（core/look.js）里，阴影对这个材质的影响 0~1（鱼在水中游，不该像海底那样全黑）
  */
 export function patchMaterial(material, opts) {
-  const { key, vertexHead = '', vertexTransform = '', fragmentHead = '', fragmentColor = '', uniforms = {}, selfLit = 0, caustics = 1 } = opts;
+  const { key, vertexHead = '', vertexTransform = '', fragmentHead = '', fragmentColor = '', uniforms = {}, selfLit = 0, caustics = 1, shade = 1 } = opts;
   const uSelfLit = { value: selfLit };
   if (patchSettings.chroma) material.defines = { ...material.defines, CAUSTIC_CHROMA: '' };
 
@@ -41,6 +43,8 @@ export function patchMaterial(material, opts) {
       uTime: shared.uTime,
       uLight: shared.uLight,
       uCaustic: shared.uCaustic,
+      uCine: shared.uCine,
+      uSpot: shared.uSpot,
       uSelfLit,
     });
 
@@ -77,6 +81,8 @@ varying vec3 vCWorldPos;
 varying vec3 vCWorldNormal;
 ${CAUSTICS_GLSL}
 ${NOISE_GLSL}
+${LOOK_ON ? CAUSTICS_WAVE_GLSL : ''}
+${POOL_GLSL}
 ${fragmentHead}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 ${fragmentColor}`)
@@ -87,12 +93,13 @@ ${lightsBegin}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 ${caustics ? `{
   float facing = clamp(vCWorldNormal.y * 0.8 + 0.25, 0.0, 1.0);
-  vec3 c = causticsRGB(vCWorldPos.xz * ${CAUSTIC_SCALE.toFixed(3)}, uTime * 0.6);
+  ${causticLookGlsl(CAUSTIC_SCALE)}
   // 大尺度缓慢流动的明暗斑块，让光斑有强有弱
   float patchy = smoothstep(0.2, 0.75, vnoise(vec3(vCWorldPos.xz * 0.06, uTime * 0.05)));
   c *= mix(1.0, 0.15 + 1.2 * patchy, ${CAUSTIC_PATCH.toFixed(2)});
   reflectedLight.directDiffuse += diffuseColor.rgb * c * uCaustic * facing * (0.25 + 0.75 * cShadow) * ${(CAUSTIC_STRENGTH * caustics).toFixed(2)};
 }` : ''}`)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>${poolApplyGlsl(shade)}`) // 试验画面的光池（平时为空）
       .replace('#include <fog_fragment>', `#ifdef USE_FOG
   gl_FragColor.rgb *= exp(-vFogDepth * vec3(${ABSORB.map((v) => v.toFixed(4)).join(', ')}));
 #endif

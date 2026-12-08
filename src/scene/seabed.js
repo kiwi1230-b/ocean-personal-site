@@ -4,6 +4,7 @@ import { groundHeight, world } from '../core/env.js';
 import { zoneColor } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
+import { SAND_GRAIN_GLSL } from '../core/look.js'; // 试验画面的沙粒（平时为空）
 
 const WIDTH = 140;
 const BEHIND = 60; // 起点后方多铺的长度
@@ -22,6 +23,7 @@ const SAND_DETAIL = /* glsl */ `
   float lum = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)) / ${TEXTURE_MEAN.toFixed(2)};
   float ripple = sin(wp.x * 0.9 + wp.z * 0.25 + vnoise(wp * 0.2) * 4.0);
   diffuseColor.rgb = vColor.rgb * mix(1.0, lum, ${DETAIL.toFixed(2)}) * (0.95 + 0.05 * ripple);
+  ${SAND_GRAIN_GLSL}
 }
 `;
 

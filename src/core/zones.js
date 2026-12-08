@@ -109,6 +109,22 @@ export function randomZ(zone, rand) {
   return -rand.range(zone.from, zone.to);
 }
 
+// —— 构图节奏：沿旅程一段密、一段空，礁石主体左右交替，避免两侧均匀撒满 ——
+export const RHYTHM = {
+  period: 28, // 一个"密 + 空"的完整长度（世界单位）
+  open: 0.36, // 每个周期里留作空沙地的比例
+  keepCoral: 0.08, // 空沙地里珊瑚簇保留的概率
+  keepPlant: 0.3, // 空沙地里植物丛保留的概率
+  sideBias: 0.8, // 珊瑚簇落在"主侧"的概率（主侧每个周期左右交替）
+};
+
+/** 旅程距离 d 处的构图节奏：open 是否空沙地段；side 主侧（1 右 / -1 左）；lean 平滑的主侧倾向 -1~1（镜头用） */
+export function rhythmAt(d) {
+  const u = d / RHYTHM.period + RHYTHM.open / 2;
+  const k = Math.floor(u);
+  return { open: u - k < RHYTHM.open, side: k % 2 ? -1 : 1, lean: Math.sin(Math.PI * (u - RHYTHM.open / 2)) };
+}
+
 /** 把总数 total 按各区域的密度字段 key 分配，逐区域回调 fn(zone, count) */
 export function forEachZoneCount(total, key, fn) {
   const base = total / world.zones.length;

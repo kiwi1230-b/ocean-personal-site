@@ -1,4 +1,5 @@
 // 镜头：沿旅程前进 + 静止时的轻微漂浮 + 游动时的划水起伏 + 鼠标视差 + 速度感（视野变宽）
+import { rhythmAt } from './zones.js';
 import { baseHeight, CAMERA_HEIGHT, SURFACE_Y, smoothstep } from './env.js';
 
 const BASE_FOV = 60; // 横屏的竖直视野角
@@ -11,6 +12,8 @@ function baseFov(aspect) {
   const needed = (2 * Math.atan(Math.tan((MIN_H_FOV * rad) / 2) / aspect)) / rad;
   return Math.min(MAX_FOV, Math.max(BASE_FOV, needed));
 }
+const PATH_SWAY = 0.9; // 路线左右摆幅：镜头略微让到礁石主体的对侧
+const LOOK_LEAN = 0.07; // 镜头朝礁石主体一侧偏转的角度（弧度）
 const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
 
 export function createCameraRig(camera, travel, pointer, quality) {
@@ -34,13 +37,14 @@ export function createCameraRig(camera, travel, pointer, quality) {
       // 起点在水面下方不远，往前游的过程中潜到海底附近
       const dive = smoothstep(0, DIVE_LENGTH, travel.distance);
       const y = SURFACE_Y - 3 + (baseHeight(z) + CAMERA_HEIGHT - (SURFACE_Y - 3)) * dive;
-      camera.position.set(driftX + strokeX, y + driftY + strokeY, z);
+      const lean = rhythmAt(travel.distance).lean * dive; // 这一段礁石主体在哪一侧（-1 左 ~ 1 右）
+      camera.position.set(driftX + strokeX - lean * PATH_SWAY, y + driftY + strokeY, z);
 
       // 下潜时镜头随坡度低头；在水面附近略微俯视
       const slope = (baseHeight(z - 6) - baseHeight(z + 6)) / 12;
       const pitch = -0.06 + Math.atan(slope) * 0.9 - (1 - dive) * 0.18;
       const parallax = quality.reducedMotion ? 0.3 : 1;
-      camera.rotation.y = -pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
+      camera.rotation.y = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
       camera.rotation.x = pitch + pointer.smooth.y * 0.08 * parallax + Math.sin(t * 0.27 + 0.7) * 0.022 * calm - Math.cos(stroke * 2) * 0.012 * swim;
       camera.rotation.z = (Math.sin(t * 0.19) * 0.014 + Math.sin(stroke) * 0.025 * swim) * calm;
 

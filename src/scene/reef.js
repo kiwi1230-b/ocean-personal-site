@@ -1,7 +1,7 @@
 // 珊瑚礁：把各种珊瑚、海绵、海葵、礁石成簇地撒在旅途两侧，形成连续礁带（深海段逐渐稀少）
 import * as THREE from 'three';
 import { groundHeight, depthFactor } from '../core/env.js';
-import { forEachZoneCount, randomZ, pickWeighted, world } from '../core/zones.js';
+import { forEachZoneCount, randomZ, pickWeighted, world, RHYTHM, rhythmAt } from '../core/zones.js';
 import { stationSpot } from './stations.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
@@ -89,6 +89,7 @@ const STATION_CLEAR = 3.5; // 站点物件周围留出的空地半径
 const FRAME_EVERY = 11; // 平均间隔（世界单位）
 const FRAME_X = [5, 8.5]; // 离中线的距离
 const FRAME_SCALE = [1.8, 3]; // 大小
+const HERO_SCALE = 1.4; // 每簇珊瑚的第一株是"主角"：取该品种最大尺寸再放大这么多，其余围着它
 const PLACE_TRIES = 8; // 位置被占时最多换几次，仍放不下就放弃这一株
 
 // 平面网格：快速查找附近已放下的物体，判断新位置会不会和它们穿插
@@ -162,15 +163,21 @@ export function createReef(quality, sections = []) {
   forEachZoneCount(quality.coral, 'coral', (zone, count) => {
     let placed = 0;
     while (placed < count) {
-      const cx = sideX(zone, rand);
       const cz = randomZ(zone, rand);
+      const beat = rhythmAt(-cz);
+      if (beat.open && rand() > RHYTHM.keepCoral) continue; // 空沙地段基本不长珊瑚
+      let cx = sideX(zone, rand);
+      if (zone.wallL <= 2 && rand() < RHYTHM.sideBias) cx = Math.abs(cx) * beat.side; // 这一段的礁石主体偏向一侧
+      let hero = true; // 每簇第一株放在中心、个头最大
       for (let i = rand.int(5, 14); i > 0 && placed < count; i--, placed++) {
         const type = TYPE_BY_NAME[pickWeighted(rand, zone.coralTypes)];
-        const s = rand.range(type.scale[0], type.scale[1]);
+        const s = hero ? type.scale[1] * HERO_SCALE : rand.range(type.scale[0], type.scale[1]);
         const r = type.radius * s;
+        const reach = hero ? 0.6 : 3.5;
+        hero = false;
         for (let t = 0; t < PLACE_TRIES; t++) {
-          const x = cx + rand.range(-3.5, 3.5);
-          const z = cz + rand.range(-3.5, 3.5);
+          const x = cx + rand.range(-reach, reach);
+          const z = cz + rand.range(-reach, reach);
           if (Math.abs(x) - r < 1.6 || !spacing.fits(x, z, r)) continue;
           spacing.add(x, z, r);
           placements.get(type.name).push({ x, z, s });

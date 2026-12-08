@@ -2,7 +2,7 @@
 // 各区域的密度由 core/zones.js 的 grass / kelp 字段决定
 import * as THREE from 'three';
 import { groundHeight } from '../core/env.js';
-import { forEachZoneCount, randomZ } from '../core/zones.js';
+import { forEachZoneCount, randomZ, RHYTHM, rhythmAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { variantInstances } from '../core/variant-instances.js';
@@ -87,7 +87,9 @@ function createPlantInstances(kind, quality, rand, corals) {
     let placed = 0;
     while (placed < count) {
       const cx = rand.sign() * (def.x[0] + Math.pow(rand(), 1.2) * (def.x[1] - def.x[0]));
-      placed += addClump(blades, def, rand, cx, randomZ(zone, rand), Math.min(rand.int(def.clump[0], def.clump[1]), count - placed), def.spread);
+      const cz = randomZ(zone, rand);
+      if (rhythmAt(-cz).open && rand() > RHYTHM.keepPlant) continue; // 空沙地段只留少量植物
+      placed += addClump(blades, def, rand, cx, cz, Math.min(rand.int(def.clump[0], def.clump[1]), count - placed), def.spread);
     }
   });
   // 海草额外长在珊瑚脚边，让珊瑚和沙地自然衔接

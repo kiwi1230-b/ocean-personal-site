@@ -9,10 +9,14 @@ const FLEE_TURN = 4; // 转向远离鼠标的快慢
 const FLEE_BOOST = 3; // 受惊时速度最多变为平时的几倍（1 + 该值）
 const FLEE_CALM = 0.4; // 每秒恢复平静的程度（越小逃得越久）
 const FLEE_RISE = 2; // 受惊时上浮/下潜的速度
-// —— 陪游（被点到时）——
-const FRIEND_TIME = 16; // 陪游多少秒
+// —— 陪游：跟在镜头侧前方一起游。两种用法：被点到时陪一小段（befriend），或一直当向导（startFollow / stopFollow）——
+const FRIEND_TIME = 16; // 被点到后陪游多少秒
 const FRIEND_OFFSET = [3.4, -1.4, -8]; // 陪游时相对镜头的位置：侧面、略低、前方
 const FRIEND_FOLLOW = 1.3; // 跟上镜头的快慢
+const FRIEND_CATCH_SPEED = 3.2; // 从远处游过来时的最快速度（再加上访客自己的速度），所以是"慢慢游过来"
+const FRIEND_ARRIVE_FROM = 24; // 当向导时，从离镜头多远的地方出现
+const FRIEND_IDLE_ORBIT = 1.3; // 访客停下时，海龟在原地慢慢兜圈的半径
+const FRIEND_TURN = 2.5; // 调头的快慢（访客往回游时，海龟跟着转身）
 const _away = new THREE.Vector3();
 const _flat = new THREE.Vector3();
 
@@ -36,8 +40,25 @@ export class Wanderer {
     this.active = false;
   }
 
-  /** 开始陪游：游到镜头侧前方，跟着访客一起往前，过一会儿自己离开 */
-  befriend() { this.friend = FRIEND_TIME; }
+  /** 被点到：游到镜头侧前方陪一小段，过一会儿自己离开 */
+  befriend() { if (!this.guiding) { this.friend = FRIEND_TIME; this.side = 0; this.sideNow = undefined; } }
+
+  /** 当向导：从镜头前方的随机方向出现，慢慢游过来，然后一直跟着，直到 stopFollow() */
+  startFollow(camera) {
+    const { rand } = this.opt;
+    const a = rand.range(-1.9, 1.9); // 以正前方为 0 的方位角：左右、左后右后都可能，但不会在正后方
+    const r = FRIEND_ARRIVE_FROM;
+    this.object.position.set(camera.position.x + Math.sin(a) * r, camera.position.y + rand.range(-1, 6), camera.position.z - Math.cos(a) * r);
+    this.side = Math.sin(a) >= 0 ? 1 : -1; // 从哪边来就跟在哪边
+    this.sideNow = this.side;
+    this.guiding = true;
+    this.friend = Infinity;
+    this.active = true;
+    this.object.visible = true;
+  }
+
+  /** 不再跟随：从当前位置接着自己游（比如访客进了深海，海龟不下去） */
+  stopFollow() { this.guiding = false; this.friend = 0; }
 
   respawn(camZ, initial) {
     const { rand, ahead, spreadX, height } = this.opt;
@@ -61,14 +82,31 @@ export class Wanderer {
     if (this.friend > 0) {
       this.friend -= dt;
       const cam = ctx.camera.position;
-      const k = Math.min(1, dt * FRIEND_FOLLOW);
-      const side = p.x >= cam.x ? 1 : -1; // 留在原来那一侧
-      p.x += (cam.x + FRIEND_OFFSET[0] * side - p.x) * k;
-      p.y += (cam.y + FRIEND_OFFSET[1] + Math.sin(t * 0.8 + this.seed) * 0.3 - p.y) * k;
-      p.z += (cam.z + FRIEND_OFFSET[2] - p.z) * k;
-      this.dir.lerp(_flat.set(0, 0, -1), k).normalize(); // 头朝前进方向
+      this.side ||= p.x >= cam.x ? 1 : -1; // 留在原来那一侧
+      // 到站时如果站点物件正好在海龟这一侧，海龟让到另一侧，不挡标题（ctx.avoidSide 由 main.js 提供）
+      const wantSide = ctx.avoidSide === this.side ? -this.side : this.side;
+      this.sideNow = (this.sideNow ?? wantSide) + (wantSide - (this.sideNow ?? wantSide)) * Math.min(1, dt * 0.8);
+      // 目标位置：镜头侧前方；访客停下时在那附近慢慢兜圈
+      const idle = 1 - ctx.travel.speed01;
+      const orbit = t * 0.35 + this.seed;
+      _away.set(
+        cam.x + FRIEND_OFFSET[0] * this.sideNow + Math.cos(orbit) * FRIEND_IDLE_ORBIT * idle,
+        cam.y + FRIEND_OFFSET[1] + Math.sin(t * 0.8 + this.seed) * 0.3,
+        cam.z + FRIEND_OFFSET[2] + Math.sin(orbit) * FRIEND_IDLE_ORBIT * idle,
+      ).sub(p);
+      // 朝目标游：近处平滑贴上去，远处限速（慢慢游过来）；访客游得快时跟得上
+      const dist = _away.length();
+      const step = Math.min(dist * Math.min(1, dt * FRIEND_FOLLOW), (FRIEND_CATCH_SPEED + Math.abs(ctx.travel.velocity)) * dt);
+      if (dist > 1e-4) {
+        _away.multiplyScalar(step / dist);
+        p.add(_away);
+        // 头朝自己实际游动的方向：访客往前它朝前，访客往回滚它就调头跟着往回游
+        if (Math.hypot(_away.x, _away.z) > 0.25 * dt) this.dir.lerp(_flat.set(_away.x, 0, _away.z).normalize(), Math.min(1, dt * FRIEND_TURN)).normalize();
+      }
+      this.swimSpeed = step / Math.max(dt, 1e-4);
       this.h = Math.max(this.opt.height[0], p.y - groundHeight(p.x, p.z)); // 离开时从当前高度接着游
       this.fright = 0;
+      this.jump = ctx.travel.jumps;
     } else if (!this.active || p.z > camZ + 20 || p.z < camZ - this.opt.ahead[1] - 40 || Math.abs(p.x) > 45) this.respawn(camZ, !this.active);
     // 被鼠标碰到：转向远离鼠标、加速游走，并稍微上浮或下潜；之后慢慢恢复平常速度
     const near = this.object.visible && !(this.friend > 0) ? ctx.pointer.proximity(p, this.opt.fleeRadius ?? FLEE_RADIUS, _away) : 0;
@@ -92,6 +130,6 @@ export class Wanderer {
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.heading += d * Math.min(1, dt * 2);
     this.object.rotation.set(0, this.heading, 0);
-    return this.friend > 0 ? this.opt.speed * 1.6 + Math.abs(ctx.travel.velocity) * 0.2 : speed; // 陪游时按访客速度划水
+    return this.friend > 0 ? Math.max(this.opt.speed * 0.6, Math.min(this.swimSpeed, this.opt.speed * 5)) : speed; // 陪游时按实际游速划水
   }
 }

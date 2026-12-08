@@ -206,6 +206,7 @@ renderer.setAnimationLoop(() => {
   lights.sun.position.copy(sunTarget).addScaledVector(water.sunDir, 80);
 
   ctx.panelOpen = panel.isOpen;
+  ctx.avoidSide = stations.arrived ? Math.sign(stations.spotOf(stations.arrived).x) : 0; // 到站时站点物件在哪一侧（向导海龟让开）
   if (stations.arrived) progress.add('stations', stations.arrived.id); // 潜水日志：记下到过的站
   for (const m of modules) m.update?.(dt, ctx);
   gauge.update(travel);

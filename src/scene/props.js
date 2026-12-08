@@ -8,7 +8,8 @@ import { ROCK_TEXTURE, ROCK_LOOK } from './reef.js';
 import { swapGroupWhenReady } from '../core/models.js';
 
 const SHIP_OFFSET = 36; // 沉船放在区域起点后多远（镜头停靠点右前方）
-const SHIP_X = 8; // 沉船横向位置（右侧，避开左侧的站点物件）
+const SHIP_X = 11; // 沉船横向位置（右侧，避开左侧的站点物件）
+const SHIP_SCALE = 1.7; // 沉船整体放大倍数（要比鱼大得多才像船）
 const ARCH_OFFSET = 40; // 岩拱放在区域起点后多远（在站点物件后方，作为背景框景）
 
 // 木头：深色 + 木纹 + 顶部长了绿藻
@@ -85,7 +86,8 @@ const PROPS = {
     const ship = shipwreck(); // 先用代码生成的沉船，模型下载完成后替换
     swapGroupWhenReady('shipwreck', ship, () => ship.rotation.set(0, 0.5, 0.15));
     const z = -(zone.start + SHIP_OFFSET);
-    ship.position.set(SHIP_X, groundHeight(SHIP_X, z) - 0.7, z);
+    ship.scale.setScalar(SHIP_SCALE);
+    ship.position.set(SHIP_X, groundHeight(SHIP_X, z) - 0.7 * SHIP_SCALE, z);
     return ship;
   },
   arch: (zone) => {

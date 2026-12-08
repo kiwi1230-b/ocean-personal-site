@@ -74,7 +74,10 @@ export function createWaterVolume() {
           vec3 toFrag = vWorld - cameraPosition;
           float dist = length(toFrag);
           vec3 dir = toFrag / dist;
-          float ripple = caustics(vWorld.xz * 0.07, uTime * 0.45);
+          // 先把坐标揉皱再取波纹，避免出现笔直的多边形折线
+          vec2 sp = vWorld.xz * 0.07;
+          sp += 0.35 * vec2(sin(sp.y * 1.7 + uTime * 0.3), cos(sp.x * 1.3 - uTime * 0.25));
+          float ripple = caustics(sp, uTime * 0.45) * 0.6;
           float sun = pow(max(dot(dir, uSunDir), 0.0), 18.0);
           float window = smoothstep(0.35, 0.85, dir.y); // 正上方更亮
           vec3 col = mix(vec3(0.62, 0.96, 1.0), vec3(1.0), ripple * 0.8 + sun);

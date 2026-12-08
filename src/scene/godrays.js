@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { shared, SURFACE_Y, groundHeight } from '../core/env.js';
 import { createRandom } from '../core/random.js';
 
+const RAY_WIDTH = [2, 6]; // 光柱宽度范围
+const RAY_STRENGTH = [0.16, 0.32]; // 光柱亮度范围
+
 const vertexShader = /* glsl */ `
   uniform float uSlant;
   varying vec2 vUv;
@@ -22,9 +25,9 @@ const fragmentShader = /* glsl */ `
   varying float vDist;
   void main() {
     float x = vUv.x;
-    float edge = smoothstep(0.0, 0.4, x) * smoothstep(1.0, 0.6, x);
-    float stripes = 0.55 + 0.45 * sin(x * 17.0 + uSeed * 7.0 + uTime * 0.5) * sin(x * 6.0 - uTime * 0.35 + uSeed);
-    float vertical = pow(vUv.y, 1.1);
+    float edge = pow(sin(x * 3.14159), 2.0); // 两侧柔和淡出，没有硬边
+    float stripes = 0.75 + 0.25 * sin(x * 9.0 + uSeed * 7.0 + uTime * 0.4) * sin(x * 4.0 - uTime * 0.3 + uSeed);
+    float vertical = pow(vUv.y, 1.6) * smoothstep(0.0, 0.25, vUv.y); // 越往下越淡，到海底前消散
     float flicker = 0.55 + 0.45 * sin(uTime * 0.7 + uSeed * 10.0);
     float near = smoothstep(3.0, 14.0, vDist);
     float far = 1.0 - smoothstep(55.0, 110.0, vDist);
@@ -40,7 +43,7 @@ export function createGodRays(quality) {
   const rays = [];
 
   for (let i = 0; i < quality.godrays; i++) {
-    const width = rand.range(3, 10);
+    const width = rand.range(RAY_WIDTH[0], RAY_WIDTH[1]);
     const geo = new THREE.PlaneGeometry(width, 1, 1, 1).translate(0, -0.5, 0); // 顶部在原点
     const mat = new THREE.ShaderMaterial({
       vertexShader,
@@ -53,7 +56,7 @@ export function createGodRays(quality) {
         uTime: shared.uTime,
         uLight: shared.uLight,
         uSeed: { value: rand() * 10 },
-        uStrength: { value: rand.range(0.3, 0.6) },
+        uStrength: { value: rand.range(RAY_STRENGTH[0], RAY_STRENGTH[1]) },
         uSlant: { value: rand.range(-6, -2) },
       },
     });

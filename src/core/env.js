@@ -6,6 +6,9 @@ import { world, zoneValue, zoneColor } from './zones.js';
 export { world };
 export const SURFACE_Y = 22; // 海面高度
 export const CAMERA_HEIGHT = 6.5; // 镜头离海底的高度
+const CAUSTIC_FLOOR = 0.25; // 光照低于这个值的区域（深海）没有焦散光斑
+const HEMI_LIGHT = 1.0; // 环境光强度（低一些，暗部才沉得下去）
+const SUN_LIGHT = 3.0; // 阳光强度（高一些，受光面与背光面拉开）
 
 // 所有自定义着色器共享这些 uniform（同一个对象引用，改一次处处生效）
 export const shared = {
@@ -56,7 +59,7 @@ export function updateEnvironment(z, scene, lights) {
 
   const light = zoneValue(d, 'light');
   shared.uLight.value = light;
-  shared.uCaustic.value = Math.pow(light, 1.6);
-  lights.hemi.intensity = 1.3 * light + 0.12;
-  lights.sun.intensity = 2.4 * light;
+  shared.uCaustic.value = Math.pow(Math.max(0, (light - CAUSTIC_FLOOR) / (1 - CAUSTIC_FLOOR)), 1.4); // 光照低于下限（深水）就没有光斑
+  lights.hemi.intensity = HEMI_LIGHT * light + 0.12;
+  lights.sun.intensity = SUN_LIGHT * light;
 }

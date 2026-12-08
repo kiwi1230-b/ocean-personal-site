@@ -13,14 +13,14 @@ import { createFishTexture } from './fish-textures.js';
 
 const SPECIES = [
   // share：占总数比例；size：整体放大倍数；school：每群条数；yOff：离海底高度；near：在镜头附近出现的概率；forward：顺着前进方向游的概率
-  { name: 'clownfish', share: 0.1, size: 1.9, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
-  { name: 'blueTang', share: 0.12, size: 1.7, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 7], forward: 0.7, near: 0.4 },
-  { name: 'yellowTang', share: 0.1, size: 1.7, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 6], forward: 0.6, near: 0.4 },
-  { name: 'butterfly', share: 0.06, size: 1.6, body: { length: 0.6, height: 0.56, width: 0.1, tail: 0.14, tailH: 0.26, dorsal: 0.14, profile: 0.42 }, school: [2, 4], speed: 0.7, radius: 1.2, yOff: [1.2, 4], forward: 0.4, near: 0.5 },
-  { name: 'parrotfish', share: 0.03, size: 1.5, body: { length: 1.6, height: 0.62, width: 0.34, tail: 0.38, tailH: 0.55, dorsal: 0.1, profile: 0.5 }, school: [1, 3], speed: 0.9, radius: 2, yOff: [1.5, 5], forward: 0.5, near: 0.7 },
-  { name: 'anthias', share: 0.27, size: 1.6, body: { length: 0.4, height: 0.16, width: 0.08, tail: 0.16, tailH: 0.18, dorsal: 0.06, profile: 0.6 }, school: [25, 45], speed: 1.6, radius: 4, yOff: [2.5, 9], forward: 0.75, near: 0.35 },
-  { name: 'chromis', share: 0.33, size: 1.5, body: { length: 0.32, height: 0.14, width: 0.07, tail: 0.12, tailH: 0.14, dorsal: 0.05, profile: 0.6 }, school: [30, 55], speed: 1.8, radius: 5, yOff: [3, 10], forward: 0.8, near: 0.3 },
-  { name: 'shrimp', share: 0.04, size: 1.4, body: { length: 0.36, height: 0.1, width: 0.1, tail: 0.1, tailH: 0.12, dorsal: 0, profile: 0.35 }, school: [3, 6], speed: 0.35, radius: 0.8, yOff: [0.15, 0.5], forward: 0.3, near: 0.4 },
+  { name: 'clownfish', share: 0.1, size: 1.15, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
+  { name: 'blueTang', share: 0.12, size: 1.05, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 7], forward: 0.7, near: 0.4 },
+  { name: 'yellowTang', share: 0.1, size: 1.05, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 6], forward: 0.6, near: 0.4 },
+  { name: 'butterfly', share: 0.06, size: 1.0, body: { length: 0.6, height: 0.56, width: 0.1, tail: 0.14, tailH: 0.26, dorsal: 0.14, profile: 0.42 }, school: [2, 4], speed: 0.7, radius: 1.2, yOff: [1.2, 4], forward: 0.4, near: 0.5 },
+  { name: 'parrotfish', share: 0.03, size: 1.0, body: { length: 1.6, height: 0.62, width: 0.34, tail: 0.38, tailH: 0.55, dorsal: 0.1, profile: 0.5 }, school: [1, 3], speed: 0.9, radius: 2, yOff: [1.5, 5], forward: 0.5, near: 0.7 },
+  { name: 'anthias', share: 0.27, size: 1.0, body: { length: 0.4, height: 0.16, width: 0.08, tail: 0.16, tailH: 0.18, dorsal: 0.06, profile: 0.6 }, school: [25, 45], speed: 1.6, radius: 4, yOff: [2.5, 9], forward: 0.75, near: 0.35 },
+  { name: 'chromis', share: 0.33, size: 0.95, body: { length: 0.32, height: 0.14, width: 0.07, tail: 0.12, tailH: 0.14, dorsal: 0.05, profile: 0.6 }, school: [30, 55], speed: 1.8, radius: 5, yOff: [3, 10], forward: 0.8, near: 0.3 },
+  { name: 'shrimp', share: 0.04, size: 0.9, body: { length: 0.36, height: 0.1, width: 0.1, tail: 0.1, tailH: 0.12, dorsal: 0, profile: 0.35 }, school: [3, 6], speed: 0.35, radius: 0.8, yOff: [0.15, 0.5], forward: 0.3, near: 0.4 },
 ];
 
 // 鱼尾摆动：越靠近尾部摆幅越大
@@ -40,6 +40,9 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const _away = new THREE.Vector3();
 const FLEE_RADIUS = 2; // 鼠标离鱼多近时鱼会躲
 const FLEE_FORCE = 16; // 躲开的力度
+const CAM_CLEAR = 4.5; // 鱼与镜头保持的距离：再近就绕开，不贴脸挡画面
+const CAM_FORCE = 5; // 绕开镜头的力度
+const NEAR_X = [2.5, 8]; // 近景鱼群离航线中心的横向距离（不正对镜头）
 const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大小）
 
 class Species {
@@ -57,7 +60,7 @@ class Species {
       material: () => new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05 }),
       patch: (m, key) => {
         m.side = THREE.DoubleSide;
-        return patchMaterial(m, { key: `fish-${key}`, selfLit: 0.22, vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;', vertexTransform: SWIM, uniforms: { uHalfLen: { value: def.body.length / 2 } } });
+        return patchMaterial(m, { key: `fish-${key}`, selfLit: 0.14, vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;', vertexTransform: SWIM, uniforms: { uHalfLen: { value: def.body.length / 2 } } });
       },
     });
     const phase = new Float32Array(count);
@@ -95,7 +98,7 @@ class Species {
     const { def, rand } = this;
     const z = initial ? camZ + 8 - rand() * 150 : camZ - rand.range(45, 140);
     // 一部分鱼群出现在镜头附近（近景），其余分布在两侧礁区
-    const x = rand() < def.near ? rand.range(-7, 7) : rand.sign() * rand.range(4, 26);
+    const x = rand() < def.near ? rand.sign() * rand.range(NEAR_X[0], NEAR_X[1]) : rand.sign() * rand.range(4, 26);
     // 按所在区域的鱼种权重决定这群鱼是否出现（不出现的鱼群在镜头经过后再重新抽签）
     s.hidden = rand() >= (zoneAt(-z).fish[def.name] || 0);
     s.yOff = rand.range(def.yOff[0], def.yOff[1]);
@@ -115,6 +118,7 @@ class Species {
   update(dt, ctx, initial) {
     const { def, pos, vel, off } = this;
     const camZ = ctx.camera.position.z;
+    const cam = ctx.camera.position;
     const t = shared.uTime.value;
 
     for (const s of this.schools) {
@@ -148,6 +152,14 @@ class Species {
       const near = ctx.pointer.proximity(_v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]), FLEE_RADIUS, _away);
       if (near > 0) {
         dx += _away.x * near * FLEE_FORCE; dy += _away.y * near * FLEE_FORCE; dz += _away.z * near * FLEE_FORCE;
+      }
+
+      // 绕开镜头：离得太近时被推开
+      const cx = pos[i3] - cam.x, cy = pos[i3 + 1] - cam.y, cz = pos[i3 + 2] - cam.z;
+      const cd = Math.hypot(cx, cy, cz);
+      if (cd < CAM_CLEAR && cd > 0.001) {
+        const push = ((CAM_CLEAR - cd) / cd) * CAM_FORCE;
+        dx += cx * push; dy += cy * push; dz += cz * push;
       }
 
       vel[i3] += (dx - vel[i3]) * steer;

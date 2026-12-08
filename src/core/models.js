@@ -25,8 +25,8 @@ export const MODEL_SLOTS = {
   // 大型生物（头朝 +X）
   turtle: { axis: 'x', size: 2.6, anchor: 'center' },
   manta: { axis: 'z', size: 5, anchor: 'center' }, // 蝠鲼按翼展（Z 方向）定尺寸
-  crab: { axis: 'z', size: 0.9, anchor: 'bottom' },
-  starfish: { axis: 'x', size: 0.75, anchor: 'bottom' },
+  crab: { axis: 'z', size: 0.55, anchor: 'bottom' },
+  starfish: { axis: 'x', size: 0.5, anchor: 'bottom' },
   // 珊瑚（直立，底部贴地）
   branchA: { axis: 'y', size: 1.6, anchor: 'bottom' }, // 模型比代码版本茂密，尺寸略小才协调
   branchB: { axis: 'y', size: 1.6, anchor: 'bottom' },

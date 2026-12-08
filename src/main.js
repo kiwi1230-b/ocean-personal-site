@@ -70,7 +70,7 @@ if (quality.shadows) {
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
-  sun.shadow.intensity = 0.6; // 水下的阴影柔和偏淡
+  sun.shadow.intensity = 0.8; // 水下的阴影柔和偏淡
 }
 
 // —— 场景模块：每个模块返回 { object, update? } ——

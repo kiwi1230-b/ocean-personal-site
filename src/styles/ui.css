@@ -46,6 +46,12 @@
   font-size: var(--fs-xs); color: var(--text-soft);
 }
 .gauge-label { letter-spacing: var(--track-label); margin-right: calc(-1 * var(--track-label)); }
+/* 顶部的"水面"可以点：回到起点。首屏时本来就在水面，不需要强调 */
+.gauge-surface { padding: 4px 0; font: inherit; font-size: var(--fs-xs); color: inherit; background: none; border: 0; cursor: pointer; transition: color 0.2s; }
+.gauge-surface:hover, .gauge-surface:focus-visible { color: var(--accent-warm); }
+.gauge-surface::before { content: '↑'; display: block; font-family: var(--font-num); letter-spacing: 0; margin: 0 var(--track-label) 2px 0; opacity: 0; transform: translateY(3px); transition: opacity 0.2s, transform 0.2s; }
+.gauge-surface:hover::before, .gauge-surface:focus-visible::before { opacity: 1; transform: none; }
+.hero-on .gauge-surface { pointer-events: none; }
 .gauge-track {
   position: relative; flex: 1; width: 2px; border-radius: 2px;
   background: rgba(255, 255, 255, 0.28);

@@ -128,10 +128,15 @@ const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMo
 const SWIM_RANGE = 40; // 小于这个距离直接游过去，否则转场瞬移
 const uiRoot = document.getElementById('ui');
 const hero = createHero(uiRoot, content.site, { onDive: () => travel.flyTo(content.sections[0]?.distance ?? 30) });
-// 结尾的"回到水面"：转场后回到起点
-const ending = createEnding(uiRoot, content.site.ending, { onSurface: () => { router.go(null); veil.cover(() => travel.jumpTo(0)); }, progress, pearlCount: pearlTexts.length });
+// "回到水面"（结尾按钮和深度计顶部共用）：离得近直接游回去，远了转场后回到起点
+const toSurface = () => {
+  router.go(null);
+  if (travel.distance < SWIM_RANGE) travel.flyTo(0);
+  else veil.cover(() => travel.jumpTo(0));
+};
+const ending = createEnding(uiRoot, content.site.ending, { onSurface: toSurface, progress, pearlCount: pearlTexts.length });
 const diveLog = createDiveLog(uiRoot, { pearls: pearlTexts, sections: content.sections, progress, onReset: () => pearls.restore() });
-const gauge = createDepthGauge(uiRoot, content.sections);
+const gauge = createDepthGauge(uiRoot, content.sections, { onSurface: toSurface });
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
 const sound = createSound(uiRoot);

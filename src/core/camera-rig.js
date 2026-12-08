@@ -14,14 +14,25 @@ function baseFov(aspect) {
 }
 const PATH_SWAY = 0.9; // 路线左右摆幅：镜头略微让到礁石主体的对侧
 const LOOK_LEAN = 0.07; // 镜头朝礁石主体一侧偏转的角度（弧度）
+// —— 聚焦：打开某个板块时，镜头转向并靠近它的物件 ——
+const FOCUS_SPEED = 2.2; // 转过去 / 转回来的快慢
+const FOCUS_DOLLY = 0.4; // 朝物件靠近的比例（0 不动，1 贴到物件上）
+const FOCUS_DROP = 1.6; // 聚焦时镜头下降多少
+const FOCUS_LIFT = 1.2; // 视线对准物件上方多高
+const PANEL_WIDTH = 560; // 内容面板宽度（像素）：聚焦时把物件让到面板左边的空处
 const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
 
 export function createCameraRig(camera, travel, pointer, quality) {
   const calm = quality.reducedMotion ? 0.25 : 1;
   let stroke = 0; // 划水节奏相位，随游过的距离推进
   let swim = 0; // 平滑后的游动强度 0~1
+  let focus = null; // 聚焦目标位置（Vector3）或 null
+  let focusW = 0; // 平滑后的聚焦程度 0~1
+  let focusX = 0, focusY = 0, focusZ = 0; // 记住最后的目标，转回来时仍朝它过渡
 
   return {
+    /** 聚焦到某个位置；传 null 取消 */
+    setFocus(target) { focus = target; },
     update(dt, t) {
       const z = travel.z;
       swim += (travel.speed01 - swim) * Math.min(1, dt * 2.5);
@@ -44,8 +55,24 @@ export function createCameraRig(camera, travel, pointer, quality) {
       const slope = (baseHeight(z - 6) - baseHeight(z + 6)) / 12;
       const pitch = -0.06 + Math.atan(slope) * 0.9 - (1 - dive) * 0.18;
       const parallax = quality.reducedMotion ? 0.3 : 1;
-      camera.rotation.y = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
-      camera.rotation.x = pitch + pointer.smooth.y * 0.08 * parallax + Math.sin(t * 0.27 + 0.7) * 0.022 * calm - Math.cos(stroke * 2) * 0.012 * swim;
+let yaw = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
+      let tilt = pitch + pointer.smooth.y * 0.08 * parallax + Math.sin(t * 0.27 + 0.7) * 0.022 * calm - Math.cos(stroke * 2) * 0.012 * swim;
+
+      // 聚焦：位置朝物件靠近并下降，视线转向物件；宽屏时再偏一点，让物件落在面板左边的空处
+      if (focus) { focusX = focus.x; focusY = focus.y; focusZ = focus.z; }
+      focusW += ((focus ? 1 : 0) - focusW) * Math.min(1, dt * FOCUS_SPEED);
+      if (focusW > 0.001) {
+        const p = camera.position;
+        const k = focusW * FOCUS_DOLLY;
+        p.set(p.x + (focusX - p.x) * k, p.y - focusW * FOCUS_DROP, p.z + (focusZ - p.z) * k);
+        const dx = focusX - p.x, dy = focusY + FOCUS_LIFT - p.y, dz = focusZ - p.z;
+        const panelShare = Math.min(PANEL_WIDTH, window.innerWidth * 0.94) / window.innerWidth;
+        const side = panelShare < 0.7 ? Math.atan(panelShare * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) : 0;
+        yaw += (Math.atan2(-dx, -dz) - side - yaw) * focusW;
+        tilt += (Math.atan2(dy, Math.hypot(dx, dz)) - tilt) * focusW;
+      }
+      camera.rotation.y = yaw;
+      camera.rotation.x = tilt;
       camera.rotation.z = (Math.sin(t * 0.19) * 0.014 + Math.sin(stroke) * 0.025 * swim) * calm;
 
       // 速度感：游得越快视野越宽

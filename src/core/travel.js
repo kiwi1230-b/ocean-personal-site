@@ -5,6 +5,10 @@ const MAX_SPEED = 60;
 const DAMPING = 1.6; // 越大停得越快
 const SPEED_FOR_FULL_BOOST = 26; // 达到这个速度时，生物加速效果满格
 const WHEEL_FORCE = 0.06; // 每单位滚轮增加的速度
+// —— 到站轻吸附：慢慢漂到站点附近时被轻轻带到正好的位置；一滚轮就能离开，不会卡住 ——
+const STOP_RANGE = 4; // 离站点多近开始吸附
+const STOP_SPEED = 4; // 速度低于这个值才吸附（快速划过时不打扰）
+const STOP_PULL = 1.4; // 吸附力度
 
 export class Travel {
   constructor(target = window) {
@@ -13,6 +17,7 @@ export class Travel {
     this.impulse = 0;
     this.flyTarget = null; // 短距离导航时平滑游过去的目标距离
     this.jumps = 0; // 瞬移次数
+    this.stops = []; // 站点停靠距离（由 main.js 设置）
     this.listeners = new Set();
 
     // 在面板、目录等可滚动界面内滚动时，不带动镜头前进
@@ -74,6 +79,12 @@ export class Travel {
       if (Math.abs(diff) < 0.3) this.flyTarget = null;
     } else {
       this.velocity += this.impulse;
+      if (this.impulse === 0 && Math.abs(this.velocity) < STOP_SPEED) {
+        for (const stop of this.stops) {
+          const diff = stop - this.distance;
+          if (Math.abs(diff) < STOP_RANGE) { this.velocity += diff * STOP_PULL * dt; break; }
+        }
+      }
       this.velocity *= Math.exp(-DAMPING * dt);
       this.velocity = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, this.velocity));
     }

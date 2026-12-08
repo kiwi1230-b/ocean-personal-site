@@ -81,7 +81,7 @@ const loader = createLoader(content.site);
 loadModels(); // 后台加载 public/models 里的模型：场景先用代码生成的版本显示，模型到了自动替换
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
-const stations = createStations(content.sections, document.getElementById('labels'));
+const stations = createStations(content.sections, document.getElementById('labels'), (section) => router.go(section));
 const reef = createReef(quality, content.sections);
 const modules = [
   water,
@@ -120,6 +120,7 @@ createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
 const sound = createSound(uiRoot);
 const router = createRouter(content.byRoute, (node) => {
+  rig.setFocus(node ? stations.spotOf(node.section) : null); // 打开内容时镜头转向对应物件
   if (!node) { panel.close(); return; }
   const target = node.section.distance;
   if (Math.abs(target - travel.distance) < SWIM_RANGE) travel.flyTo(target);
@@ -127,6 +128,11 @@ const router = createRouter(content.byRoute, (node) => {
   panel.open(node);
 });
 const panel = createPanel(uiRoot, { onClose: () => router.go(null) });
+travel.stops = content.sections.map((s) => s.distance);
+// 到站后按回车也能打开内容
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && stations.arrived && !panel.isOpen) router.go(stations.arrived);
+});
 
 pointer.onClick((p) => {
   if (stations.hovered) router.go(stations.hovered);
@@ -174,6 +180,7 @@ renderer.setAnimationLoop(() => {
   lights.sun.target.position.copy(sunTarget);
   lights.sun.position.copy(sunTarget).addScaledVector(water.sunDir, 80);
 
+  ctx.panelOpen = panel.isOpen;
   for (const m of modules) m.update?.(dt, ctx);
   gauge.update(travel);
   loader.tick();

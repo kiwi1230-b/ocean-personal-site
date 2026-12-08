@@ -1,5 +1,5 @@
 // 沿途站点：每个一级板块在旅程中对应一个海底物件。物件一直缓慢"呼吸"发光（亮起、渐隐），提示可以点击；
-// 鼠标指上去时更亮，并在上方浮现无边框的标题文字；点击打开对应内容
+// 游到站点附近（到站）或鼠标指上去时更亮，并在上方浮现无边框的标题文字；点击物件或标题打开对应内容
 import * as THREE from 'three';
 import { groundHeight, shared } from '../core/env.js';
 import { createMarker } from './markers.js';
@@ -11,6 +11,10 @@ export function stationSpot(section, i) {
   return { x: (i % 2 ? -1 : 1) * SIDE_X, z: -(section.distance + AHEAD) };
 }
 
+const ARRIVE_RANGE = 9; // 离站点停靠位置多近算"到站"（标题自动浮现、物件亮起）
+const ARRIVE_GLOW = 1.4; // 到站时的发光强度
+const OPEN_DIM = 0.3; // 内容面板打开、镜头凑近时，发光和光晕降到原来的多少（离得近，太亮会糊成一片白）
+const HINT_TEXT = '点击查看'; // 到站时标题下方的提示
 const LABEL_RANGE = 70; // 多远以内计算标题位置
 const LABEL_LIFT = 3; // 标题高出物件多少
 // —— 呼吸发光 ——
@@ -35,7 +39,8 @@ function haloTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-export function createStations(sections, labelLayer) {
+/** @param onOpen 点击到站标题时调用 onOpen(section) */
+export function createStations(sections, labelLayer, onOpen) {
   const root = new THREE.Group();
   const _v = new THREE.Vector3();
 
@@ -58,20 +63,27 @@ export function createStations(sections, labelLayer) {
 
     const label = document.createElement('div');
     label.className = 'station-label';
-    label.innerHTML = `<span class="station-title"></span><span class="station-sub"></span>`;
+    label.innerHTML = `<span class="station-title"></span><span class="station-sub"></span><span class="station-hint"></span>`;
+    label.querySelector('.station-hint').textContent = HINT_TEXT;
+    label.addEventListener('click', () => onOpen?.(section));
     label.querySelector('.station-title').textContent = section.title;
     label.querySelector('.station-sub').textContent = section.subtitle || '';
     labelLayer.appendChild(label);
 
-    return { section, group, glow, sprite, label, hover: 0, baseY: group.position.y };
+    return { section, group, glow, sprite, label, hover: 0, near: 0, baseY: group.position.y };
   });
 
   let hovered = -1;
+  let arrived = -1; // 当前到站的站点序号
+  let dim = 1; // 面板打开时整体调暗的系数
 
   return {
     object: root,
     items,
     get hovered() { return hovered >= 0 ? items[hovered].section : null; },
+    get arrived() { return arrived >= 0 ? items[arrived].section : null; },
+    /** 板块对应物件的位置（镜头聚焦用） */
+    spotOf(section) { return items.find((it) => it.section === section)?.group.position ?? null; },
 
     update(dt, ctx) {
       // 鼠标指向的物件
@@ -84,19 +96,27 @@ export function createStations(sections, labelLayer) {
 
       const t = shared.uTime.value;
       const cam = ctx.camera;
+      arrived = -1;
+      dim += ((ctx.panelOpen ? OPEN_DIM : 1) - dim) * Math.min(1, dt * 3);
       items.forEach((item, i) => {
         const on = i === hovered ? 1 : 0;
         item.hover += (on - item.hover) * Math.min(1, dt * 6);
         const breath = 0.5 + 0.5 * Math.sin(t * BREATH_SPEED + i * 1.7); // 各站点错开节奏
-        const glow = THREE.MathUtils.lerp(BREATH_GLOW[0] + (BREATH_GLOW[1] - BREATH_GLOW[0]) * breath, HOVER_GLOW, item.hover);
-        item.glow.forEach((m) => { m.emissiveIntensity = glow; });
-        item.sprite.material.opacity = HALO_OPACITY[0] + (HALO_OPACITY[1] - HALO_OPACITY[0]) * breath + item.hover * 0.4;
+        // 到站程度 0~1：镜头停靠位置离本站越近越大
+        const here = Math.abs(ctx.travel.distance - item.section.distance) < ARRIVE_RANGE ? 1 : 0;
+        item.near += (here - item.near) * Math.min(1, dt * 3);
+        if (here) arrived = i;
+        const calmGlow = THREE.MathUtils.lerp(BREATH_GLOW[0] + (BREATH_GLOW[1] - BREATH_GLOW[0]) * breath, ARRIVE_GLOW, item.near);
+        const glow = THREE.MathUtils.lerp(calmGlow, HOVER_GLOW, item.hover);
+        item.glow.forEach((m) => { m.emissiveIntensity = glow * dim; });
+        item.sprite.material.opacity = (HALO_OPACITY[0] + (HALO_OPACITY[1] - HALO_OPACITY[0]) * breath + item.hover * 0.4 + item.near * 0.25) * dim;
         item.group.position.y = item.baseY + item.hover * 0.15 * Math.sin(t * 2);
 
-        // 标题：只在鼠标指向时浮现；把 3D 位置投影到屏幕
+        // 标题：到站时自动浮现（可点击），其余时候只在鼠标指向时浮现；内容面板打开时隐藏。把 3D 位置投影到屏幕
         const dist = item.group.position.z - cam.position.z;
-        const visible = on === 1 && dist < -2 && dist > -LABEL_RANGE;
+        const visible = (on === 1 || here === 1) && !ctx.panelOpen && dist < -2 && dist > -LABEL_RANGE;
         item.label.classList.toggle('is-visible', visible);
+        item.label.classList.toggle('is-arrived', visible && here === 1);
         if (!visible) return;
         _v.copy(item.group.position);
         _v.y += LABEL_LIFT + Math.sin(t * 1.2 + i) * 0.15;

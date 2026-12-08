@@ -27,6 +27,16 @@
 .hero-on .station-label.is-visible { opacity: 0; visibility: hidden; }
 .station-title { font-size: 20px; font-weight: 700; letter-spacing: 0.08em; }
 .station-sub { font-size: 13px; color: rgba(255, 255, 255, 0.92); }
+/* 到站：标题可以点击，下方出现一闪一闪的提示 */
+.station-label.is-arrived { pointer-events: auto; cursor: pointer; }
+.station-hint {
+  display: none; margin-top: 6px; font-size: 12px; letter-spacing: 0.2em; /* 纯文字，不加框 */
+  animation: hint-pulse 1.8s ease-in-out infinite;
+}
+.station-label.is-arrived .station-hint { display: inline-block; }
+.station-label.is-arrived:hover .station-hint { animation: none; opacity: 1; }
+@keyframes hint-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .station-hint { animation: none; } }
 
 /* —— 深度计 —— */
 .gauge {

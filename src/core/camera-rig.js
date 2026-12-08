@@ -1,5 +1,5 @@
 // 镜头：沿旅程前进 + 静止时的轻微漂浮 + 游动时的划水起伏 + 鼠标视差 + 速度感（视野变宽）
-import { rhythmAt } from './zones.js';
+import { rhythmAt, world } from './zones.js';
 import { baseHeight, CAMERA_HEIGHT, SURFACE_Y, smoothstep } from './env.js';
 
 const BASE_FOV = 60; // 横屏的竖直视野角
@@ -20,6 +20,9 @@ const FOCUS_DOLLY = 0.4; // 朝物件靠近的比例（0 不动，1 贴到物件
 const FOCUS_DROP = 1.6; // 聚焦时镜头下降多少
 const FOCUS_LIFT = 1.2; // 视线对准物件上方多高
 const PANEL_WIDTH = 560; // 内容面板宽度（像素）：聚焦时把物件让到面板左边的空处
+// —— 结尾：快到终点时镜头慢慢仰起，看向那道通往水面的光柱 ——
+const END_RANGE = 26; // 离终点多远开始仰头
+const END_LOOK_UP = 0.36; // 到终点时仰起的角度（弧度）
 const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
 
 export function createCameraRig(camera, travel, pointer, quality) {
@@ -57,6 +60,8 @@ export function createCameraRig(camera, travel, pointer, quality) {
       const parallax = quality.reducedMotion ? 0.3 : 1;
 let yaw = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
       let tilt = pitch + pointer.smooth.y * 0.08 * parallax + Math.sin(t * 0.27 + 0.7) * 0.022 * calm - Math.cos(stroke * 2) * 0.012 * swim;
+
+      tilt += smoothstep(world.length - END_RANGE, world.length, travel.distance) * END_LOOK_UP;
 
       // 聚焦：位置朝物件靠近并下降，视线转向物件；宽屏时再偏一点，让物件落在面板左边的空处
       if (focus) { focusX = focus.x; focusY = focus.y; focusZ = focus.z; }

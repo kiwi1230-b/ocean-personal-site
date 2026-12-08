@@ -7,5 +7,13 @@
     { "label": "看项目", "route": "projects" },
     { "label": "看简历", "route": "resume" },
     { "label": "开始潜水", "route": "" }
-  ]
+  ],
+  "ending": {
+    "title": "你已潜到最深处",
+    "text": "谢谢你一路游到这里。",
+    "actions": [
+      { "label": "回到水面", "route": "" },
+      { "label": "联系我", "route": "contact" }
+    ]
+  }
 }

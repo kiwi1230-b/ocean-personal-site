@@ -11,10 +11,12 @@ import { createWaterVolume } from './scene/surface.js';
 import { createSeabed } from './scene/seabed.js';
 import { createReef } from './scene/reef.js';
 import { createAbyssGlow } from './scene/abyss-glow.js';
+import { createFinale } from './scene/finale.js';
 import { createPlants } from './scene/plants.js';
 import { createProps } from './scene/props.js';
 import { buildZoneLayout } from './core/zones.js';
 import { createHero } from './ui/hero.js';
+import { createEnding } from './ui/ending.js';
 import { createGodRays } from './scene/godrays.js';
 import { createParticles } from './scene/particles.js';
 import { createBubbles } from './scene/bubbles.js';
@@ -97,6 +99,7 @@ const modules = [
   createMantas(2),
   createJellyfish(quality.tier === 'low' ? 8 : 16),
   createAbyssGlow(quality),
+  createFinale(quality),
   bubbles,
   stations,
 ];
@@ -115,6 +118,8 @@ const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMo
 const SWIM_RANGE = 40; // 小于这个距离直接游过去，否则转场瞬移
 const uiRoot = document.getElementById('ui');
 const hero = createHero(uiRoot, content.site, { onDive: () => travel.flyTo(content.sections[0]?.distance ?? 30) });
+// 结尾的"回到水面"：转场后回到起点
+const ending = createEnding(uiRoot, content.site.ending, { onSurface: () => { router.go(null); veil.cover(() => travel.jumpTo(0)); } });
 const gauge = createDepthGauge(uiRoot, content.sections);
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
@@ -185,6 +190,7 @@ renderer.setAnimationLoop(() => {
   gauge.update(travel);
   loader.tick();
   hero.update(travel, panel.isOpen);
+  ending.update(travel, panel.isOpen);
   sound.update(shared.uLight.value, t);
   if (postfx) postfx.render();
   else renderer.render(scene, camera);

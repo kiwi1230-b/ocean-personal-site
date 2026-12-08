@@ -219,6 +219,18 @@
 .hero-scroll { margin-top: 40px; font-size: var(--fs-xs); letter-spacing: var(--track-label); margin-right: calc(-1 * var(--track-label)); color: rgba(255, 255, 255, 0.92); animation: hero-bob 1.8s ease-in-out infinite; }
 @keyframes hero-bob { 50% { transform: translateY(5px); } }
 
+/* —— 结尾：游到终点时浮现在画面下方，按钮沿用首屏的样式 —— */
+.ending {
+  position: fixed; left: 50%; bottom: 13%; transform: translateX(-50%);
+  width: min(720px, 90vw); text-align: center;
+  text-shadow: 0 2px 24px rgba(0, 10, 40, 0.8);
+  transition: opacity 1.2s ease, transform 1.2s ease, visibility 1.2s;
+}
+.ending.is-hidden { opacity: 0; visibility: hidden; transform: translate(-50%, 16px); pointer-events: none; }
+.ending-title { font-size: clamp(22px, 2.6vw, 34px); font-weight: var(--fw-light); letter-spacing: 0.3em; margin-right: -0.3em; line-height: 1.3; }
+.ending-text { margin-top: 14px; font-size: var(--fs-sm); letter-spacing: var(--track-label); margin-right: calc(-1 * var(--track-label)); color: rgba(255, 255, 255, 0.82); }
+.ending .hero-actions { margin-top: 30px; }
+
 /* —— 跳转转场薄幕 —— */
 .veil {
   position: fixed; inset: 0; z-index: 15; pointer-events: none;
@@ -242,6 +254,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel, .toc, .gauge-name, .card, .hero { transition: none; }
+  .panel, .toc, .gauge-name, .card, .hero, .ending { transition: none; }
   .hero-scroll { animation: none; }
 }

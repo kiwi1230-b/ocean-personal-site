@@ -7,12 +7,14 @@
     <link rel="stylesheet" href="/src/styles/main.css" />
     <link rel="stylesheet" href="/src/styles/ui.css" />
   </head>
-  <body>
-    <!-- 加载画面：写在 HTML 里，脚本还没下载完时就能显示 -->
+  <body class="is-loading">
+    <!-- 加载画面：写在 HTML 里，脚本还没下载完时就能显示。它只是一层水色底 + 一条进度细线；
+         名字和介绍用的就是首屏本身（盖在这层上面），加载完这层淡出，露出后面的海，文字原地不动 -->
     <div id="loader" class="loader" role="status">
-      <div class="loader-bubbles"><span></span><span></span><span></span><span></span><span></span></div>
-      <p class="loader-name"></p>
-      <p class="loader-text">正在潜入…</p>
+      <div class="loader-progress">
+        <div class="loader-bar"><span></span></div>
+        <p class="loader-text">正在潜入</p>
+      </div>
     </div>
     <div id="app"></div>
     <div id="labels" class="labels"></div>

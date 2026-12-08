@@ -43,37 +43,38 @@ html, body {
 
 body.is-hovering #app canvas { cursor: pointer; }
 
-/* —— 加载画面：水面下仰望的光晕 + 上升的气泡 —— */
+/* —— 加载画面：一层水色底（和首屏的海同色系）+ 缓慢晃动的光 + 一条进度细线 —— */
 .loader {
-  position: fixed; inset: 0; z-index: 100;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  background: radial-gradient(ellipse at 50% 0%, #9ff0ff 0%, #2bb6e8 35%, #0b78c4 75%, #075a9e 100%);
-  transition: opacity 0.9s ease, visibility 0.9s;
+  position: fixed; inset: 0; z-index: 8; /* 在画面之上、界面层（首屏文字）之下 */
+  overflow: hidden;
+  background: radial-gradient(ellipse 120% 80% at 50% -10%, #a8f0ff 0%, #35bdea 30%, #1296d6 62%, #0a6fb8 100%);
+  transition: opacity 1.4s ease, visibility 1.4s;
 }
 .loader.is-done { opacity: 0; visibility: hidden; }
-.loader-bubbles { position: relative; width: 120px; height: 140px; }
-.loader-bubbles span {
-  position: absolute; bottom: 0; border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.05) 60%);
-  animation: loader-rise 2.4s ease-in infinite;
+/* 两道从水面斜射下来的柔光，慢慢明暗交替 */
+.loader::before, .loader::after {
+  content: ''; position: absolute; top: -20%; height: 140%; width: 22vw;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 75%);
+  filter: blur(28px); transform: skewX(-14deg);
+  animation: loader-ray 5s ease-in-out infinite;
 }
-.loader-bubbles span:nth-child(1) { left: 20px; width: 18px; height: 18px; animation-delay: 0s; }
-.loader-bubbles span:nth-child(2) { left: 55px; width: 26px; height: 26px; animation-delay: 0.5s; }
-.loader-bubbles span:nth-child(3) { left: 85px; width: 14px; height: 14px; animation-delay: 1s; }
-.loader-bubbles span:nth-child(4) { left: 40px; width: 10px; height: 10px; animation-delay: 1.4s; }
-.loader-bubbles span:nth-child(5) { left: 70px; width: 16px; height: 16px; animation-delay: 1.9s; }
-@keyframes loader-rise {
-  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
-  15% { opacity: 1; }
-  50% { transform: translate(6px, -70px) scale(0.9); }
-  100% { transform: translate(-4px, -140px) scale(1); opacity: 0; }
+.loader::before { left: 26%; }
+.loader::after { left: 58%; width: 14vw; animation-delay: -2.5s; }
+@keyframes loader-ray { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
+
+/* 进度：放在首屏按钮的位置，加载完按钮正好在这里出现 */
+.loader-progress {
+  position: absolute; left: 50%; top: 54%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
 }
-.loader-name { font-size: var(--fs-xl); font-weight: var(--fw-light); letter-spacing: var(--track-title); margin-right: calc(-1 * var(--track-title)); min-height: 1em; text-shadow: 0 2px 14px rgba(0, 50, 100, 0.4); }
-.loader-text { font-size: var(--fs-xs); letter-spacing: var(--track-label); margin-right: calc(-1 * var(--track-label)); color: rgba(255, 255, 255, 0.8); }
+.loader-bar { width: 140px; height: 1px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
+/* 没有真实的百分比可报，细线先快后慢地走到九成，加载完直接淡出 */
+.loader-bar span { display: block; height: 100%; background: #fff; transform-origin: left; animation: loader-fill 7s cubic-bezier(0.1, 0.7, 0.2, 1) forwards; }
+@keyframes loader-fill { from { transform: scaleX(0); } to { transform: scaleX(0.9); } }
+.loader-text { font-size: var(--fs-xs); letter-spacing: var(--track-label); margin-right: calc(-1 * var(--track-label)); color: rgba(255, 255, 255, 0.85); }
 
 @media (prefers-reduced-motion: reduce) {
-  .loader-bubbles span { animation-duration: 6s; }
+  .loader::before, .loader::after { animation: none; opacity: 0.6; }
 }
 
 .debug {

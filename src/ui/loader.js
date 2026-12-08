@@ -1,16 +1,17 @@
-// 加载画面：等着色器编译完、场景画出头几帧后再淡出，避免看到空白或卡顿
+// 加载画面：等着色器编译完、场景画出头几帧后再淡出，避免看到空白或卡顿。
+// 加载期间 body 带 is-loading：首屏的名字和介绍照常显示在水色底上，按钮和导航先藏起来，加载完再出现
 const MAX_WAIT_MS = 10000; // 最长等待，超时也会淡出
 const FRAMES_BEFORE_HIDE = 3; // 编译完成后再渲染几帧，让画面稳定
 
-export function createLoader(site) {
+export function createLoader() {
   const loader = document.getElementById('loader');
-  if (site.name) loader.querySelector('.loader-name').textContent = site.name;
 
   let ready = false;
   let frames = 0;
   const hide = () => {
     loader.classList.add('is-done');
-    setTimeout(() => loader.remove(), 1000);
+    document.body.classList.remove('is-loading');
+    setTimeout(() => loader.remove(), 1600);
   };
   const timer = setTimeout(hide, MAX_WAIT_MS);
 

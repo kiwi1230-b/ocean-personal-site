@@ -219,6 +219,10 @@
 .hero-scroll { margin-top: 40px; font-size: var(--fs-xs); letter-spacing: var(--track-label); margin-right: calc(-1 * var(--track-label)); color: rgba(255, 255, 255, 0.92); animation: hero-bob 1.8s ease-in-out infinite; }
 @keyframes hero-bob { 50% { transform: translateY(5px); } }
 
+/* —— 加载期间：首屏只留名字和介绍，按钮、提示、导航先藏起来，加载完再淡入 —— */
+.hero-actions, .hero-scroll, .gauge, .toc-button, .sound-button { transition: opacity 1s ease 0.4s; }
+.is-loading .hero-actions, .is-loading .hero-scroll, .is-loading .gauge, .is-loading .toc-button, .is-loading .sound-button { opacity: 0; pointer-events: none; transition: none; }
+
 /* —— 结尾：游到终点时浮现在画面下方，按钮沿用首屏的样式 —— */
 .ending {
   position: fixed; left: 50%; bottom: 13%; transform: translateX(-50%);

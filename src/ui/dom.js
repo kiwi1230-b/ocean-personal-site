@@ -6,7 +6,7 @@ export function el(tag, className, text) {
   return node;
 }
 
-// 内容树 → 嵌套链接列表（目录树与深度计弹出菜单共用）
+// 内容树 → 嵌套链接列表（目录用）
 export function treeList(nodes, maxLevel = 3) {
   const ul = el('ul', 'tree');
   nodes.forEach((n) => {

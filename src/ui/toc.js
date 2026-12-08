@@ -1,4 +1,4 @@
-// 目录：右上角按钮，展开完整的一二三级目录树
+// 目录：右上角按钮，展开完整的一二三级目录树（全站唯一的完整目录）；点目录外面或按 Esc 收起
 import { el, treeList } from './dom.js';
 
 export function createToc(root, site, sections) {
@@ -18,6 +18,7 @@ export function createToc(root, site, sections) {
   button.addEventListener('click', () => setOpen(!overlay.classList.contains('is-open')));
   overlay.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  window.addEventListener('pointerdown', (e) => { if (!overlay.contains(e.target) && e.target !== button) setOpen(false); });
 
   return { close: () => setOpen(false) };
 }

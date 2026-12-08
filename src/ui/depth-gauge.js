@@ -1,6 +1,7 @@
-// 深度计：右侧竖条，显示当前深度与各板块位置；悬停刻度展开二级菜单，点击直接游过去
+// 深度计：右侧竖条，只管两件事——显示现在游到哪了、点刻度直接游到那个板块。
+// 当前板块的名字一直显示，其余板块指上去才显示；完整的多级目录只在右上角「目录」里（ui/toc.js），这里不重复
 import { world } from '../core/zones.js';
-import { el, treeList } from './dom.js';
+import { el } from './dom.js';
 
 const MAX_DEPTH_M = 60; // 终点显示的深度（米）
 
@@ -16,15 +17,10 @@ export function createDepthGauge(root, sections) {
   const stops = sections.map((s) => {
     const stop = el('div', 'gauge-stop');
     stop.style.top = `${(s.distance / world.length) * 100}%`;
-    const dot = el('a', 'gauge-dot');
-    dot.href = `#/${s.route}`;
-    dot.setAttribute('aria-label', s.title);
-    const pop = el('div', 'gauge-pop');
-    const head = el('a', 'gauge-pop-title', s.title);
-    head.href = `#/${s.route}`;
-    pop.append(head);
-    if (s.children.length) pop.append(treeList(s.children, 2));
-    stop.append(dot, pop);
+    const link = el('a', 'gauge-link');
+    link.href = `#/${s.route}`;
+    link.append(el('span', 'gauge-name', s.title), el('span', 'gauge-dot'));
+    stop.append(link);
     track.append(stop);
     return { stop, section: s };
   });

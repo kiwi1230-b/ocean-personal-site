@@ -1,12 +1,35 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* —— 排版系统：全站只用这一套字体、字号、字重，改这里处处生效 —— */
+:root {
+  --font: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-num: "SF Pro Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif; /* 数字与英文 */
+  /* 字号只有 5 级 + 首屏大标题 */
+  --fs-xs: 12px; /* 辅助说明、标签 */
+  --fs-sm: 13px; /* 次要文字 */
+  --fs-md: 15px; /* 正文 */
+  --fs-lg: 19px; /* 小标题 */
+  --fs-xl: 30px; /* 面板标题 */
+  /* 字重只用两档：细（标题）与常规（正文）；强调用 500，不用粗黑 */
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  /* 字距：标题疏、说明更疏、正文不加 */
+  --track-title: 0.14em;
+  --track-label: 0.24em;
+}
+
 html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
   background: #0d96d8;
-  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1.6;
   color: #fff;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 #app, #app canvas {
@@ -46,8 +69,8 @@ body.is-hovering #app canvas { cursor: pointer; }
   50% { transform: translate(6px, -70px) scale(0.9); }
   100% { transform: translate(-4px, -140px) scale(1); opacity: 0; }
 }
-.loader-name { font-size: 28px; font-weight: 700; letter-spacing: 0.08em; min-height: 1em; text-shadow: 0 2px 14px rgba(0, 50, 100, 0.4); }
-.loader-text { font-size: 14px; letter-spacing: 0.2em; color: rgba(255, 255, 255, 0.8); }
+.loader-name { font-size: var(--fs-xl); font-weight: var(--fw-light); letter-spacing: var(--track-title); margin-right: calc(-1 * var(--track-title)); min-height: 1em; text-shadow: 0 2px 14px rgba(0, 50, 100, 0.4); }
+.loader-text { font-size: var(--fs-xs); letter-spacing: var(--track-label); margin-right: calc(-1 * var(--track-label)); color: rgba(255, 255, 255, 0.8); }
 
 @media (prefers-reduced-motion: reduce) {
   .loader-bubbles span { animation-duration: 6s; }

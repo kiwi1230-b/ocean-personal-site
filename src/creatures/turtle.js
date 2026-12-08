@@ -6,12 +6,8 @@ import { Wanderer } from './wanderer.js';
 import { swapGroupWhenReady } from '../core/models.js';
 import { addFinFlap } from './fin-flap.js';
 import { rayDistance } from '../core/pointer.js';
-import { zoneAt } from '../core/zones.js';
 
 const CLICK_REACH = 1.8; // 点击离海龟多近算点中
-// —— 向导海龟：第一只海龟在访客开始潜水后游过来，一路跟着 ——
-const GUIDE_FROM = 10; // 游出多远后海龟出现（离开首屏之后）
-const GUIDE_MIN_LIGHT = 0.3; // 光照低于这个值的区域（深海）海龟不跟下去，留在上面；访客回来再跟上
 
 function shellTexture() {
   const c = document.createElement('canvas');
@@ -97,7 +93,6 @@ export function createTurtles(count = 2) {
     t.phase = rand() * 6;
     return t;
   });
-  let guideJump = -1; // 上次看到的瞬移次数
   return {
     object: root,
     /** 点击时调用：点中了某只海龟，它会陪游一段，返回 true */
@@ -108,15 +103,6 @@ export function createTurtles(count = 2) {
     },
     update(dt, ctx) {
       const time = ctx.time;
-      // 向导：开始潜水后出现并跟随；进深海或回到起点时离开；瞬移（目录跳转）后重新从旁边游过来
-      const guide = turtles[0]?.wander;
-      if (guide) {
-        const d = ctx.travel.distance;
-        const want = d > GUIDE_FROM && zoneAt(d).light >= GUIDE_MIN_LIGHT;
-        if (want && (!guide.guiding || guideJump !== ctx.travel.jumps)) guide.startFollow(ctx.camera);
-        else if (!want && guide.guiding) guide.stopFollow();
-        guideJump = ctx.travel.jumps;
-      }
       for (const t of turtles) {
         const speed = t.wander.update(dt, ctx, time);
         t.phase += dt * (0.9 + speed * 0.35);

@@ -2,6 +2,13 @@
 
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-08 向导从海龟换成小丑鱼；海龟模型扶正
+站主觉得海龟模型歪、存在感太强，改成喜欢的小丑鱼陪游。
+- **去掉海龟向导**：`turtle.js` 的 GUIDE_* 和 `wanderer.js` 的 startFollow / stopFollow 已删除。保留"点海龟陪 16 秒"（befriend）。
+- **小丑鱼向导**（`creatures/fish-school.js` 的 `GUIDE` 常量 + `updateGuide()`；SPECIES 里带 `guide: true` 的鱼种，第一群当向导）：访客游出 10 个单位后，6 条小丑鱼从前方随机方向（22 单位外）游过来，跟在镜头侧前方靠边偏低的位置（offset [6.5, -2.6, -12]）。往回游时调头跟随；停下时兜圈；到站时让到站点物件另一侧；深海不跟；目录瞬移后重新游来。鼠标碰它们仍会散开。
+- **海龟模型扶正**：用主成分分析量出 turtle.glb 的龟壳平面本身歪了约 30°（Tripo 生成的姿态问题），在 `public/models/models.json` 里把旋转改成 rotateX -103.9 / rotateY -78.5 / rotateZ -76.1（等效于"先按原来的 -90 转向，再把龟壳扶平"）。截图确认：龟壳朝上、水平、头朝前。
+- 坑：在浏览器控制台 `import('/src/core/models.js')` 拿到的是另一份模块实例，要自己再调一次 `loadModels()` 才有模型。
+
 ## 2026-12-08 海龟向导（开场陪游）
 - 第一只海龟变成"向导"（`creatures/turtle.js` GUIDE_FROM / GUIDE_MIN_LIGHT）：访客游出 10 个单位后，它从镜头前方的随机方向（24 单位外）慢慢游过来，之后一直跟在侧前方。
 - 陪游逻辑统一在 `creatures/wanderer.js`（FRIEND_* 常量；`startFollow` / `stopFollow` / `befriend`）：

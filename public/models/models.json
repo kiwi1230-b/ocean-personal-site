@@ -97,7 +97,9 @@
   "turtle": [
     {
       "file": "turtle.glb",
-      "rotateY": -90
+      "rotateX": -103.9,
+      "rotateY": -78.5,
+      "rotateZ": -76.1
     }
   ],
   "vase": [

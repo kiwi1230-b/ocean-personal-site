@@ -9,12 +9,11 @@ const FLEE_TURN = 4; // 转向远离鼠标的快慢
 const FLEE_BOOST = 3; // 受惊时速度最多变为平时的几倍（1 + 该值）
 const FLEE_CALM = 0.4; // 每秒恢复平静的程度（越小逃得越久）
 const FLEE_RISE = 2; // 受惊时上浮/下潜的速度
-// —— 陪游：跟在镜头侧前方一起游。两种用法：被点到时陪一小段（befriend），或一直当向导（startFollow / stopFollow）——
+// —— 陪游：被点到时游到镜头侧前方陪一小段（befriend）。一路陪游的向导是小丑鱼，见 fish-school.js ——
 const FRIEND_TIME = 16; // 被点到后陪游多少秒
 const FRIEND_OFFSET = [3.4, -1.4, -8]; // 陪游时相对镜头的位置：侧面、略低、前方
 const FRIEND_FOLLOW = 1.3; // 跟上镜头的快慢
 const FRIEND_CATCH_SPEED = 3.2; // 从远处游过来时的最快速度（再加上访客自己的速度），所以是"慢慢游过来"
-const FRIEND_ARRIVE_FROM = 24; // 当向导时，从离镜头多远的地方出现
 const FRIEND_IDLE_ORBIT = 1.3; // 访客停下时，海龟在原地慢慢兜圈的半径
 const FRIEND_TURN = 2.5; // 调头的快慢（访客往回游时，海龟跟着转身）
 const _away = new THREE.Vector3();
@@ -41,24 +40,7 @@ export class Wanderer {
   }
 
   /** 被点到：游到镜头侧前方陪一小段，过一会儿自己离开 */
-  befriend() { if (!this.guiding) { this.friend = FRIEND_TIME; this.side = 0; this.sideNow = undefined; } }
-
-  /** 当向导：从镜头前方的随机方向出现，慢慢游过来，然后一直跟着，直到 stopFollow() */
-  startFollow(camera) {
-    const { rand } = this.opt;
-    const a = rand.range(-1.9, 1.9); // 以正前方为 0 的方位角：左右、左后右后都可能，但不会在正后方
-    const r = FRIEND_ARRIVE_FROM;
-    this.object.position.set(camera.position.x + Math.sin(a) * r, camera.position.y + rand.range(-1, 6), camera.position.z - Math.cos(a) * r);
-    this.side = Math.sin(a) >= 0 ? 1 : -1; // 从哪边来就跟在哪边
-    this.sideNow = this.side;
-    this.guiding = true;
-    this.friend = Infinity;
-    this.active = true;
-    this.object.visible = true;
-  }
-
-  /** 不再跟随：从当前位置接着自己游（比如访客进了深海，海龟不下去） */
-  stopFollow() { this.guiding = false; this.friend = 0; }
+  befriend() { this.friend = FRIEND_TIME; this.side = 0; this.sideNow = undefined; }
 
   respawn(camZ, initial) {
     const { rand, ahead, spreadX, height } = this.opt;

@@ -2,6 +2,7 @@
 // - 平时缓慢巡游；滚动越快，鱼群游得越快、摆尾越急
 // - 鼠标靠近时受惊散开
 // - 被镜头甩在身后的鱼群会在前方重新出现
+// - 向导：访客开始潜水后，一小群小丑鱼从旁边游过来，一路跟在画面边上（见 GUIDE 常量与 updateGuide）
 import * as THREE from 'three';
 import { groundHeight, shared } from '../core/env.js';
 import { zoneAt } from '../core/zones.js';
@@ -13,7 +14,7 @@ import { createFishTexture } from './fish-textures.js';
 
 const SPECIES = [
   // share：占总数比例；size：整体放大倍数；school：每群条数；yOff：离海底高度；near：在镜头附近出现的概率；forward：顺着前进方向游的概率
-  { name: 'clownfish', share: 0.1, size: 1.15, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
+  { name: 'clownfish', guide: true, share: 0.1, size: 1.15, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
   { name: 'blueTang', share: 0.12, size: 1.05, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 7], forward: 0.7, near: 0.4 },
   { name: 'yellowTang', share: 0.1, size: 1.05, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 6], forward: 0.6, near: 0.4 },
   { name: 'butterfly', share: 0.06, size: 1.0, body: { length: 0.6, height: 0.56, width: 0.1, tail: 0.14, tailH: 0.26, dorsal: 0.14, profile: 0.42 }, school: [2, 4], speed: 0.7, radius: 1.2, yOff: [1.2, 4], forward: 0.4, near: 0.5 },
@@ -47,6 +48,17 @@ const NEAR_X = [2.5, 8]; // 近景鱼群离航线中心的横向距离（不正�
 const LURE_RANGE = 16; // 气泡离鱼群多近，鱼群会好奇地游过来
 const LURE_TIME = 5; // 好奇多少秒
 const LURE_TURN = 2.5; // 转向气泡的快慢
+// —— 向导鱼群（SPECIES 里带 guide: true 的鱼种，第一群当向导）——
+const GUIDE = {
+  size: 6, // 几条
+  from: 10, // 访客游出多远后出现（离开首屏之后）
+  minLight: 0.3, // 光照低于这个值的区域（深海）不跟下去；访客回到浅处再游过来
+  offset: [6.5, -2.6, -12], // 跟随时相对镜头的位置：靠边、偏低、在前方较远处（不抢画面）
+  arriveFrom: 22, // 从离镜头多远的地方出现
+  follow: 1.3, // 跟上镜头的快慢
+  catchSpeed: 3.5, // 从远处游过来的最快速度（再加访客自己的速度）
+  orbit: 1.2, // 访客停下时在原地兜圈的半径
+};
 const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大小）
 
 class Species {
@@ -85,8 +97,9 @@ class Species {
     this.schools = [];
     let i = 0;
     while (i < count) {
-      const size = Math.min(count - i, rand.int(def.school[0], def.school[1]));
-      const s = { first: i, size, center: new THREE.Vector3(), dir: new THREE.Vector3(), yOff: 0, seed: rand() * 100, speedMul: rand.range(0.8, 1.2) };
+      const guide = !!def.guide && !this.schools.length; // 第一群当向导
+      const size = Math.min(count - i, guide ? GUIDE.size : rand.int(def.school[0], def.school[1]));
+      const s = { first: i, size, center: new THREE.Vector3(), dir: new THREE.Vector3(), yOff: 0, seed: rand() * 100, speedMul: rand.range(0.8, 1.2), guide };
       for (let k = 0; k < size; k++, i++) {
         this.schoolOf[i] = this.schools.length;
         const r = def.radius * Math.cbrt(rand());
@@ -119,6 +132,45 @@ class Species {
     }
   }
 
+  /**
+   * 向导鱼群：跟在镜头侧前方。返回 true 表示这一帧由向导逻辑接管（不走平常的巡游）
+   * - 鱼头朝实际游动方向，所以访客往回游时它们会调头跟着往回
+   * - 访客停下时原地兜圈；到站时让到站点物件的另一侧；深海不跟
+   */
+  updateGuide(s, dt, ctx, initial) {
+    const d = ctx.travel.distance;
+    if (d <= GUIDE.from || zoneAt(d).light < GUIDE.minLight) { s.guiding = false; return false; }
+    const cam = ctx.camera.position;
+    if (!s.guiding || initial) { // 刚开始跟（或瞬移后）：从镜头前方的随机方向出现，再慢慢游过来
+      const a = this.rand.range(-1.9, 1.9); // 以正前方为 0 的方位角，不会在正后方
+      s.center.set(cam.x + Math.sin(a) * GUIDE.arriveFrom, cam.y + this.rand.range(-3, 2), cam.z - Math.cos(a) * GUIDE.arriveFrom);
+      s.side = s.sideNow = Math.sin(a) >= 0 ? 1 : -1; // 从哪边来就跟在哪边
+      s.guiding = true;
+      s.hidden = false;
+      s.lureT = 0;
+      for (let i = s.first; i < s.first + s.size; i++) {
+        for (let k = 0; k < 3; k++) { this.pos[i * 3 + k] = s.center.getComponent(k) + this.off[i * 3 + k]; this.vel[i * 3 + k] = 0; }
+      }
+    }
+    const wantSide = ctx.avoidSide === s.side ? -s.side : s.side; // 到站时不挡站点物件
+    s.sideNow += (wantSide - s.sideNow) * Math.min(1, dt * 0.8);
+    const idle = 1 - ctx.travel.speed01;
+    const orbit = shared.uTime.value * 0.4 + s.seed;
+    _v.set(
+      cam.x + GUIDE.offset[0] * s.sideNow + Math.cos(orbit) * GUIDE.orbit * idle,
+      cam.y + GUIDE.offset[1],
+      cam.z + GUIDE.offset[2] + Math.sin(orbit) * GUIDE.orbit * idle,
+    ).sub(s.center);
+    const dist = _v.length();
+    const step = Math.min(dist * Math.min(1, dt * GUIDE.follow), (GUIDE.catchSpeed + Math.abs(ctx.travel.velocity)) * dt);
+    if (dist > 1e-4) {
+      s.center.addScaledVector(_v, step / dist);
+      if (Math.hypot(_v.x, _v.z) > 1e-3) s.dir.set(_v.x, 0, _v.z).normalize();
+    }
+    s.speed = Math.min(step / Math.max(dt, 1e-4), 12);
+    return true;
+  }
+
   update(dt, ctx, initial) {
     const { def, pos, vel, off } = this;
     const camZ = ctx.camera.position.z;
@@ -126,6 +178,7 @@ class Species {
     const t = shared.uTime.value;
 
     for (const s of this.schools) {
+      if (s.guide && this.updateGuide(s, dt, ctx, initial)) continue;
       if (initial || s.center.z > camZ + 25 || s.center.z < camZ - 190) this.respawn(s, camZ, initial);
       // 缓慢转向，靠近边界时折返
       const turn = Math.sin(t * 0.25 + s.seed) * 0.25 * dt;

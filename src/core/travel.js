@@ -25,6 +25,8 @@ export class Travel {
 
     target.addEventListener('wheel', (e) => {
       if (inUi(e)) return;
+      // 触控板：双指捏合（缩放手势）在浏览器里是"按着 Ctrl 的滚轮"，横向滑动是 deltaX 为主——这两种都不是想前进，忽略
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       let dy = e.deltaY;
       if (e.deltaMode === 1) dy *= 16;
       else if (e.deltaMode === 2) dy *= 800;

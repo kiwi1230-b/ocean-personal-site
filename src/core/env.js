@@ -26,11 +26,19 @@ export const shared = {
 
 const { lerp } = THREE.MathUtils;
 const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
+const LIFT_MAX = 20; // 途中上浮最多升高多少（深水区离水面太远，只升这么多，画面也只亮回一部分）
 const _top = new THREE.Color();
+let lift = 0; // 途中上浮的程度 0~1（由 ui/lift.js 设置）
 
-/** 下潜进度：0 = 起点（水面下方不远），1 = 已潜到海底附近 */
+/** 设置途中上浮的程度：0 贴着海底，1 升到最高 */
+export function setLift(v) {
+  lift = v;
+}
+
+/** 下潜进度：0 = 水面下方不远（起点，或途中上浮到顶），1 = 贴着海底 */
 export function diveAt(distance) {
-  return smoothstep(0, DIVE_LENGTH, distance);
+  const span = SURFACE_Y - 3 - (baseHeight(-distance) + CAMERA_HEIGHT); // 从海底的镜头位置到水面下方有多高
+  return smoothstep(0, DIVE_LENGTH, distance) * (1 - lift * Math.min(1, LIFT_MAX / span));
 }
 
 export function smoothstep(a, b, x) {

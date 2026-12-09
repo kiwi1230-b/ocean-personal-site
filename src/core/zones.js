@@ -55,7 +55,8 @@ export const world = { length: 300, zones: [] };
 // 按预设生成一个区域；电影感画面（core/look.js）会改写其中的字段：cine 是"电影感程度"，gloom 是阴影有多暗
 function makeZone(id, start, end) {
   const preset = { cine: 0, gloom: 1, ...ZONE_PRESETS[id], ...zoneLook(id) };
-  return { ...preset, id, start, end, water: new THREE.Color(preset.water), sand: new THREE.Color(preset.sand) };
+  const top = ZONE_PRESETS[id]; // 水面附近用原来的明亮水色和雾浓度（见 core/env.js）
+  return { ...preset, id, start, end, water: new THREE.Color(preset.water), sand: new THREE.Color(preset.sand), waterTop: new THREE.Color(top.water), densityTop: top.density };
 }
 
 /** 根据板块列表计算区域布局，并写回每个板块的 distance（镜头停靠点） */

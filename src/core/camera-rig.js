@@ -1,6 +1,6 @@
 // 镜头：沿旅程前进 + 静止时的轻微漂浮 + 游动时的划水起伏 + 鼠标视差 + 速度感（视野变宽）
 import { rhythmAt, world } from './zones.js';
-import { baseHeight, cameraHeight, CAMERA_HEIGHT, SURFACE_Y, smoothstep, shared } from './env.js';
+import { baseHeight, cameraHeight, diveAt, CAMERA_HEIGHT, SURFACE_Y, smoothstep, shared } from './env.js';
 import { CINE } from './look.js';
 
 const BASE_FOV = 60; // 横屏的竖直视野角
@@ -24,7 +24,6 @@ const PANEL_WIDTH = 560; // 内容面板宽度（像素）：聚焦时把物件�
 // —— 结尾：快到终点时镜头慢慢仰起，看向那道通往水面的光柱 ——
 const END_RANGE = 26; // 离终点多远开始仰头
 const END_LOOK_UP = 0.36; // 到终点时仰起的角度（弧度）
-const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
 
 export function createCameraRig(camera, travel, pointer, quality) {
   const calm = quality.reducedMotion ? 0.25 : 1;
@@ -50,8 +49,8 @@ export function createCameraRig(camera, travel, pointer, quality) {
       const strokeX = Math.sin(stroke) * 0.28 * swim * calm;
 
       // 起点在水面下方不远，往前游的过程中潜到海底附近
-      const dive = smoothstep(0, DIVE_LENGTH, travel.distance);
-      const cine = shared.uCine.value; // 试验画面的"电影感程度"，平时为 0
+      const dive = diveAt(travel.distance);
+      const cine = shared.uCine.value; // 电影感程度：水面附近为 0，潜下去后升到 1
       const height = cameraHeight();
       const y = SURFACE_Y - 3 + (baseHeight(z) + height - (SURFACE_Y - 3)) * dive;
       const lean = rhythmAt(travel.distance).lean * dive; // 这一段礁石主体在哪一侧（-1 左 ~ 1 右）

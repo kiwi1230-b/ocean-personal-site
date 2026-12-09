@@ -25,6 +25,13 @@ export const shared = {
 };
 
 const { lerp } = THREE.MathUtils;
+const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
+const _top = new THREE.Color();
+
+/** 下潜进度：0 = 起点（水面下方不远），1 = 已潜到海底附近 */
+export function diveAt(distance) {
+  return smoothstep(0, DIVE_LENGTH, distance);
+}
 
 export function smoothstep(a, b, x) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -57,8 +64,10 @@ export function groundHeight(x, z) {
 
 export function updateEnvironment(z, scene, lights) {
   const d = -z;
-  const fog = zoneColor(d, 'water', shared.uFogColor.value);
-  const density = zoneValue(d, 'density');
+  // 电影感画面只在潜下去之后出现；水面附近用各区域原来的明亮水色（waterTop / densityTop）
+  const deep = smoothstep(CINE.surface[0], CINE.surface[1], diveAt(d));
+  const fog = zoneColor(d, 'water', shared.uFogColor.value).lerp(zoneColor(d, 'waterTop', _top), 1 - deep);
+  const density = lerp(zoneValue(d, 'densityTop'), zoneValue(d, 'density'), deep);
   shared.uFogDensity.value = density;
   scene.fog.color.copy(fog);
   scene.fog.density = density;
@@ -66,7 +75,7 @@ export function updateEnvironment(z, scene, lights) {
   const light = zoneValue(d, 'light');
   shared.uLight.value = light;
   shared.uCaustic.value = Math.pow(Math.max(0, (light - CAUSTIC_FLOOR) / (1 - CAUSTIC_FLOOR)), 1.4); // 光照低于下限（深水）就没有光斑
-  const cine = zoneValue(d, 'cine');
+  const cine = zoneValue(d, 'cine') * deep;
   shared.uCine.value = cine;
   const gloom = zoneValue(d, 'gloom');
   shared.uGloom.value = gloom;

@@ -1,20 +1,26 @@
-// 试验：「电影感」画面。网址加 ?look=cine 打开；不加就是原来的画面（下面这些代码不会写进着色器），两个网址可以对比着看。
-// 目前只作用于第一个区域（阳光沙洲：从起点到第一个站点），再往前游会渐变回原来的画面。
+// 「电影感」画面：现在是全程的默认画面。网址加 ?look=classic 可以看回原来的明亮画面（那时下面这些代码不会写进着色器），两个网址可以对比着看。
+// 每个区域暗的程度不同：浅水区亮一些，越往后越暗，结尾的深海本来就黑、不再额外压暗。
 // 做法：镜头压低贴近海底、视野收窄、背景虚化加重；整体压暗偏青，只让航线中间和站点落在阳光里；
 //       沙地加颗粒和反光点；光斑换成弯曲的细线、带彩边；站点物件拉近放大当主角；最后给整幅画面加色散、胶片颗粒和更重的暗角。
-// 所有可调的数字都在这个文件里。想推广到别的区域：在 CINE.zones 里照样加一项；想撤掉：删掉本文件和引用它的几处。
+// 所有可调的数字都在这个文件里。某个区域不想用这套画面：把它从 CINE.zones 里删掉即可。
 
-/** 这次打开网页是否启用了试验画面 */
-export const LOOK_ON = new URLSearchParams(location.search).get('look') === 'cine';
+/** 这次打开网页是否启用电影感画面（默认启用；?look=classic 关闭） */
+export const LOOK_ON = new URLSearchParams(location.search).get('look') !== 'classic';
 
 export const CINE = {
-  // —— 用这套画面的区域，以及它们的预设要改哪些字段（字段含义见 core/zones.js；cine 是"电影感程度" 0~1）——
+  // —— 用这套画面的区域，以及它们的预设要改哪些字段（字段含义见 core/zones.js）——
+  // cine 是"电影感程度" 0~1（镜头、景深、光斑、后期）；gloom 是阴影有多暗 0~1（浅水区小一些，保留"由浅入深"的变化）
   zones: {
     sandbar: {
-      cine: 1, water: '#0a5265', density: 0.019, sand: '#ead9b8',
+      cine: 1, gloom: 0.82, water: '#0c6079', density: 0.018, sand: '#ead9b8',
       coral: 0.22, rocks: 0.3, grass: 0.8, // 少而精：周围的珊瑚、礁石减少，让站点物件当主角
       fish: { clownfish: 1, yellowTang: 0.3, butterfly: 0.6, chromis: 0.15 },
     },
+    meadow: { cine: 1, gloom: 0.86, water: '#0b5d6c', density: 0.019, sand: '#ddd3b0', grass: 1.5, rocks: 0.4 },
+    garden: { cine: 1, gloom: 0.9, water: '#09557a', density: 0.019, sand: '#e6d8bd', coral: 1.7 },
+    wall: { cine: 1, gloom: 0.95, water: '#07466f', density: 0.02, rocks: 1.2 },
+    kelp: { cine: 1, gloom: 1, water: '#06474f', density: 0.021 },
+    abyss: { cine: 0.3, gloom: 0.25 }, // 深海本来就黑、发光生物都长得高：水色不改，镜头只压低一点，阴影只压一点
   },
 
   // —— 镜头 ——
@@ -51,6 +57,7 @@ export const CINE = {
   stationAhead: 9.5, // 物件在停靠位置前方多远（原来 14）
   stationSide: 3, // 横向位置（原来 4.2）
   stationScale: 1.7, // 大小（原来 1.3）
+  stationFit: { sign: { ahead: 12, scale: 1.45 }, chest: { ahead: 11.5, scale: 1.35 } }, // 个别物件单独摆：又高又宽的放远一点、小一点，才不会顶出画面
   stationGlow: 0.3, // 自发光降到原来的多少
   stationHalo: 0.15, // 周围那圈光晕降到原来的多少（暗背景下光晕特别显眼，会把物件糊成一团光）
 
@@ -86,6 +93,7 @@ const f = (v) => v.toFixed(3);
 // 光池：返回这个位置剩下多少光（阳光里是 1，阴影里是偏青的暗色）。需要着色器里已有 uTime 和 vnoise
 export const POOL_GLSL = !LOOK_ON ? '' : /* glsl */ `
 uniform float uCine; // 电影感程度 0~1（镜头所在区域决定）
+uniform float uGloom; // 阴影有多暗 0~1（各区域不同）
 uniform vec4 uSpot;  // 前方最近的站点：xyz 位置，w 亮起程度
 vec3 cinePool(vec3 wp) {
   float cx = sin(wp.z * 0.085) * 2.0 + sin(wp.z * 0.033 + 1.7) * 1.4; // 通道中线左右蜿蜒
@@ -100,7 +108,7 @@ vec3 cinePool(vec3 wp) {
 
 // 在色调映射之前把光池乘到颜色上（接在 <opaque_fragment> 之后）。amount：阴影对这个材质的影响 0~1
 export const poolApplyGlsl = (amount) => (!LOOK_ON ? '' : /* glsl */ `
-gl_FragColor.rgb *= mix(vec3(1.0), cinePool(vCWorldPos), uCine * ${f(amount)});`);
+gl_FragColor.rgb *= mix(vec3(1.0), cinePool(vCWorldPos), uCine * uGloom * ${f(amount)});`);
 
 // 焦散：按电影感程度从原来的网格版光斑过渡到折射版。c 是最终的光斑颜色，scaleBase 是原来的网格密度
 export const causticLookGlsl = (scaleBase) => (!LOOK_ON

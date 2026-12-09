@@ -47,7 +47,7 @@ function chest() {
   lock.position.set(0, 0.8, 0.52);
   g.add(base, lid, band, band2, lock);
   g.rotation.y = 0.5;
-  return { group: g, glow: [wood, gold] };
+  return { group: g, glow: [gold] }; // 只有金属包边发光：木头也发光的话，近看整个箱子是一块平平的黄色
 }
 
 function sign() {

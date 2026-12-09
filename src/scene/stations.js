@@ -12,8 +12,13 @@ const SCALE = 1.3; // 物件大小
 const { lerp } = THREE.MathUtils;
 /** 第 i 个板块的站点物件所在位置 { x, z }（珊瑚礁据此给站点让出空地） */
 export function stationSpot(section, i) {
-  const k = zoneValue(section.distance, 'cine'); // 试验画面（core/look.js）里物件离停靠位置更近、更靠中间；平时 k = 0
-  return { x: (i % 2 ? -1 : 1) * lerp(SIDE_X, CINE.stationSide, k), z: -(section.distance + lerp(AHEAD, CINE.stationAhead, k)) };
+  const { k, ahead } = stationFit(section);
+  return { x: (i % 2 ? -1 : 1) * lerp(SIDE_X, CINE.stationSide, k), z: -(section.distance + lerp(AHEAD, ahead, k)) };
+}
+
+// 电影感画面（core/look.js）里物件离停靠位置更近、更靠中间、更大；k 是所在区域的电影感程度（?look=classic 时为 0）
+function stationFit(section) {
+  return { k: zoneValue(section.distance, 'cine'), ahead: CINE.stationAhead, scale: CINE.stationScale, ...CINE.stationFit[section.marker] };
 }
 
 const ARRIVE_RANGE = 9; // 离站点停靠位置多近算"到站"（标题自动浮现、物件亮起）
@@ -62,7 +67,8 @@ export function createStations(sections, labelLayer, onOpen) {
     group.add(sprite); // 光晕也参与鼠标检测，让物件更容易指中
     const { x, z } = stationSpot(section, i);
     group.position.set(x, groundHeight(x, z) - 0.05, z);
-    group.scale.setScalar(lerp(SCALE, CINE.stationScale, zoneValue(section.distance, 'cine')));
+    const fit = stationFit(section);
+    group.scale.setScalar(lerp(SCALE, fit.scale, fit.k));
     group.traverse((o) => {
       o.userData.station = i;
       if (o.isMesh) o.castShadow = true;

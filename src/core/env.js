@@ -19,7 +19,8 @@ export const shared = {
   uFogColor: { value: new THREE.Color() },
   uFogDensity: { value: 0.02 },
   uPixelRatio: { value: 1 },
-  uCine: { value: 0 }, // 试验画面（core/look.js）的"电影感程度" 0~1，平时一直是 0
+  uCine: { value: 0 }, // 电影感画面（core/look.js）的程度 0~1，?look=classic 时一直是 0
+  uGloom: { value: 1 }, // 电影感画面里阴影有多暗 0~1，随区域变化
   uSpot: { value: new THREE.Vector4() }, // 前方最近的站点物件：xyz 位置，w 亮起程度（试验画面的光池用，由 scene/stations.js 更新）
 };
 
@@ -67,8 +68,10 @@ export function updateEnvironment(z, scene, lights) {
   shared.uCaustic.value = Math.pow(Math.max(0, (light - CAUSTIC_FLOOR) / (1 - CAUSTIC_FLOOR)), 1.4); // 光照低于下限（深水）就没有光斑
   const cine = zoneValue(d, 'cine');
   shared.uCine.value = cine;
-  lights.hemi.intensity = (HEMI_LIGHT * light + 0.12) * lerp(1, CINE.hemi, cine);
-  lights.sun.intensity = SUN_LIGHT * light * lerp(1, CINE.sun, cine);
+  const gloom = zoneValue(d, 'gloom');
+  shared.uGloom.value = gloom;
+  lights.hemi.intensity = (HEMI_LIGHT * light + 0.12) * lerp(1, CINE.hemi, cine * gloom);
+  lights.sun.intensity = SUN_LIGHT * light * lerp(1, CINE.sun, cine * gloom);
 }
 
 /** 镜头离海底的高度（试验画面里压低） */

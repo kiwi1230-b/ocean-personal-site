@@ -52,9 +52,9 @@ const DEFAULT_ORDER = ['sandbar', 'meadow', 'garden', 'wall', 'kelp'];
 
 export const world = { length: 300, zones: [] };
 
-// 按预设生成一个区域；试验画面（core/look.js）可以改写其中的字段，cine 是"电影感程度"，平时为 0
+// 按预设生成一个区域；电影感画面（core/look.js）会改写其中的字段：cine 是"电影感程度"，gloom 是阴影有多暗
 function makeZone(id, start, end) {
-  const preset = { cine: 0, ...ZONE_PRESETS[id], ...zoneLook(id) };
+  const preset = { cine: 0, gloom: 1, ...ZONE_PRESETS[id], ...zoneLook(id) };
   return { ...preset, id, start, end, water: new THREE.Color(preset.water), sand: new THREE.Color(preset.sand) };
 }
 

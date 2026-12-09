@@ -44,6 +44,7 @@ export function patchMaterial(material, opts) {
       uLight: shared.uLight,
       uCaustic: shared.uCaustic,
       uCine: shared.uCine,
+      uGloom: shared.uGloom,
       uSpot: shared.uSpot,
       uSelfLit,
     });

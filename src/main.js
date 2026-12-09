@@ -28,7 +28,6 @@ import { createStations, haloTexture } from './scene/stations.js';
 import { loadContent } from './content/loader.js';
 import { createRouter } from './ui/router.js';
 import { createPanel } from './ui/panel.js';
-import { createLift } from './ui/lift.js';
 import { createDepthGauge } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
@@ -138,7 +137,6 @@ const toSurface = () => {
 };
 const ending = createEnding(uiRoot, content.site.ending, { onSurface: toSurface, progress, pearlCount: pearlTexts.length });
 const diveLog = createDiveLog(uiRoot, { pearls: pearlTexts, sections: content.sections, progress, onReset: () => pearls.restore() });
-const lift = createLift(uiRoot);
 const gauge = createDepthGauge(uiRoot, content.sections, { onSurface: toSurface });
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
@@ -198,7 +196,6 @@ renderer.setAnimationLoop(() => {
   ctx.time = t;
 
   travel.update(dt);
-  lift.update(dt, !panel.isOpen);
   updateEnvironment(travel.z, scene, lights);
   pointer.update(dt, camera);
   rig.update(dt, t);

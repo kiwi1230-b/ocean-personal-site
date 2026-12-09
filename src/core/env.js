@@ -27,13 +27,6 @@ export const shared = {
 const { lerp } = THREE.MathUtils;
 const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
 const _top = new THREE.Color();
-let lift = 0; // 途中上浮的程度 0~1（由 ui/lift.js 设置）
-
-/** 设置途中上浮的程度：0 贴着海底（电影感画面），1 升回原来的游动高度（原来的明亮画面） */
-export function setLift(v) {
-  lift = v;
-}
-
 /** 下潜进度：0 = 起点（水面下方不远），1 = 已潜到海底附近 */
 export function diveAt(distance) {
   return smoothstep(0, DIVE_LENGTH, distance);
@@ -71,8 +64,7 @@ export function groundHeight(x, z) {
 export function updateEnvironment(z, scene, lights) {
   const d = -z;
   // 电影感画面只在潜下去之后出现；水面附近用各区域原来的明亮水色（waterTop / densityTop）
-  // 途中上浮（lift）时也退回明亮画面：镜头高度、视野、景深都跟着 uCine 回到原来的数值
-  const deep = smoothstep(CINE.surface[0], CINE.surface[1], diveAt(d)) * (1 - lift);
+  const deep = smoothstep(CINE.surface[0], CINE.surface[1], diveAt(d));
   const fog = zoneColor(d, 'water', shared.uFogColor.value).lerp(zoneColor(d, 'waterTop', _top), 1 - deep);
   const density = lerp(zoneValue(d, 'densityTop'), zoneValue(d, 'density'), deep);
   shared.uFogDensity.value = density;

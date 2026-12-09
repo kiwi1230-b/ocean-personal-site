@@ -11,8 +11,9 @@ const SIDE_X = 4.2; // 左右交替的横向位置
 const SCALE = 1.3; // 物件大小
 const { lerp } = THREE.MathUtils;
 /** 第 i 个板块的站点物件所在位置 { x, z }（珊瑚礁据此给站点让出空地） */
-export function stationSpot(section, i) {
-  const { k, ahead } = stationFit(section);
+/** k：电影感程度（默认取物件所在区域的）；0 就是原来明亮画面里的位置 */
+export function stationSpot(section, i, k = stationFit(section).k) {
+  const { ahead } = stationFit(section);
   return { x: (i % 2 ? -1 : 1) * lerp(SIDE_X, CINE.stationSide, k), z: -(section.distance + lerp(AHEAD, ahead, k)) };
 }
 
@@ -65,10 +66,14 @@ export function createStations(sections, labelLayer, onOpen) {
     sprite.scale.setScalar(HALO_SIZE);
     sprite.userData.noAO = true;
     group.add(sprite); // 光晕也参与鼠标检测，让物件更容易指中
-    const { x, z } = stationSpot(section, i);
-    group.position.set(x, groundHeight(x, z) - 0.05, z);
     const fit = stationFit(section);
-    group.scale.setScalar(lerp(SCALE, fit.scale, fit.k));
+    // 位置和大小随电影感程度变化（上浮时回到原来的位置和大小），见 place()
+    const place = (k) => {
+      const { x, z } = stationSpot(section, i, k);
+      group.position.set(x, groundHeight(x, z) - 0.05, z);
+      group.scale.setScalar(lerp(SCALE, fit.scale, k));
+    };
+    place(fit.k);
     group.traverse((o) => {
       o.userData.station = i;
       if (o.isMesh) o.castShadow = true;
@@ -84,7 +89,7 @@ export function createStations(sections, labelLayer, onOpen) {
     label.querySelector('.station-sub').textContent = section.subtitle || '';
     labelLayer.appendChild(label);
 
-    return { section, group, glow, sprite, label, hover: 0, near: 0, baseY: group.position.y };
+    return { section, group, glow, sprite, label, place, k: fit.k, hover: 0, near: 0 };
   });
 
   let hovered = -1;
@@ -115,6 +120,12 @@ export function createStations(sections, labelLayer, onOpen) {
 
       const t = shared.uTime.value;
       const cam = ctx.camera;
+      const cine = shared.uCine.value;
+      items.forEach((item) => {
+        if (Math.abs(item.k - cine) < 0.001) return;
+        item.k = cine;
+        item.place(cine);
+      });
       // 前方最近的站点（刚游过的也算）：位置写进共享 uniform；换目标时先暗后亮，免得远处突然跳亮
       const ahead = items.findIndex((it) => it.group.position.z < cam.position.z + SPOT_BEHIND);
       if (ahead !== spot) { spot = ahead; spotFade = 0; }
@@ -126,8 +137,7 @@ export function createStations(sections, labelLayer, onOpen) {
       arrived = -1;
       dim += ((ctx.panelOpen ? OPEN_DIM : 1) - dim) * Math.min(1, dt * 3);
       // 试验画面里物件由阳光照亮，自己少发光
-      const glowScale = dim * lerp(1, CINE.stationGlow, shared.uCine.value);
-      const haloScale = dim * lerp(1, CINE.stationHalo, shared.uCine.value);
+      const haloScale = dim * lerp(1, CINE.stationHalo, cine);
       items.forEach((item, i) => {
         const on = i === hovered ? 1 : 0;
         item.hover += (on - item.hover) * Math.min(1, dt * 6);
@@ -138,9 +148,9 @@ export function createStations(sections, labelLayer, onOpen) {
         if (here) arrived = i;
         const calmGlow = THREE.MathUtils.lerp(BREATH_GLOW[0] + (BREATH_GLOW[1] - BREATH_GLOW[0]) * breath, ARRIVE_GLOW, item.near);
         const glow = THREE.MathUtils.lerp(calmGlow, HOVER_GLOW, item.hover);
-        item.glow.forEach((m) => { m.emissiveIntensity = glow * glowScale; });
+        item.glow.forEach((m) => { m.emissiveIntensity = glow * dim * lerp(1, m.userData.glowCine ?? CINE.stationGlow, cine); }); // 个别材质可以自己定电影感画面里发多少光
         item.sprite.material.opacity = (HALO_OPACITY[0] + (HALO_OPACITY[1] - HALO_OPACITY[0]) * breath + item.hover * 0.4 + item.near * 0.25) * haloScale;
-        item.group.position.y = item.baseY + item.hover * 0.15 * Math.sin(t * 2);
+        item.group.position.y = groundHeight(item.group.position.x, item.group.position.z) - 0.05 + item.hover * 0.15 * Math.sin(t * 2);
 
         // 标题：到站时自动浮现（可点击），其余时候只在鼠标指向时浮现；内容面板打开时隐藏。把 3D 位置投影到屏幕
         const dist = item.group.position.z - cam.position.z;

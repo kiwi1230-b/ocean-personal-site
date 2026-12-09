@@ -34,11 +34,6 @@ export function setLift(v) {
   lift = v;
 }
 
-/** 现在的上浮程度 0~1 */
-export function liftAmount() {
-  return lift;
-}
-
 /** 下潜进度：0 = 起点（水面下方不远），1 = 已潜到海底附近 */
 export function diveAt(distance) {
   return smoothstep(0, DIVE_LENGTH, distance);

@@ -1,6 +1,6 @@
 // 镜头：沿旅程前进 + 静止时的轻微漂浮 + 游动时的划水起伏 + 鼠标视差 + 速度感（视野变宽）
 import { rhythmAt, world } from './zones.js';
-import { baseHeight, cameraHeight, diveAt, liftAmount, CAMERA_HEIGHT, SURFACE_Y, smoothstep, shared } from './env.js';
+import { baseHeight, cameraHeight, diveAt, CAMERA_HEIGHT, SURFACE_Y, smoothstep, shared } from './env.js';
 import { CINE } from './look.js';
 
 const BASE_FOV = 60; // 横屏的竖直视野角
@@ -23,7 +23,6 @@ const FOCUS_LIFT = 1.2; // 视线对准物件上方多高
 const PANEL_WIDTH = 560; // 内容面板宽度（像素）：聚焦时把物件让到面板左边的空处
 // —— 结尾：快到终点时镜头慢慢仰起，看向那道通往水面的光柱 ——
 const END_RANGE = 26; // 离终点多远开始仰头
-const LIFT_BACK = 4.5; // 上浮时镜头同时后退多少：电影感画面里站点物件摆得更近，退这么多才和原来的画面一样看得到它
 const END_LOOK_UP = 0.36; // 到终点时仰起的角度（弧度）
 
 export function createCameraRig(camera, travel, pointer, quality) {
@@ -55,7 +54,7 @@ export function createCameraRig(camera, travel, pointer, quality) {
       const height = cameraHeight();
       const y = SURFACE_Y - 3 + (baseHeight(z) + height - (SURFACE_Y - 3)) * dive;
       const lean = rhythmAt(travel.distance).lean * dive; // 这一段礁石主体在哪一侧（-1 左 ~ 1 右）
-      camera.position.set(driftX + strokeX - lean * PATH_SWAY, y + driftY + strokeY, z + liftAmount() * LIFT_BACK);
+      camera.position.set(driftX + strokeX - lean * PATH_SWAY, y + driftY + strokeY, z);
 
       // 下潜时镜头随坡度低头；在水面附近略微俯视
       const slope = (baseHeight(z - 6) - baseHeight(z + 6)) / 12;

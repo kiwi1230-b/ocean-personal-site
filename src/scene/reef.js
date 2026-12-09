@@ -132,8 +132,11 @@ export function createReef(quality, sections = []) {
 
   // 站点物件先占位，礁石和珊瑚都避开
   sections.forEach((section, i) => {
-    const { x, z } = stationSpot(section, i);
-    spacing.add(x, z, STATION_CLEAR);
+    // 物件在两种画面里位置不同（见 scene/stations.js），两个位置都留出空地
+    for (const k of [0, 1]) {
+      const { x, z } = stationSpot(section, i, k);
+      spacing.add(x, z, STATION_CLEAR);
+    }
   });
 
   // 礁石先定位置和大小，珊瑚再避开它们

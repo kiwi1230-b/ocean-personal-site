@@ -11,15 +11,12 @@ export const LOOK_ON = new URLSearchParams(location.search).get('look') !== 'cla
 export const CINE = {
   // —— 用这套画面的区域，以及它们的预设要改哪些字段（字段含义见 core/zones.js）——
   // cine 是"电影感程度" 0~1（镜头、景深、光斑、后期）；gloom 是阴影有多暗 0~1（浅水区小一些，保留"由浅入深"的变化）
+  // 只改光和水色，不改场景里的东西（珊瑚、鱼、海草、沙色都用原预设）：这样上浮时看到的才和原来的画面一模一样
   zones: {
-    sandbar: {
-      cine: 1, gloom: 0.82, water: '#0c6079', density: 0.018, sand: '#ead9b8',
-      coral: 0.22, rocks: 0.3, grass: 0.8, // 少而精：周围的珊瑚、礁石减少，让站点物件当主角
-      fish: { clownfish: 1, yellowTang: 0.3, butterfly: 0.6, chromis: 0.15 },
-    },
-    meadow: { cine: 1, gloom: 0.86, water: '#0b5d6c', density: 0.019, sand: '#ddd3b0', grass: 1.5, rocks: 0.4 },
-    garden: { cine: 1, gloom: 0.9, water: '#09557a', density: 0.019, sand: '#e6d8bd', coral: 1.7 },
-    wall: { cine: 1, gloom: 0.95, water: '#07466f', density: 0.02, rocks: 1.2 },
+    sandbar: { cine: 1, gloom: 0.82, water: '#0c6079', density: 0.018 },
+    meadow: { cine: 1, gloom: 0.86, water: '#0b5d6c', density: 0.019 },
+    garden: { cine: 1, gloom: 0.9, water: '#09557a', density: 0.019 },
+    wall: { cine: 1, gloom: 0.95, water: '#07466f', density: 0.02 },
     kelp: { cine: 1, gloom: 1, water: '#06474f', density: 0.021 },
     abyss: { cine: 0.3, gloom: 0.25 }, // 深海本来就黑、发光生物都长得高：水色不改，镜头只压低一点，阴影只压一点
   },

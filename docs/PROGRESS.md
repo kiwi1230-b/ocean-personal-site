@@ -4,6 +4,18 @@
 >
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-14 部署到 GitHub Pages
+
+**起因**：站主要求「部署到 github 上」。
+**结果**：仓库 https://github.com/kiwi1230-b/ocean-personal-site（公开：免费账号的 Pages 只能用公开仓库），线上 https://kiwi1230-b.github.io/ocean-personal-site/ 。推送 `main` 自动打包发布，细节见 [`部署到GitHub.md`](部署到GitHub.md)。
+**改动**
+- `vite.config.js` 加 `base`（读环境变量 `VITE_BASE`）；`core/models.js`、`core/textures.js` 里写死的 `/models/…`、`/textures/…` 改成 `import.meta.env.BASE_URL` 前缀，否则放在子路径下找不到模型和贴图。已写进 AGENTS.md 铁律 10。
+- 新增 `.github/workflows/pages.yml`（取代码时跳过 `models-src/`，Node 22）。
+- **提交邮箱**：原来的提交用的是真实邮箱，公开仓库会暴露；站主另一个公开仓库 miao-label 用的是 GitHub 匿名邮箱，所以发布前把全部提交的作者和提交者邮箱改成匿名邮箱（铁律 11）。提交哈希因此全变，旧哈希对应的老提交在本地分支 `backup/pre-publish`（只在本机，不推送）。仓库本地 git 配置已改，别改回。
+**验证**：从提交里取一份干净副本（排除 `models-src/`，和线上一致），`npm ci` + 带子路径的打包成功；用它在 `/ocean-personal-site/` 下打开：加载画面消失、22 个模型和全部贴图返回 200、没有失败请求、控制台没有报错。
+**注意**：线上还是占位文字（「你的名字」等），站主填完 `内容填写清单.md` 后改 `content/` 再推送；公开仓库包含 `models-src/` 原始模型（约 400MB，Tripo 生成，非商用）。
+**没验证**：手机和中低画质的线上表现。
+
 ## 2026-12-09 画面定稿：只留一个固定画面（景别大、周围略暗、中间有光），删掉上浮切换
 
 **起因**：站主觉得上浮（很亮）和下潜（很暗）差距太大、像两部片子；讨论后同意：删掉切换，固定一个景别较大的视角，周围只压暗三四成，只有视觉中心有光。**画面到此定稿，站主接下来把精力转到模型上。**

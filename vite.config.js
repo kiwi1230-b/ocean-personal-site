@@ -1,7 +1,9 @@
 // Vite 配置：把 three.js 单独打成一个文件，更新网站内容时访客浏览器可继续使用缓存
 import { defineConfig } from 'vite';
 
+// 部署在子路径时（如 GitHub Pages 的 https://用户名.github.io/仓库名/）用环境变量 VITE_BASE 指定，默认放在根路径
 export default defineConfig({
+  base: process.env.VITE_BASE || '/',
   build: {
     rolldownOptions: {
       output: {

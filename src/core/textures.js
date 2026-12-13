@@ -16,7 +16,7 @@ function load(url, srgb) {
 /** 返回一组可直接放进 MeshStandardMaterial 的贴图参数（同一 id 只加载一次） */
 export function pbrSet(id) {
   if (!cache.has(id)) {
-    const base = `/textures/${id}/${id}`;
+    const base = `${import.meta.env.BASE_URL}textures/${id}/${id}`; // BASE_URL 以 / 结尾，部署在子路径时也对
     const arm = load(`${base}_arm_1k.webp`, false);
     cache.set(id, {
       map: load(`${base}_diff_1k.webp`, true),

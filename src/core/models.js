@@ -64,7 +64,7 @@ export function variantCount(slot) {
 export async function loadModels() {
   let manifest = {};
   try {
-    const res = await fetch('/models/models.json');
+    const res = await fetch(`${import.meta.env.BASE_URL}models/models.json`);
     if (res.ok) manifest = await res.json();
   } catch { /* 没有清单就全部用代码生成的版本 */ }
 
@@ -74,7 +74,7 @@ export async function loadModels() {
     const entries = (Array.isArray(value) ? value : [value]).filter((e) => e?.file);
     const variants = (await Promise.all(entries.map(async (entry) => {
       try {
-        const gltf = await loader.loadAsync(`/models/${entry.file}`);
+        const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${entry.file}`);
         normalize(gltf.scene, MODEL_SLOTS[slot], entry);
         return { scene: gltf.scene, animations: gltf.animations };
       } catch (err) {

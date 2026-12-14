@@ -11,7 +11,7 @@
 - **完整需求**：[`docs/需求确认.md`](docs/需求确认.md)（改需求时只改这里）
 - **当前进度 / 下一步**：[`docs/PROGRESS.md`](docs/PROGRESS.md)（开工先看这里）
 - **想法池**：[`docs/想法池.md`](docs/想法池.md)（站主记下来但还没实施的想法；实施前先和站主确认）
-- **部署**：GitHub Pages 已上线，推送 `main` 自动发布，见 [`docs/部署到GitHub.md`](docs/部署到GitHub.md)；腾讯云方案见 [`docs/部署到腾讯云.md`](docs/部署到腾讯云.md)
+- **部署**：GitHub Pages 已上线（自己的域名 https://kequankiwi.com），推送 `main` 自动发布，见 [`docs/部署到GitHub.md`](docs/部署到GitHub.md)；腾讯云方案见 [`docs/部署到腾讯云.md`](docs/部署到腾讯云.md)
 - **模型**：规范见 [`docs/模型制作规范.md`](docs/模型制作规范.md)，待做清单与生图提示词见 [`docs/模型生成提示词.md`](docs/模型生成提示词.md)
 
 ## 2. 技术栈（已定，不要擅自更换）
@@ -66,7 +66,7 @@ docs/                  # 需求、进度、决策等文档
 7. **代码注释用中文**，变量与函数名用英文。单个文件尽量 < 400 行，超了就拆分。
 8. **在原代码上修改，不要重写或复制**：改需求时只动相关的几行；能复用的逻辑抽成函数（如 `core/material-patch.js`、`creatures/wanderer.js`），不要复制粘贴出相似代码。
 9. **可调参数放在文件顶部的常量里**（如 `scene/bubbles.js` 顶部的气泡数量），方便以后只改数字。
-10. **网站放在子路径下，读取 `public/` 里的文件要加 `import.meta.env.BASE_URL` 前缀**（例如 `import.meta.env.BASE_URL + 'models/x.glb'`），不要写死 `/models/…`。
+10. **网站的部署路径不一定是根路径（以后可能换），读取 `public/` 里的文件要加 `import.meta.env.BASE_URL` 前缀**（例如 `import.meta.env.BASE_URL + 'models/x.glb'`），不要写死 `/models/…`。
 11. **提交作者邮箱用 GitHub 匿名邮箱**（仓库已配置），不要改成真实邮箱：仓库是公开的，提交记录里的邮箱谁都能看到。
 
 ## 5. 交接协议（额度用完 / 换 agent 时）

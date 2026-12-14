@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_BASE: / # 网站放在自己的域名根路径；若改回 github.io/仓库名/ 这种子路径，这里写 /仓库名/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

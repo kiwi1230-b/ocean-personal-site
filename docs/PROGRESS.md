@@ -4,6 +4,16 @@
 >
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-14 网站绑定自己的域名 kequankiwi.com
+
+**起因**：站主有了自己的域名（腾讯云注册，解析在 DNSPod），要求放到自己的域名上。
+**改动**
+- `.github/workflows/pages.yml`：`VITE_BASE` 从 `/仓库名/` 改成 `/`（域名在根路径，不改的话资源路径会错、页面打不开）。
+- GitHub Pages 自定义域名设为 `kequankiwi.com`（用 API 设置，Actions 发布不需要 `CNAME` 文件）。旧地址 kiwi1230-b.github.io/ocean-personal-site/ 会自动跳转到新域名。
+- `docs/部署到GitHub.md` 重写：新地址、DNSPod 要加的解析记录（4 条 A 记录指向 GitHub，`www` 的 CNAME 指向 kiwi1230-b.github.io）、改回子路径的做法。
+**待站主做**：在 DNSPod 添加上面的解析记录；生效后需要打开「强制 HTTPS」（证书签发后用 `gh api -X PUT repos/kiwi1230-b/ocean-personal-site/pages -F https_enforced=true`）。解析加好之前，所有地址都打不开。
+**没验证**：域名解析和 HTTPS 证书（要等站主加完解析）；国内网络访问 github.io 系网站的速度。
+
 ## 2026-12-14 部署到 GitHub Pages
 
 **起因**：站主要求「部署到 github 上」。

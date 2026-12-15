@@ -4,6 +4,21 @@
 >
 > 每个 agent 结束工作前更新本文件。最新的放最上面。
 
+## 2026-12-16 接入三维作品集（/portfolio/）
+
+**起因**：站主要有个人域名，把做好的 3D 作品集放到同一域名下，而不是换掉浅海站。
+**结果**：作品集挂在 `https://kequankiwi.com/portfolio/`（同仓库静态文件）。提交 `9427d60` 已推上 main，Pages 已部署。
+**改动**
+- `public/portfolio/`：从 `portfolio-v3` 复制来的成品站（index.html + assets + works，443 个文件约 85MB，纯静态，内部均为相对路径，子页用 `../assets/`，所以能放子目录）。
+- `src/ui/hero.js`、`src/ui/ending.js`：按钮配置支持外链写法 `{ "label": "...", "url": "..." }`（新窗口打开，不走站内路由）。
+- `src/ui/panel.js`：链接目标改为「凡不以 `#` 开头就新窗口打开」，兼容站外链接与站内静态子路径。
+- `content/site.json`：首屏 actions 与 ending.actions 各加一个「作品集 / 三维作品集」按钮，`url: "/portfolio/"`。（此时 site.json 仍是模板占位内容。）
+- `content/sections/04-projects.json`：新增 `portfolio` 项目卡（封面 `/portfolio/assets/covers/ecig-cover.jpg`），是占位之外第一个真实条目。
+**注意**
+- 内容里写的是绝对路径 `/portfolio/`，与当前 `VITE_BASE=/` 对应；以后若改回子路径部署需要同步改这些链接。
+- 作品集更新方式：覆盖 `public/portfolio/` 后 commit + push 即可。体积较大（85MB），但 push 约 20 秒、Pages 构建正常。
+- **待站主确认**：`content/` 其余部分仍是模板占位文案（「你的名字」、示例项目等），是否要按真实信息填写。
+
 ## 2026-12-14 网站绑定自己的域名 kequankiwi.com
 
 **起因**：站主有了自己的域名（腾讯云注册，解析在 DNSPod），要求放到自己的域名上。

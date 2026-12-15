@@ -1,8 +1,8 @@
 // 一键处理模型：npm run models
 // 1. 把 models-src/ 里的原始模型压缩后输出到 public/models/
 //    - 网格：meshopt 压缩（网站的 GLTFLoader 已支持解码）
-//    - 贴图：转 WebP，并限制尺寸（小型生物 512，其余 1024）
-//    - 减面：超过目标面数（TARGET_TRIS）30% 以上的自动减面
+//    - 贴图：转 WebP，并限制尺寸（SMALL 名单 512，LARGE 名单 2048，其余 1024，名单见下方）
+//    - 减面：超过目标面数（TARGET_TRIS）30% 以上的自动减面（KEEP_FULL 里的文件不减）
 //    - 修补：颜色贴图里 AI 没上色的纯灰区域，用周围颜色自动填满（scripts/repair-texture.mjs）
 //    models-src 里删掉的模型，public/models 里的压缩文件也会被移除
 // 2. 按文件名自动生成 public/models/models.json：
@@ -37,6 +37,10 @@ const TARGET_TRIS = {
 };
 const SIMPLIFY_SLACK = 1.3; // 只超出目标一点点（30% 以内）的不减，避免无谓的形状损失
 const SIMPLIFY_ERROR = 0.02; // 允许的形状误差（模型尺寸的比例），越大减得越狠
+// 不减面的文件（文件名，不带 .glb）：站主看过，这几个珊瑚减面后形状和贴图变差（2026-12-16 起先试用原始面数）。
+// 只管这几个文件，同一槽位以后新加的变体照常减面。代价是每帧多画三角面；
+// 以后觉得卡，从这里删掉名字、重新 npm run models 即可恢复减面
+const KEEP_FULL = new Set(['branchA', 'branchB_1', 'vase_1']);
 
 const kb = (file) => (statSync(file).size / 1024).toFixed(0);
 const slotOf = (name) => name.match(/^(.+?)(?:_(\d+))?$/);
@@ -67,7 +71,7 @@ for (const file of files) {
   const output = join(OUT, `${name}.glb`);
   const size = SMALL.has(slot) ? 512 : LARGE.has(slot) ? 2048 : 1024;
   const before = triangleCount(input);
-  const target = TARGET_TRIS[slot];
+  const target = KEEP_FULL.has(name) ? 0 : TARGET_TRIS[slot];
   const simplify = target && before > target * SIMPLIFY_SLACK
     ? ['--simplify', 'true', '--simplify-ratio', (target / before).toFixed(4), '--simplify-error', String(SIMPLIFY_ERROR)]
     : ['--simplify', 'false'];

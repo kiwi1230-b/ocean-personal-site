@@ -85,6 +85,9 @@
   transition: transform 0.2s, background 0.2s;
 }
 .gauge-stop.is-active .gauge-dot, .gauge-link:hover .gauge-dot { background: var(--accent-warm); border-color: var(--accent-warm); transform: scale(1.35); }
+/* 空站点（还没填内容的板块）：只有一个淡一些的点，没有名字、不能点 */
+.gauge-blank { display: block; padding: 8px; }
+.gauge-stop.is-empty:not(.is-active) .gauge-dot { opacity: 0.45; }
 
 /* —— 目录树 —— */
 .tree { list-style: none; }

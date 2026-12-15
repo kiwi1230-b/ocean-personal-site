@@ -60,7 +60,12 @@ export function createStations(sections, labelLayer, onOpen) {
 
   const halo = haloTexture();
   const items = sections.map((section, i) => {
-    const { group, glow } = createMarker(section.marker);
+    const { group, glow, faceCenter } = createMarker(section.marker);
+    // 漂流瓶这类横躺的物件：瓶口朝左摆，正对右侧站点旁边的路中间；放在左侧时转半圈，瓶口也朝向路中间
+    if (faceCenter && stationSpot(section, i).x < 0) {
+      group.userData.yaw = Math.PI; // markers.js 换上 3D 模型时保留这个朝向
+      group.rotation.y += Math.PI;
+    }
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: HALO_COLOR, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
     sprite.position.y = 0.9;
     sprite.scale.setScalar(HALO_SIZE);

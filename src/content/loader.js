@@ -35,16 +35,24 @@ export function renderBody(node) {
   return node.html;
 }
 
+// 板块有没有内容。只写了 id、title 的是"空站点"：照样占一段海底场景、在深度计上留一个点，
+// 但不放站点物件、不显示标题、不进目录；以后填了内容就自动变成正常站点
+function hasContent(s) {
+  return Boolean(s.body || s.file || s.links?.length || s.skills?.length || s.children.length);
+}
+
 export function loadContent() {
-  const sections = Object.keys(sectionFiles)
+  const allSections = Object.keys(sectionFiles)
     .sort()
     .map((file) => normalize(sectionFiles[file]))
     .filter((s) => s.id && s.title);
-  // 板块在旅程中的位置（distance）由 core/zones.js 的 buildZoneLayout 计算
+  allSections.forEach((s) => { s.empty = !hasContent(s); });
+  const sections = allSections.filter((s) => !s.empty);
+  // 板块在旅程中的位置（distance）由 core/zones.js 的 buildZoneLayout 计算（空站点也算一段）
 
   const byRoute = new Map();
   const walk = (node) => { byRoute.set(node.route, node); node.children.forEach(walk); };
   sections.forEach(walk);
 
-  return { site, sections, byRoute };
+  return { site, sections, allSections, byRoute };
 }

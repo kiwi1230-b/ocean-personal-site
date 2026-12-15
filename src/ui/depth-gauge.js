@@ -16,12 +16,19 @@ export function createDepthGauge(root, sections, { onSurface } = {}) {
   track.append(fill, marker);
 
   const stops = sections.map((s) => {
-    const stop = el('div', 'gauge-stop');
+    const stop = el('div', s.empty ? 'gauge-stop is-empty' : 'gauge-stop');
     stop.style.top = `${(s.distance / world.length) * 100}%`;
-    const link = el('a', 'gauge-link');
-    link.href = `#/${s.route}`;
-    link.append(el('span', 'gauge-name', s.title), el('span', 'gauge-dot'));
-    stop.append(link);
+    if (s.empty) {
+      // 空站点（还没填内容的板块）：只留一个点
+      const blank = el('span', 'gauge-blank');
+      blank.append(el('span', 'gauge-dot'));
+      stop.append(blank);
+    } else {
+      const link = el('a', 'gauge-link');
+      link.href = `#/${s.route}`;
+      link.append(el('span', 'gauge-name', s.title), el('span', 'gauge-dot'));
+      stop.append(link);
+    }
     track.append(stop);
     return { stop, section: s };
   });

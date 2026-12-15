@@ -1,4 +1,5 @@
-// 站点物件：漂流瓶、宝箱、木牌、巨蚌、发光灯。每个返回 { group, glow }，glow 为悬停时发光的材质
+// 站点物件：漂流瓶、宝箱、木牌、巨蚌、发光灯。每个返回 { group, glow }，glow 为悬停时发光的材质；
+// 横躺、一端要朝向路中间的物件（漂流瓶）再带 faceCenter: true，由 stations.js 按站点在左还是右调朝向
 // 在 content/sections/*.json 中用 "marker" 字段选择。漂流瓶、木牌有 3D 模型时，模型下载好后自动替换代码画的版本
 import * as THREE from 'three';
 import { patchMaterial } from '../core/material-patch.js';
@@ -7,7 +8,7 @@ import { onModelReady, instantiateModel, eachMaterial } from '../core/models.js'
 
 // 有 3D 模型的物件：槽位名 → 悬停时发光的颜色
 const MODEL_GLOW = { bottle: '#7ffcff', sign: '#ffe2a8' };
-const MODEL_GLOW_CINE = 0.3; // 电影感画面里模型发多少光（整块均匀发光会冲平贴图细节，所以比代码版本弱）
+const MODEL_GLOW_CINE = 0.15; // 电影感画面里模型发多少光（整块均匀发光会冲平贴图细节，所以比代码版本弱）
 
 const std = (key, params, selfLit = 0.1, opts = {}) => patchMaterial(new THREE.MeshStandardMaterial(params), { key, selfLit, ...opts });
 
@@ -32,7 +33,8 @@ function bottle() {
   inner.rotation.z = Math.PI / 2.4;
   inner.position.y = 0.3;
   g.add(inner);
-  return useModel('bottle', { group: g, glow: [glass.material] });
+  // 瓶口朝左（模型的朝向在 models.json 里用 rotateY 摆好），对着右侧站点旁边的路中间；左侧站点由 stations.js 转半圈
+  return useModel('bottle', { group: g, glow: [glass.material], faceCenter: true });
 }
 
 function chest() {
@@ -130,7 +132,7 @@ function useModel(type, marker) {
       o.userData.station = group.userData.station; // 指中模型 = 指中这个站点（stations.js 靠它判断）
     });
     group.children.filter((c) => !c.isSprite).forEach((c) => group.remove(c));
-    group.rotation.set(0, 0, 0);
+    group.rotation.set(0, group.userData.yaw || 0, 0); // yaw：stations.js 给左侧站点转的半圈，换上模型后保留
     group.add(object);
     glow.splice(0, glow.length, ...mats);
   });

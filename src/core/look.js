@@ -58,8 +58,8 @@ export const CINE = {
   stationSide: 3.8, // 横向位置（原来 4.2）
   stationScale: 1.45, // 大小（原来 1.3）
   stationFit: {}, // 个别物件单独摆，例如 { sign: { ahead: 13, scale: 1.3 } }
-  stationGlow: 0.6, // 自发光降到原来的多少
-  stationHalo: 0.45, // 周围那圈光晕降到原来的多少（暗背景下光晕特别显眼，会把物件糊成一团光）
+  stationGlow: 0.3, // 自发光降到原来的多少（0.6 时站主觉得太亮）
+  stationHalo: 0.3, // 周围那圈光晕降到原来的多少（暗背景下光晕特别显眼，会把物件糊成一团光）
 
   // —— 景深：对准前方最近的站点物件，其余虚掉 ——
   dofFocus: [9, 24], // 对焦距离的上下限

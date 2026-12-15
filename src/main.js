@@ -81,7 +81,7 @@ if (quality.shadows) {
 
 // —— 场景模块：每个模块返回 { object, update? } ——
 const content = loadContent();
-buildZoneLayout(content.sections); // 先算出各区域位置，地形和生物都依赖它
+buildZoneLayout(content.allSections); // 先算出各区域位置（空站点也占一段场景），地形和生物都依赖它
 document.title = content.site.title || document.title;
 const loader = createLoader();
 loadModels(); // 后台加载 public/models 里的模型：场景先用代码生成的版本显示，模型到了自动替换
@@ -137,7 +137,7 @@ const toSurface = () => {
 };
 const ending = createEnding(uiRoot, content.site.ending, { onSurface: toSurface, progress, pearlCount: pearlTexts.length });
 const diveLog = createDiveLog(uiRoot, { pearls: pearlTexts, sections: content.sections, progress, onReset: () => pearls.restore() });
-const gauge = createDepthGauge(uiRoot, content.sections, { onSurface: toSurface });
+const gauge = createDepthGauge(uiRoot, content.allSections, { onSurface: toSurface }); // 空站点在深度计上只留一个点
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
 const sound = createSound(uiRoot);

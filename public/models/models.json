@@ -18,7 +18,8 @@
   ],
   "bottle": [
     {
-      "file": "bottle.glb"
+      "file": "bottle.glb",
+      "rotateY": 180
     }
   ],
   "branchA": [

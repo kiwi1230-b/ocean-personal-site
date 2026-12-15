@@ -9,15 +9,29 @@ content/
   site.json            网站标题、你的名字、一句话介绍、首屏按钮
   sections/            每个文件 = 一个一级板块（沿途的一个"站点"）
     01-about.json      文件名开头的数字决定先后顺序（数字可以不连续）
-    04-projects.json
+    02-projects.json
+    03-skills.json     空站点（只写了 id 和 title，见下面「空站点」）
+    04-resume.json     空站点（简历现在放在「关于我」里）
+    05-blog.json       空站点
     06-contact.json
-  posts/               长文章（Markdown），需要时再建这个文件夹
+  posts/               长文章（Markdown）
+    resume.md          简历正文（「关于我」里的「简历」）
 ```
 
 ## 新增一个板块
 
 复制任意一个 `sections/*.json`，改文件名（如 `07-photos.json`）和内容即可，导航和沿途站点会自动出现。
-删除板块：直接删掉对应文件。
+删除板块：直接删掉对应文件。海底场景会少一段：没写 `zone` 的板块按顺序分配场景，所以少掉的是深海前的最后一段，后面的板块往前挪。只想先不放内容，就把它改成下面的「空站点」。
+
+## 空站点（场景先留着，内容以后再填）
+
+只写了 `id`、`title`（可以再加 `subtitle`、`marker`），没有 `body`、`file`、`links`、`skills`、`children` 的板块是空站点：
+
+- 海底照样有这一段场景，深度计上留一个淡一些的点；
+- 不放站点物件、不显示名字、不进目录，访客点不进去；
+- 以后往里面填了正文或子项，就自动变成正常站点。
+
+注意：`site.json` 里首屏或结尾的按钮如果 `route` 指向空站点，点了会没反应，要一起删掉或改掉。
 
 ## 字段说明
 
@@ -43,7 +57,7 @@ content/
 
 | 字段 | 说明 |
 |---|---|
-| `marker` | 海底的站点物件：`bottle` 漂流瓶 / `chest` 宝箱 / `sign` 木牌 / `shell` 贝壳 / `lantern` 发光灯 |
+| `marker` | 海底的站点物件：`bottle` 漂流瓶 / `chest` 宝箱 / `sign` 旧船舵路牌 / `shell` 贝壳 / `lantern` 发光灯 |
 | `filters` | `true` 时按子项的 `category` 显示筛选按钮 |
 | `zone` | 这个板块所在的海底场景：`sandbar` 阳光沙洲 / `meadow` 海草草甸（有沉船）/ `garden` 珊瑚花园 / `wall` 礁壁岩拱 / `kelp` 海带森林 / `abyss` 发光深海。不填则按顺序自动分配，最后一个板块默认是深海 |
 
@@ -54,7 +68,7 @@ content/
 | `name` / `tagline` | 首屏大字显示的名字和一句话介绍 |
 | `hint` | 首屏底部的滚动提示（电脑） |
 | `hintTouch` | 首屏底部的滑动提示（手机），不填默认"向上滑动，向下潜 ↑" |
-| `actions` | 首屏按钮：`[{ "label": "看项目", "route": "projects" }]`，`route` 填板块的 `id`；留空 `""` 表示"开始潜水"，游到第一个站点 |
+| `actions` | 首屏按钮：`[{ "label": "看项目", "route": "projects" }]`，`route` 填板块的 `id`；留空 `""` 表示"开始潜水"，游到第一个站点。站外或静态页面写 `url`：`{ "label": "作品集", "url": "/portfolio/index.html" }`，新窗口打开 |
 
 ## 珍珠小游戏（site.json 的 pearls）
 
@@ -79,3 +93,4 @@ content/
 
 - 图片：`public/images/`，引用写 `/images/文件名`
 - 简历 PDF 等：`public/files/`，引用写 `/files/文件名`
+- 放在 `public/` 里的小网站（如三维作品集 `public/portfolio/`）：链接要写到 `index.html`，如 `/portfolio/index.html`。只写到文件夹 `/portfolio/` 时线上能打开，本地预览却会打开成首页

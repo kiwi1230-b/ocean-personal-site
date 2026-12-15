@@ -120,10 +120,12 @@ export function modelGeometry(slot, variant = 0) {
   const mats = [];
   m.scene.traverse((o) => {
     if (!o.isMesh) return;
-    const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const g = o.geometry.clone();
     for (const key of Object.keys(g.attributes)) {
       if (!['position', 'normal', 'uv'].includes(key)) g.deleteAttribute(key); // 只保留通用属性，便于合并
+      else g.setAttribute(key, toFloat32(g.attributes[key]));
     }
+    g.applyMatrix4(o.matrixWorld); // 必须先转成 float 再变换，原因见 toFloat32
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     geos.push(g.index ? g.toNonIndexed() : g);
@@ -132,6 +134,21 @@ export function modelGeometry(slot, variant = 0) {
   if (!geos.length) return null;
   const geometry = mergeGeometries(geos, geos.length > 1);
   return { geometry, material: mats.length > 1 ? mats.map((x) => x.clone()) : mats[0].clone() };
+}
+
+/**
+ * 把顶点属性转成 Float32。meshopt 压缩后，坐标、法线、UV 存成归一化的 int16/int8，只能表示 -1～1。
+ * 直接对它 applyMatrix4，放大后超过 ±1 的坐标写回时会溢出、绕到另一头：
+ * 珊瑚高 1.6，上半截被甩到地下，拉出一片片竖直的面（2026-12-16 修复）
+ */
+function toFloat32(attr) {
+  if (attr.array instanceof Float32Array && !attr.isInterleavedBufferAttribute) return attr;
+  const n = attr.itemSize;
+  const out = new Float32Array(attr.count * n);
+  for (let i = 0; i < attr.count; i++) {
+    for (let k = 0; k < n; k++) out[i * n + k] = attr.getComponent(i, k); // getComponent 会还原归一化
+  }
+  return new THREE.BufferAttribute(out, n);
 }
 
 /** 克隆一份完整模型（带骨骼动画时用于海龟等少量生物），返回 { object, mixer } */

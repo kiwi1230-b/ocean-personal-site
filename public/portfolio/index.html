@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#111313"/>
+<title>柯权 / 3D Product Motion</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+:root{--void:#111313;--paper:#e7e5de;--acid:#d9ff27;--olive:#1f2a1f;--line:#e7e5de2b}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--void);color:var(--paper);font-family:Manrope,'Noto Sans SC',Arial,sans-serif}
+.portfolio{overflow:hidden}
+a{color:inherit;text-decoration:none}
+.label{font:10px 'DM Mono',monospace;letter-spacing:1.3px;text-transform:uppercase;margin:0;color:#bab9b2}
+/* ---------- HERO ---------- */
+.hero{height:100vh;min-height:730px;position:relative;padding:0 4.5vw;background:#101313}
+.hero header{height:84px;position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff22}
+.brand{font:700 16px Manrope;letter-spacing:-1px}
+.brand span{color:var(--acid);font-size:22px;vertical-align:-2px}
+.hero nav{display:flex;gap:31px;font:10px 'DM Mono';letter-spacing:.8px}
+.hero nav a{opacity:.76;transition:opacity .2s}
+.hero nav a:hover{opacity:1}
+.contact-button{border:1px solid #ffffff66;border-radius:100px;padding:10px 13px;font:10px 'DM Mono';letter-spacing:.5px}
+.contact-button b{color:var(--acid);font-size:14px;margin-left:9px}
+.hero-art{position:absolute;inset:0;overflow:hidden}
+.hero-grid{position:absolute;inset:0;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:76px 76px;opacity:.05}
+.orb{position:absolute;display:block;border-radius:50%;filter:blur(8px);mix-blend-mode:screen}
+.orb-a{width:60vw;height:60vw;right:-20vw;top:-36vw;background:radial-gradient(circle,#d7ff27 0%,#5bb544 18%,#1a1821 63%,transparent 70%)}
+.orb-b{width:48vw;height:48vw;left:-15vw;bottom:-36vw;background:radial-gradient(circle,#33493c 0%,#141a16 38%,transparent 70%)}
+.hero-grid-fine{position:absolute;inset:0;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:19px 19px;opacity:.035}
+.hero-scan{position:absolute;inset:0;background:linear-gradient(to bottom,transparent 0%,rgba(255,255,255,.012) 50%,transparent 100%);background-size:100% 6px;opacity:.6;pointer-events:none}
+.hero-deco{position:absolute;display:block;pointer-events:none}
+.hero-cross{width:26px;height:26px;opacity:.22}
+.hero-cross:before,.hero-cross:after{content:'';position:absolute;background:var(--acid)}
+.hero-cross:before{left:12px;top:0;width:2px;height:26px}
+.hero-cross:after{left:0;top:12px;width:26px;height:2px}
+.hero-ring{width:34px;height:34px;border:1.5px solid rgba(217,255,39,.24);border-radius:50%;box-shadow:0 0 18px rgba(217,255,39,.10),inset 0 0 12px rgba(217,255,39,.07)}
+.hero-dot{width:6px;height:6px;border-radius:50%;background:var(--acid);box-shadow:0 0 10px var(--acid),0 0 24px rgba(217,255,39,.35);opacity:.55}
+.hero-diamond{width:10px;height:10px;background:rgba(217,255,39,.18);transform:rotate(45deg);box-shadow:0 0 14px rgba(217,255,39,.16)}
+.hero-deco.a{left:18%;top:22%}
+.hero-deco.b{left:84%;top:18%}
+.hero-deco.c{left:72%;top:42%}
+.hero-deco.d{left:11%;top:58%}
+.hero-deco.e{left:63%;top:74%}
+.hero-deco.f{left:38%;top:36%}
+.hero-deco.g{left:89%;top:62%}
+.hero-deco.h{left:27%;top:78%}
+.hero-deco.i{left:52%;top:15%}
+.hero-deco.j{left:45%;top:65%}
+.hero-deco.k{left:76%;top:28%}
+.hero-deco.l{left:6%;top:36%}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-18px)}}
+@keyframes float2{0%,100%{transform:translateY(0)}50%{transform:translateY(12px)}}
+@keyframes pulse-ring{0%,100%{transform:scale(1);opacity:.28}50%{transform:scale(1.18);opacity:.45}}
+@keyframes spin-slow{0%{transform:rotate(0)}100%{transform:rotate(90deg)}}
+.hero-deco{animation:float 6s ease-in-out infinite}
+.hero-deco:nth-child(2n){animation:float2 7s ease-in-out infinite}
+.hero-deco:nth-child(3n){animation-duration:8s}
+.hero-deco:nth-child(4n){animation-delay:1.2s}
+.hero-deco:nth-child(5n){animation-delay:2.4s}
+.hero-ring{animation:pulse-ring 5s ease-in-out infinite}
+.hero-cross{animation:spin-slow 18s linear infinite}
+.hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;filter:saturate(.6) brightness(.5) contrast(1.05)}
+.hero-overlay{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(17,19,19,.55),rgba(17,19,19,.35) 50%,rgba(17,19,19,.82));z-index:1}
+.hero-grid{z-index:1}
+.hero-art .orb,.hero-art .hero-deco{z-index:1}
+.hero-copy{position:relative;z-index:2;margin:clamp(105px,15vh,160px) auto 0;max-width:1160px}
+.hero h1{font-size:clamp(58px,8.1vw,128px);line-height:.92;letter-spacing:-.095em;margin:25px 0 45px;font-weight:700}
+.hero h1 span{color:#fff}
+.hero h1 em{font-style:italic;color:var(--acid)}
+.statement h2 span,.contact h2 span{font-style:italic;color:var(--olive)}
+.hero-footer{display:flex;justify-content:space-between;align-items:flex-end;max-width:820px;font-size:13px;line-height:1.85;color:#d2d2cc}
+.discover{font:10px 'DM Mono';letter-spacing:.9px;border-bottom:1px solid #fff;padding-bottom:8px}
+.discover i{font-size:19px;color:var(--acid);font-style:normal;margin-left:16px}
+.hero-meta{position:absolute;z-index:2;bottom:26px;left:4.5vw;right:4.5vw;display:flex;justify-content:space-between;font:9px 'DM Mono';letter-spacing:1px;color:#adada8}
+/* ---------- SECTIONS ---------- */
+.section{padding:130px 8vw}
+.statement{background:var(--paper);color:#141616;position:relative}
+.statement .label{color:#60615b}
+.statement h2,.archive h2,.process h2,.about h2,.contact h2{font-size:clamp(38px,5vw,76px);letter-spacing:-.085em;line-height:1.06;margin:0}
+.statement h2{max-width:900px}
+.statement>p{font-size:14px;line-height:1.9;margin:38px 0 0;max-width:560px;color:#3e3f3a}
+.cases{background:#141616}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:78px}
+.section-head>p:last-child{font-size:13px;line-height:1.7;color:#bebeb7;margin:0;text-align:right}
+/* ---------- CASE CARDS (link to sub-pages) ---------- */
+.case-card{display:grid;grid-template-columns:49% 1fr;column-gap:7vw;padding:38px 0 75px;border-top:1px solid var(--line);position:relative;transition:border-color .3s}
+.case-card:hover{border-top-color:#d9ff2766}
+.case-image{grid-row:span 2;height:480px;position:relative;overflow:hidden;background:#222}
+.case-image img{width:100%;height:100%;object-fit:cover;transition:transform .7s ease}
+.case-card:hover .case-image img{transform:scale(1.04)}
+.case-copy{align-self:end}
+.case-copy h3{font-size:clamp(30px,3vw,48px);letter-spacing:-.07em;line-height:1.1;margin:18px 0 24px}
+.case-detail{font-size:13px;color:#bbbcb5;margin:0}
+.case-company{font:10px 'DM Mono';letter-spacing:1px;color:#8e8e87;text-transform:uppercase;margin-top:14px}
+.case-card dl{align-self:end;margin:0;border-top:1px solid var(--line)}
+.case-card dl>div{display:grid;grid-template-columns:70px 1fr;padding:13px 0;border-bottom:1px solid var(--line);font-size:12px}
+.case-card dt{color:#8e8e87}
+.case-card dd{margin:0}
+.case-enter{display:inline-block;margin-top:26px;font:10px 'DM Mono';letter-spacing:1.2px;color:var(--acid);border-bottom:1px solid #d9ff2766;padding-bottom:6px;transition:letter-spacing .3s}
+.case-card:hover .case-enter{letter-spacing:2.2px}
+/* ---------- ARCHIVE ---------- */
+.archive{background:#20201f}
+.archive-title{display:flex;justify-content:space-between;align-items:end;margin-bottom:65px}
+.archive h2 i,.process h2 i,.about h2 i{font-style:italic;color:var(--acid)}
+.archive-grid{display:grid;grid-template-columns:1.2fr .8fr .8fr;grid-template-rows:260px 260px;gap:15px}
+.archive-item{position:relative;overflow:hidden}
+.archive-item.tall{grid-row:span 2}
+.archive-item img{width:100%;height:100%;object-fit:cover;filter:saturate(.83);transition:filter .3s,transform .6s}
+.archive-item:hover img{filter:saturate(1.1);transform:scale(1.05)}
+.archive-item span{position:absolute;bottom:15px;left:16px;font:10px 'DM Mono';padding:6px 8px;background:#111313d9}
+.archive-note{padding:25px;background:var(--acid);color:#131313;display:flex;flex-direction:column}
+.archive-note b{font:82px/1 Manrope;letter-spacing:-7px}
+.archive-note p{font-size:18px;line-height:1.23;margin:20px 0}
+.archive-note span{margin-top:auto;font:10px 'DM Mono';line-height:1.5}
+.archive-note:hover{filter:brightness(1.05)}
+/* ---------- PROCESS ---------- */
+.process{background:var(--paper);color:#161716}
+.process .label{color:#656660}
+.process-title{display:grid;grid-template-columns:1fr .55fr;gap:9vw;align-items:end;margin:66px 0}
+.process-title p{font-size:13px;line-height:1.8;margin:0;color:#454640}
+.process ol{list-style:none;padding:0;margin:0;border-top:1px solid #181918}
+.process li{display:block;padding:28px 0;border-bottom:1px solid #181918}
+.process li>div{display:grid;grid-template-columns:1fr .8fr}
+.process h3{margin:0;font-size:27px;letter-spacing:-1.5px}
+.process li p{margin:0;font-size:13px;color:#4f504a;line-height:1.7}
+/* ---------- ABOUT ---------- */
+.about{background:#121414}
+.about-main-title{font-size:clamp(38px,5vw,76px);letter-spacing:-.085em;line-height:1.06;margin:0 0 52px}
+.about-main-title span{color:var(--acid);font-style:italic}
+.about-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:7vw}
+.about-content{font-size:15px;line-height:1.95;max-width:610px}
+.about-content>p{color:#c9c9c3;margin:0}
+.about-stats{display:flex;gap:42px;margin:44px 0 0}
+.about-stats b{font:44px/1 Manrope;letter-spacing:-2px;color:var(--acid)}
+.about-stats i{display:block;font:10px 'DM Mono';letter-spacing:1px;color:#9a9a94;font-style:normal;margin-top:8px}
+.timeline{border-top:1px solid var(--line)}
+.timeline>div{display:grid;grid-template-columns:120px 1fr;padding:17px 0;border-bottom:1px solid var(--line);font-size:12px}
+.timeline span{font:10px 'DM Mono';color:#aaa9a2}
+.timeline b{font-weight:600}
+.timeline small{grid-column:2;color:#9a9a94;margin-top:4px;font-size:11px}
+/* ---------- CONTACT ---------- */
+.contact{min-height:680px;background:var(--paper);color:#141313;display:flex;flex-direction:column}
+.contact .label{color:#656660}
+.contact h2{margin-top:55px}
+.contact h2 span{color:var(--olive)}
+.mail{font-size:clamp(23px,3vw,50px);font-weight:700;letter-spacing:-.065em;margin-top:75px;width:max-content;border-bottom:2px solid #161616;padding-bottom:8px}
+.mail i{font-style:normal;font-size:.7em;margin-left:22px}
+.contact-bottom{margin-top:auto;padding-top:80px;display:flex;justify-content:space-between;font:10px 'DM Mono';letter-spacing:.5px;color:#454640}
+.contact-bottom a{border-bottom:1px solid #454640}
+/* ---------- DECORATIVE ACCENTS ---------- */
+.section{position:relative}
+.section-corner{position:absolute;width:46px;height:46px;opacity:.22;pointer-events:none}
+.sc-tl{top:40px;left:40px;border-top:1px solid;border-left:1px solid}
+.sc-tr{top:40px;right:40px;border-top:1px solid;border-right:1px solid}
+.sc-bl{bottom:40px;left:40px;border-bottom:1px solid;border-left:1px solid}
+.sc-br{bottom:40px;right:40px;border-bottom:1px solid;border-right:1px solid}
+.section-vline{position:absolute;width:1px;height:140px;background:currentColor;opacity:.12;pointer-events:none}
+.section-hline{position:absolute;height:1px;width:140px;background:currentColor;opacity:.12;pointer-events:none}
+.section-float{position:absolute;width:8px;height:8px;background:currentColor;opacity:.16;pointer-events:none}
+.statement .section-corner,.process .section-corner{color:#141616}
+.cases .section-corner,.archive .section-corner,.about .section-corner,.contact .section-corner{color:var(--acid)}
+.statement .section-vline,.statement .section-hline,.statement .section-float{color:#141616}
+.process .section-vline,.process .section-hline,.process .section-float{color:#141616}
+.cases .section-vline,.cases .section-hline,.cases .section-float{color:var(--acid)}
+.archive .section-vline,.archive .section-hline,.archive .section-float{color:var(--acid)}
+.about .section-vline,.about .section-hline,.about .section-float{color:var(--acid)}
+.contact .section-corner,.contact .section-vline,.contact .section-hline,.contact .section-float{color:#141616}
+.cases::before,.archive::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(217,255,39,.035) 1px,transparent 1px);background-size:38px 38px;pointer-events:none}
+.process::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(20,22,22,.12) 1px,transparent 1px);background-size:34px 34px;pointer-events:none}
+.statement::before{content:'';position:absolute;right:-6vw;top:-6vw;width:32vw;height:32vw;border-radius:50%;background:radial-gradient(circle,rgba(31,42,31,.06) 0%,transparent 55%);pointer-events:none;filter:blur(40px)}
+.about::after{content:'';position:absolute;left:-8vw;bottom:-8vw;width:34vw;height:34vw;border-radius:50%;background:radial-gradient(circle,rgba(217,255,39,.06) 0%,transparent 55%);pointer-events:none;filter:blur(50px)}
+.contact::after{content:'';position:absolute;right:-10vw;top:-10vw;width:40vw;height:40vw;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.12) 0%,transparent 60%);pointer-events:none;filter:blur(40px)}
+/* ---------- TEXT REVEAL ---------- */
+.reveal-char{display:inline-block;opacity:0;transform:translateY(1.1em) rotateX(-80deg);transform-origin:center bottom;transition:opacity .5s cubic-bezier(.2,.8,.2,1),transform .5s cubic-bezier(.2,.8,.2,1)}
+.reveal-char.visible{opacity:1;transform:translateY(0) rotateX(0)}
+/* ---------- REDUCED MOTION ---------- */
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .hero-deco,.hero-ring,.hero-cross{animation:none}
+  .case-image img,.archive-item img{transition:none}
+  .case-card:hover .case-image img{transform:none}
+  .archive-item:hover img{transform:none}
+  .reveal-char{opacity:1;transform:none;transition:none}
+}
+/* ---------- MOBILE ---------- */
+@media(max-width:760px){
+.section-corner{width:28px;height:28px}.sc-tl{top:24px;left:24px}.sc-br{bottom:24px;right:24px}
+.hero{padding:0 24px;min-height:680px}
+.hero nav{display:none}
+.hero-video{display:none}
+.hero{background:#101313}
+.hero-copy{margin-top:130px}
+.hero h1{font-size:12.5vw;letter-spacing:-.06em}
+.hero-footer{display:block}
+.discover{display:inline-block;margin-top:26px}
+.hero-meta{left:24px;right:24px}
+.section{padding:78px 24px}
+.statement,.about-grid{display:block}
+.statement>p{margin-top:32px}
+.about-grid{margin-top:38px}
+.section-head{display:block;padding-bottom:44px}
+.section-head>p:last-child{text-align:left;margin-top:20px}
+.case-card{display:block;padding:28px 0 48px}
+.case-image{height:66vw}
+.case-copy{margin-top:24px}
+.case-card dl{margin-top:28px}
+.archive-title{display:block}
+.archive-grid{grid-template-columns:1fr 1fr;grid-template-rows:230px 160px auto}
+.archive-item.tall{grid-row:span 2}
+.archive-note{grid-column:1/3;grid-row:3;padding:22px 24px}
+.archive-note b{font:50px/1 Manrope;letter-spacing:-4px}
+.archive-note p{font-size:15px;margin:14px 0}
+.process-title{display:block;margin:38px 0}
+.process-title p{margin-top:30px}
+.process li>div{display:block}
+.process li p{margin-top:8px}
+.about-content{margin-top:0}
+.about-main-title{margin-bottom:32px}
+.timeline{margin-top:42px}
+.timeline>div{grid-template-columns:92px 1fr}
+.contact{min-height:580px}
+.contact-bottom{gap:17px;flex-wrap:wrap}
+.contact-bottom span:nth-child(2){display:none}
+.reveal-char{transform:translateY(.5em);transition-duration:.65s}
+.statement h2,.archive h2,.process h2,.about h2,.contact h2{font-size:30px;letter-spacing:-.05em;line-height:1.18}
+.section-vline,.section-hline,.section-float{display:none}
+.about-stats{flex-wrap:wrap;gap:26px 34px}
+.about-stats b{font-size:34px;letter-spacing:-1.5px}
+.process li{padding:22px 0}
+.mail{margin-top:52px}
+.hero-deco.d,.hero-deco.e,.hero-deco.h,.hero-deco.j{display:none}
+}
+</style>
+</head>
+<body>
+<main class="portfolio">
+
+  <section class="hero" id="top">
+    <header>
+      <a href="#top" class="brand">柯权<span>°</span>STUDIO</a>
+      <nav>
+        <a href="#cases">案例</a>
+        <a href="#archive">作品库</a>
+        <a href="#process">流程</a>
+        <a href="#about">关于我</a>
+      </nav>
+      <a href="#contact" class="contact-button">合作咨询 <b>↗</b></a>
+    </header>
+    <div class="hero-art">
+      <video class="hero-video" autoplay muted loop playsinline webkit-playsinline preload="auto">
+        <source src="assets/hero-bg-v13.mp4" type="video/mp4">
+      </video>
+      <div class="hero-overlay"></div>
+      <div class="hero-grid"></div>
+      <div class="hero-grid-fine"></div>
+      <div class="hero-scan"></div>
+      <span class="orb orb-a"></span>
+      <span class="orb orb-b"></span>
+      <span class="hero-deco hero-cross a"></span>
+      <span class="hero-deco hero-ring b"></span>
+      <span class="hero-deco hero-dot c"></span>
+      <span class="hero-deco hero-diamond d"></span>
+      <span class="hero-deco hero-cross e"></span>
+      <span class="hero-deco hero-dot f"></span>
+      <span class="hero-deco hero-ring g"></span>
+      <span class="hero-deco hero-diamond h"></span>
+      <span class="hero-deco hero-dot i"></span>
+      <span class="hero-deco hero-cross j"></span>
+      <span class="hero-deco hero-diamond k"></span>
+      <span class="hero-deco hero-ring l"></span>
+    </div>
+    <div class="hero-copy">
+      <p class="label">柯权 / 3D PRODUCT MOTION DESIGNER</p>
+      <h1><span>让产品</span><em>动起来，</em><br/>让卖点被看见。</h1>
+      <div class="hero-footer">
+        <p>把产品从概念变成看得见的视觉语言，<br/>让每一帧都服务于转化。</p>
+        <a href="#cases" class="discover">查看精选案例 <i>↓</i></a>
+      </div>
+    </div>
+    <aside class="hero-meta">
+      <span>7+ YEARS · 100+ PROJECTS</span>
+    </aside>
+  </section>
+
+  <section class="statement section">
+    <span class="section-corner sc-tl"></span>
+    <span class="section-corner sc-tr"></span>
+    <span class="section-corner sc-bl"></span>
+    <span class="section-corner sc-br"></span>
+    <span class="section-vline" style="right:18%;top:38%"></span>
+    <span class="section-hline" style="left:10%;top:30%"></span>
+    <span class="section-float" style="left:12%;top:16%"></span>
+    <span class="section-float" style="right:22%;bottom:24%"></span>
+    <span class="section-float" style="right:8%;top:55%"></span>
+    <h2>不只做出好看的画面，<br/>更让画面<span>解决问题。</span></h2>
+    <p>拥有 7 年产品视觉设计经验，长期服务电子烟、3C 数码与家具家纺品牌。我关心的不只是质感，还包括如何让用户快速理解产品、记住卖点，并愿意进一步了解它。</p>
+  </section>
+
+  <section class="cases section" id="cases">
+    <span class="section-corner sc-tl"></span>
+    <span class="section-corner sc-tr"></span>
+    <span class="section-corner sc-bl"></span>
+    <span class="section-corner sc-br"></span>
+    <span class="section-vline" style="left:9%;top:42%"></span>
+    <span class="section-hline" style="right:12%;top:35%"></span>
+    <span class="section-float" style="left:8%;top:60%"></span>
+    <span class="section-float" style="right:16%;top:20%"></span>
+    <span class="section-float" style="left:15%;bottom:22%"></span>
+    <div class="section-head">
+      <p class="label">FEATURED CASES</p>
+      <p>以项目成果，而不是工具清单，<br/>展示我的工作方式。点击进入完整作品库。</p>
+    </div>
+
+    <a class="case-card" href="works/ecig.html">
+      <div class="case-image"><img src="assets/covers/ecig-cover.jpg" alt="电子烟产品演示动画" loading="lazy" decoding="async"/></div>
+      <div class="case-copy">
+        <p class="label">E-CIGARETTE / PRODUCT MOTION</p>
+        <h3>让产品卖点，<br/>在 3 秒内被看懂。</h3>
+        <p class="case-detail">电子烟 · 产品演示动画</p>
+        <p class="case-company">禾晗科技有限公司 · 2023.09 - 2026.04</p>
+      </div>
+      <dl>
+        <div><dt>角色</dt><dd>创意 / 建模 / 动画 / 后期</dd></div>
+        <div><dt>核心</dt><dd>功能卖点拆解与镜头叙事</dd></div>
+        <div><dt>产出</dt><dd>34 支产品演示视频</dd></div>
+      </dl>
+      <span class="case-enter">进入作品库 ↗</span>
+    </a>
+
+    <a class="case-card" href="works/3c.html">
+      <div class="case-image"><img src="assets/covers/3c-cover.jpg" alt="3C 数码电商视觉" loading="lazy" decoding="async"/></div>
+      <div class="case-copy">
+        <p class="label">3C / E-COMMERCE VISUAL</p>
+        <h3>把功能参数，<br/>变成购买理由。</h3>
+        <p class="case-detail">3C 数码 · 亚马逊主图 A+ 与产品动画</p>
+        <p class="case-company">深圳市凯星辉科技有限公司 · 2022.07 - 2023.07</p>
+      </div>
+      <dl>
+        <div><dt>角色</dt><dd>产品渲染 / 场景搭建</dd></div>
+        <div><dt>核心</dt><dd>角度调节功能的可视化</dd></div>
+        <div><dt>产出</dt><dd>11 个项目 · 主图、A+ 与演示动画</dd></div>
+      </dl>
+      <span class="case-enter">进入作品库 ↗</span>
+    </a>
+
+    <a class="case-card" href="works/furniture.html">
+      <div class="case-image"><img src="assets/covers/furniture-cover.jpg" alt="家具产品渲染" loading="lazy" decoding="async"/></div>
+      <div class="case-copy">
+        <p class="label">HOME / PRODUCT RENDER</p>
+        <h3>让看不见的结构，<br/>成为值得信任的体验。</h3>
+        <p class="case-detail">家具家纺 · 亚马逊主图 A+</p>
+        <p class="case-company">广东能发亮有限公司 · 2020.10 - 2022.05</p>
+      </div>
+      <dl>
+        <div><dt>角色</dt><dd>产品精修 / 渲染 / 平面设计</dd></div>
+        <div><dt>核心</dt><dd>材料结构与舒适感传达</dd></div>
+        <div><dt>产出</dt><dd>12 个项目 · 主图与 A+ 页面</dd></div>
+      </dl>
+      <span class="case-enter">进入作品库 ↗</span>
+    </a>
+  </section>
+
+  <section class="archive section" id="archive">
+    <span class="section-corner sc-tl"></span>
+    <span class="section-corner sc-tr"></span>
+    <span class="section-corner sc-bl"></span>
+    <span class="section-corner sc-br"></span>
+    <span class="section-vline" style="left:12%;top:30%"></span>
+    <span class="section-hline" style="right:15%;top:28%"></span>
+    <span class="section-float" style="left:10%;top:55%"></span>
+    <span class="section-float" style="right:20%;top:16%"></span>
+    <span class="section-float" style="left:18%;bottom:18%"></span>
+    <span class="section-float" style="right:8%;top:48%"></span>
+    <div class="archive-title">
+      <h2>更多作品，<i>更多维度。</i></h2>
+    </div>
+    <div class="archive-grid">
+      <a class="archive-item tall" href="works/ecig.html"><img src="assets/thumbs/002.jpg" alt="电子烟产品动画画面" loading="lazy" decoding="async"/></a>
+      <a class="archive-item" href="works/3c.html"><img src="assets/works/3c/KC200/KC200-01.jpg" alt="3C 产品细节图" loading="lazy" decoding="async"/></a>
+      <a class="archive-item" href="works/furniture.html"><img src="assets/works/furniture/白金/1.jpg" alt="床垫材质图" loading="lazy" decoding="async"/></a>
+      <a class="archive-note" href="works/ecig.html">
+        <b>100+</b>
+        <p>三维视频与<br/>电商视觉项目</p>
+        <span>全部作品可在线查看</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="process section" id="process">
+    <span class="section-corner sc-tl"></span>
+    <span class="section-corner sc-tr"></span>
+    <span class="section-corner sc-bl"></span>
+    <span class="section-corner sc-br"></span>
+    <span class="section-vline" style="right:14%;top:34%"></span>
+    <span class="section-hline" style="left:9%;top:40%"></span>
+    <span class="section-float" style="left:7%;top:55%"></span>
+    <span class="section-float" style="right:18%;top:22%"></span>
+    <span class="section-float" style="left:16%;bottom:20%"></span>
+    <div class="process-title">
+      <h2>一个完整项目，<br/><i>这样发生。</i></h2>
+      <p>使用 C4D / 3ds Max / Octane / Redshift / V-Ray / KeyShot / AE / PR / PS 等工具，将不同产品的商业语言转化为统一的视觉体验。</p>
+    </div>
+    <ol>
+      <li><div><h3>卖点拆解</h3><p>理解产品、受众与渠道需求，确定视觉核心。</p></div></li>
+      <li><div><h3>分镜与预演</h3><p>用故事板建立节奏、视角和功能表达。</p></div></li>
+      <li><div><h3>三维制作</h3><p>建模优化、材质灯光、场景搭建与动画输出。</p></div></li>
+      <li><div><h3>后期交付</h3><p>调色、特效、剪辑与多尺寸成片输出。</p></div></li>
+    </ol>
+  </section>
+
+  <section class="about section" id="about">
+    <span class="section-corner sc-tl"></span>
+    <span class="section-corner sc-tr"></span>
+    <span class="section-corner sc-bl"></span>
+    <span class="section-corner sc-br"></span>
+    <span class="section-vline" style="left:9%;top:36%"></span>
+    <span class="section-hline" style="right:14%;top:42%"></span>
+    <span class="section-float" style="left:11%;top:50%"></span>
+    <span class="section-float" style="right:20%;top:26%"></span>
+    <span class="section-float" style="left:14%;bottom:24%"></span>
+    <span class="section-float" style="right:8%;top:58%"></span>
+    <p class="label">ABOUT ME</p>
+    <h2 class="about-main-title">三维视频设计师 / <span>产品</span></h2>
+    <div class="about-grid">
+      <div class="about-content">
+        <p>曾任职于禾晗科技、凯星辉科技与广东能发亮，独立完成产品动画、三维渲染、电商主图与 A+ 页面等项目。熟悉从创意到交付的全流程，作品一次通过率 90% 以上，也能在高频协作中稳定推进项目。</p>
+        <div class="about-stats">
+          <div><b>7+</b><i>YEARS EXPERIENCE</i></div>
+          <div><b>100+</b><i>PROJECTS DONE</i></div>
+          <div><b>90%+</b><i>PASS RATE</i></div>
+        </div>
+      </div>
+      <div class="timeline">
+        <div><span>2023 - 2026</span><b>禾晗科技有限公司（电子烟）</b><small>三维视频设计师 / 电子烟产品演示</small></div>
+        <div><span>2022 - 2023</span><b>深圳市凯星辉科技有限公司（3C）</b><small>三维视频设计师 / 3C 电商视觉</small></div>
+        <div><span>2020 - 2022</span><b>广东能发亮有限公司（床垫）</b><small>平面设计师 / 家具家纺主图与 A+</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact section" id="contact">
+    <span class="section-corner sc-tl"></span>
+    <span class="section-corner sc-tr"></span>
+    <span class="section-corner sc-bl"></span>
+    <span class="section-corner sc-br"></span>
+    <span class="section-vline" style="left:11%;top:36%"></span>
+    <span class="section-hline" style="right:10%;top:32%"></span>
+    <span class="section-float" style="left:9%;top:48%"></span>
+    <span class="section-float" style="right:18%;top:22%"></span>
+    <span class="section-float" style="left:15%;bottom:22%"></span>
+    <span class="section-float" style="right:8%;top:55%"></span>
+    <h2>有一个产品，<br/>值得被<span>更好地看见？</span></h2>
+    <a href="mailto:1742089066@qq.com" class="mail">1742089066@qq.com <i>↗</i></a>
+    <div class="contact-bottom">
+      <span>柯权 · 3D PRODUCT MOTION</span>
+      <span>深圳 / 可远程协作</span>
+      <a href="#top">返回顶部 ↑</a>
+    </div>
+  </section>
+
+</main>
+<script>
+(function(){
+  // 逐字错峰入场（保留 v12 调好的缓入缓出节奏；手机端整体放缓、更从容）
+  var isMobile=window.matchMedia&&window.matchMedia('(max-width:760px)').matches;
+  var reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduceMotion)return; // 用户偏好减少动效：静态呈现，不做逐字动画
+  var selectors='h2,h3,.label,.hero-footer p,.case-detail,.case-company,.case-enter,.statement>p,.section-head>p:last-child,.process-title p,.process li p,.about-content p,.timeline b,.timeline small,.timeline span,.archive-note p,.archive-note span,.about-stats i';
+  function wrapOnce(el){
+    if(el.closest('header')||el.closest('.hero')) return;
+    if(el.dataset.revealWrapped) return;
+    var hasOther=Array.prototype.some.call(el.childNodes,function(n){return n.nodeType===1&&n.tagName!=='BR'&&n.tagName!=='SPAN';});
+    if(hasOther) return;
+    var hasText=Array.prototype.some.call(el.childNodes,function(n){return n.nodeType===3&&n.textContent.trim();});
+    if(!hasText) return;
+    el.dataset.revealWrapped='1';
+    var out=[],idx=0;
+    Array.prototype.forEach.call(el.childNodes,function(n){
+      if(n.nodeType===3){
+        n.textContent.split('').forEach(function(c){
+          out.push('<span class="reveal-char" data-idx="'+(idx++)+'">'+(c===' '?'&nbsp;':c)+'</span>');
+        });
+      }else if(n.tagName==='BR'){out.push('<br>');}
+      else{out.push(n.outerHTML);}
+    });
+    el.innerHTML=out.join('');
+  }
+  function setVisible(el,visible){
+    var chars=el.querySelectorAll('.reveal-char');
+    if(visible){
+      var n=chars.length;
+      if(n===1){setTimeout(function(){chars[0].classList.add('visible');},0);return;}
+      var total=isMobile?Math.min(2200,Math.max(650,n*60)):Math.min(1400,Math.max(400,n*38));
+      var ease=function(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;};
+      chars.forEach(function(c,i){
+        var p=i/(n-1);
+        setTimeout(function(){c.classList.add('visible');},Math.round(total*ease(p)));
+      });
+    }else{
+      chars.forEach(function(c){c.classList.remove('visible');});
+    }
+  }
+  function init(){
+    document.querySelectorAll(selectors).forEach(wrapOnce);
+    if('IntersectionObserver' in window){
+      var io=new IntersectionObserver(function(entries){
+        entries.forEach(function(entry){setVisible(entry.target,entry.isIntersecting);});
+      },{threshold:isMobile?0.28:0.12,rootMargin:'0px 0px -8% 0px'});
+      document.querySelectorAll('[data-reveal-wrapped]').forEach(function(el){io.observe(el);});
+    }else{
+      document.querySelectorAll('[data-reveal-wrapped]').forEach(function(el){setVisible(el,true);});
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+</body>
+</html>

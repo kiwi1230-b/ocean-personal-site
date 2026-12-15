@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3C 数码动画 · 柯权作品集</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+:root{--bg:#0a0a0c;--bg-soft:#111118;--surface:#171720;--surface-2:#1e1e2a;--text:#f4f4f8;--text-dim:#9ca3af;--accent:#8b5cf6;--accent-glow:#a78bfa;--accent-dark:#6d28d9;--green:#10b981;--radius:18px;--mono:'DM Mono',monospace;--sans:'Manrope','Noto Sans SC',sans-serif;--serif:'Playfair Display','Noto Serif SC',serif;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden;-webkit-font-smoothing:antialiased;}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:var(--bg-soft)}
+::-webkit-scrollbar-thumb{background:var(--accent-dark);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:1.2rem 4vw;background:linear-gradient(to bottom,rgba(10,10,12,.9),transparent);backdrop-filter:blur(8px);}
+.nav-logo{font-family:var(--mono);font-weight:500;letter-spacing:.15em;font-size:.85rem;color:var(--text);}
+.nav-links{display:flex;gap:2.2rem;align-items:center;}
+.nav-links a{font-family:var(--mono);font-size:.78rem;letter-spacing:.08em;color:var(--text-dim);text-decoration:none;transition:color .25s;}
+.nav-links a:hover{color:var(--accent-glow)}
+.nav-cta{border:1px solid var(--accent);color:var(--accent);padding:.55rem 1.2rem;border-radius:999px;font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-decoration:none;transition:all .25s;}
+.nav-cta:hover{background:var(--accent);color:#fff}
+.nav-toggle{display:none;background:none;border:none;color:var(--text);font-size:1.5rem;cursor:pointer}
+@media(max-width:768px){.nav-links{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;background:rgba(10,10,12,.98);padding:1.5rem;gap:1.2rem}.nav-links.open{display:flex}.nav-toggle{display:block}}
+.section-label{display:flex;align-items:center;gap:.9rem;margin-bottom:1.2rem;font-family:var(--mono);font-size:.72rem;letter-spacing:.18em;color:var(--text-dim);text-transform:uppercase;}
+.section-label span{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.section-title{font-family:var(--sans);font-weight:800;font-size:clamp(2.2rem,5vw,4.2rem);letter-spacing:-.03em;margin-bottom:3.5rem;}
+.section-title em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--accent-glow)}
+.modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(10,10,12,.95);backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .35s;}
+.modal.show{opacity:1;pointer-events:auto}
+.modal-close{position:absolute;top:1.5rem;right:1.5rem;background:none;border:none;color:var(--text);cursor:pointer;z-index:2;}
+.modal-close svg{width:32px;height:32px}
+.modal-video-wrap{width:min(92vw,1200px);max-height:85vh;position:relative;}
+.modal video{width:100%;height:auto;max-height:85vh;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.modal-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-family:var(--mono);font-size:.85rem;}
+.lightbox-img{max-width:92vw;max-height:90vh;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.7);}
+footer{text-align:center;padding:2rem 4vw;background:var(--bg-soft);font-family:var(--mono);font-size:.7rem;color:var(--text-dim);letter-spacing:.08em;}
+.reveal-target{opacity:0;transform:translateY(24px);filter:blur(4px);transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1),filter .7s cubic-bezier(.2,.8,.2,1);}
+.reveal-target.visible{opacity:1;transform:translateY(0);filter:blur(0);}
+.reveal-char{display:inline-block;opacity:0;transform:translateY(1.1em) rotateX(-80deg);transform-origin:center bottom;transition:opacity .5s cubic-bezier(.2,.8,.2,1),transform .5s cubic-bezier(.2,.8,.2,1);}
+.reveal-char.visible{opacity:1;transform:translateY(0) rotateX(0);}
+.reveal-wrap{display:block;}
+
+.page-header{min-height:40vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(circle at 50% 30%,rgba(139,92,246,.1) 0%,transparent 60%),var(--bg-soft);padding:8rem 4vw 4rem;}
+.page-header h1{font-family:var(--sans);font-weight:800;font-size:clamp(2.4rem,6vw,4.5rem);margin-bottom:.8rem;}
+.page-header p{color:var(--text-dim);font-size:1.1rem;max-width:560px;}
+.back-link{display:inline-flex;align-items:center;gap:.5rem;color:var(--text-dim);text-decoration:none;font-family:var(--mono);font-size:.8rem;margin-bottom:1.5rem;transition:color .25s;}
+.back-link:hover{color:var(--accent-glow)}
+.page-content{max-width:1600px;margin:0 auto;padding:4rem 4vw 6rem;}
+.project-group{margin-bottom:4rem;}
+.project-label{font-family:var(--mono);font-size:.75rem;letter-spacing:.15em;color:var(--text-dim);text-transform:uppercase;margin-bottom:1.2rem;display:flex;align-items:center;gap:.7rem;}
+.project-label::before{content:'';width:20px;height:1px;background:var(--accent);}
+.masonry{columns:300px;column-gap:1.2rem;}
+.masonry-item{break-inside:avoid;margin-bottom:1.2rem;border-radius:12px;overflow:hidden;background:var(--surface);border:1px solid rgba(255,255,255,.06);cursor:pointer;transition:transform .35s,border-color .35s,box-shadow .35s;position:relative;}
+.masonry-item:hover{transform:translateY(-5px);border-color:var(--accent);box-shadow:0 14px 40px rgba(139,92,246,.2);}
+.masonry-item img{width:100%;height:auto;display:block;}
+.masonry-item .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,10,12,.35);opacity:0;transition:opacity .3s;}
+.masonry-item:hover .play{opacity:1}
+.masonry-item .play svg{width:48px;height:48px}
+.video-meta{position:absolute;bottom:0;left:0;right:0;padding:.6rem .9rem;background:linear-gradient(to top,rgba(10,10,12,.9),transparent);font-family:var(--mono);font-size:.62rem;letter-spacing:.06em;color:var(--text-dim);}
+@media(max-width:640px){{.masonry{{columns:160px;column-gap:.8rem}}}}
+</style>
+</head>
+<body>
+  <nav>
+    <a class="nav-logo" href="../index.html#hero">柯权</a>
+    <button class="nav-toggle" aria-label="menu" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+    <div class="nav-links">
+      <a href="../index.html#hero">主页</a>
+      <a href="../index.html#experience">工作经历</a>
+      <a href="../index.html#works">精选作品</a>
+      <a href="../index.html#capabilities">能力</a>
+      <a href="../index.html#contact">联系</a>
+      <a class="nav-cta" href="mailto:1742089066@qq.com"> 联系我 </a>
+    </div>
+  </nav>
+
+  <header class="page-header">
+    <a class="back-link" href="../index.html#works">← 返回精选作品</a>
+    <h1>3C 数码动画</h1>
+    <p>亚马逊主图 A+ 与产品演示动画，支架、平板、配件等品类</p>
+  </header>
+
+  <main class="page-content">
+    <div class="project-group">
+  <div class="project-label">CCT5</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 10.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 10.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 11.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 11.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 12.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 12.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 13.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 13.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 14.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 14.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 15.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 15.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 16.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 16.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 17.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 17.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 18.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 18.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 19.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 19.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 2.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 2.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 20.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 20.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 21.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 21.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 5.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 5.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 6.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 6.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 7.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 7.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 8.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 8.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/CCT5/CCT5 - 9.jpg')">
+  <img src="../assets/works/3c/CCT5/CCT5 - 9.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_CCT5_001.mp4')">
+  <img src="../assets/works/3c/CCT5/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">CCT5 · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">KA011</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 1.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 1.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 10.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 10.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 11.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 11.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 12.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 12.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 13.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 13.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 14.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 14.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 15.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 15.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 16.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 16.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 17.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 17.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 18.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 18.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 19.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 19.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 2.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 2.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 20.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 20.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 21.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 21.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 22.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 22.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 23.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 23.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 24.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 24.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 25.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 25.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 26.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 26.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 27.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 27.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 3.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 3.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 4.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 4.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 5.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 5.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 6.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 6.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 7.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 7.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 8.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 8.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KA011/KA011- 9.jpg')">
+  <img src="../assets/works/3c/KA011/KA011- 9.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">KC200</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-01.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-01.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-010.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-010.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-011.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-011.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-012.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-012.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-013.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-013.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-014.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-014.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-015.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-015.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-016.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-016.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-017.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-017.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-018.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-018.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-019.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-019.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-02.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-02.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-03.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-03.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-04.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-04.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-05.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-05.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-06.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-06.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-07.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-07.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-08.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-08.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC200/KC200-09.jpg')">
+  <img src="../assets/works/3c/KC200/KC200-09.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_KC200_001.mp4')">
+  <img src="../assets/works/3c/KC200/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">KC200 · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">KC400</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-01.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-01.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-010.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-010.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-011.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-011.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-012.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-012.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-013.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-013.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-014.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-014.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-015.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-015.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-016.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-016.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-017.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-017.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-018.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-018.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-02.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-02.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-03.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-03.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-04.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-04.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-05.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-05.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-06.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-06.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-08.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-08.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KC400/KC400-09.jpg')">
+  <img src="../assets/works/3c/KC400/KC400-09.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_KC400_001.mp4')">
+  <img src="../assets/works/3c/KC400/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">KC400 · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">KG310</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 10.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 10.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 11.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 11.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 12.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 12.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 13.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 13.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 14.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 14.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 15.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 15.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 16.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 16.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 17.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 17.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 18.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 18.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 19.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 19.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 2.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 2.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 20.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 20.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 3.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 3.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 4.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 4.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 5.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 5.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 6.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 6.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 7.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 7.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 8.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 8.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KG310/KG310- 9.jpg')">
+  <img src="../assets/works/3c/KG310/KG310- 9.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_KG310_001.mp4')">
+  <img src="../assets/works/3c/KG310/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">KG310 · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">KW200</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-00.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-00.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-01.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-01.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-010.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-010.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-011.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-011.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-012.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-012.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-014.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-014.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-015.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-015.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-016.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-016.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-017.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-017.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-018.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-018.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-019.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-019.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-020.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-020.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-021.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-021.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-03.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-03.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-04.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-04.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-05.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-05.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-06.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-06.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-07.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-07.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW200/KW200-08.jpg')">
+  <img src="../assets/works/3c/KW200/KW200-08.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_KW200_001.mp4')">
+  <img src="../assets/works/3c/KW200/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">KW200 · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">KW300</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-0.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-0.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-1.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-1.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-10.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-10.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-11.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-11.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-12.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-12.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-2.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-2.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-3.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-3.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-4.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-4.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-5.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-5.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-6.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-6.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-7.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-7.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW300/KW300-8.jpg')">
+  <img src="../assets/works/3c/KW300/KW300-8.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_KW300_001.mp4')">
+  <img src="../assets/works/3c/KW300/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">KW300 · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">KW400</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-01.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-01.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-010.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-010.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-011.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-011.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-012.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-012.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-013.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-013.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-014.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-014.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-02.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-02.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-03.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-03.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-04.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-04.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-05.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-05.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-06.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-06.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-07.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-07.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-08.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-08.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/KW400/KW400-09.jpg')">
+  <img src="../assets/works/3c/KW400/KW400-09.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_KW400_001.mp4')">
+  <img src="../assets/works/3c/KW400/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">KW400 · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">X3PRO</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-00.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-00.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-01.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-01.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-010.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-010.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-02.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-02.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-04.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-04.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-05.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-05.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-06.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-06.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-07.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-07.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-08.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-08.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/X3PRO/X3pro-09.jpg')">
+  <img src="../assets/works/3c/X3PRO/X3pro-09.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_X3PRO_001.mp4')">
+  <img src="../assets/works/3c/X3PRO/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">X3PRO · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">YW100A</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 1.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 1.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 10.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 10.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 11.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 11.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 12.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 12.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 13.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 13.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 14.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 14.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 15.png')">
+  <img src="../assets/works/3c/YW100A/YW100A- 15.png" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 2.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 2.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 3.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 3.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 4.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 4.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 5.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 5.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 6.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 6.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 7.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 7.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 8.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 8.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A/YW100A- 9.jpg')">
+  <img src="../assets/works/3c/YW100A/YW100A- 9.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/3c_YW100A_001.mp4')">
+  <img src="../assets/works/3c/YW100A/poster_001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">YW100A · Video 1</div>
+</div>
+  </div>
+</div>
+<div class="project-group">
+  <div class="project-label">YW100A2</div>
+  <div class="masonry">
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 1.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 1.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 10.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 10.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 11.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 11.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 12.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 12.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 13.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 13.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 14.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 14.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 15.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 15.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 16.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 16.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 17.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 17.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 18.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 18.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 19.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 19.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 2.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 2.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 20.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 20.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 21.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 21.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 22.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 22.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 23.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 23.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 24.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 24.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 25.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 25.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 26.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 26.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 27.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 27.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 28.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 28.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 29.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 29.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 3.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 3.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 30.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 30.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 31.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 31.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 32.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 32.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 33.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 33.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 34.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 34.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 35.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 35.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 4.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 4.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 5.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 5.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 6.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 6.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 7.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 7.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 8.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 8.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+<div class="masonry-item" onclick="openLightbox('../assets/works/3c/YW100A2/YW100A- 9.jpg')">
+  <img src="../assets/works/3c/YW100A2/YW100A- 9.jpg" alt="" loading="lazy" decoding="async">
+  
+  
+</div>
+  </div>
+</div>
+  </main>
+
+  <footer>© 2026 KEQUAN PORTFOLIO · BUILT WITH VIBECODING</footer>
+
+  
+<div class="modal" id="videoModal">
+  <button class="modal-close" onclick="closeModal()" aria-label="close">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+  </button>
+  <div class="modal-video-wrap">
+    <div class="modal-loading" id="modalLoading">加载中…</div>
+    <video id="modalVideo" controls playsinline webkit-playsinline preload="metadata"></video>
+  </div>
+</div>
+<div class="modal" id="lightboxModal">
+  <button class="modal-close" onclick="closeLightbox()" aria-label="close">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+  </button>
+  <img id="lightboxImg" class="lightbox-img" src="" alt="" decoding="async">
+</div>
+
+
+  <script>
+    
+const modal=document.getElementById('videoModal');
+const video=document.getElementById('modalVideo');
+const loading=document.getElementById('modalLoading');
+const lbModal=document.getElementById('lightboxModal');
+const lbImg=document.getElementById('lightboxImg');
+function openVideo(src){
+  loading.style.display='flex'; loading.textContent='加载中…';
+  video.removeAttribute('src'); video.load();
+  modal.classList.add('show'); document.body.style.overflow='hidden';
+  video.src=src; video.load();
+  const canplay=()=>{loading.style.display='none'; video.play().catch(()=>{});};
+  video.addEventListener('canplay',canplay,{once:true});
+  video.addEventListener('error',()=>{loading.textContent='播放失败，请稍后再试';},{once:true});
+}
+function closeModal(){
+  modal.classList.remove('show'); video.pause(); video.removeAttribute('src'); video.load();
+  document.body.style.overflow=''; loading.style.display='flex'; loading.textContent='加载中…';
+}
+function openLightbox(src){lbImg.src=src; lbModal.classList.add('show'); document.body.style.overflow='hidden';}
+function closeLightbox(){lbModal.classList.remove('show'); lbImg.src=''; document.body.style.overflow='';}
+modal.addEventListener('click',(e)=>{if(e.target===modal)closeModal()});
+lbModal.addEventListener('click',(e)=>{if(e.target===lbModal)closeLightbox()});
+document.addEventListener('keydown',(e)=>{if(e.key==='Escape'){closeModal();closeLightbox();}});
+function initTextReveal(){
+  const selectors='h1,h2,h3,.hero-pretitle,.hero-subtitle,.hero-role,.exp-greeting,.exp-bio,.stat-num,.stat-label,.tl-date,.tl-company,.tl-position,.tl-desc,.cap-num,.cap-title,.cap-desc,.contact-title,.contact-sub,.work-card-title,.work-card-desc,.work-card-tag,.work-card-company,.project-label,.page-header p,.back-link,.profile-name,.profile-title,.profile-btn,.strip-label,.strip-hint,.strip-meta,.video-meta';
+  const wrapOnce=(el)=>{
+    if(el.closest('nav') || el.closest('footer')) return;
+    if(el.dataset.revealWrapped) return;
+    if(el.querySelector(':scope > *') && Array.from(el.childNodes).some(n=>n.nodeType===1 && !(n.tagName==='BR' || n.tagName==='SPAN'))) return;
+    el.dataset.revealWrapped='1';
+    const text=el.textContent;
+    if(!text.trim()) return;
+    const chars=text.split('').map((c,i)=>`<span class="reveal-char" data-idx="${i}">${c===' '?'&nbsp;':c}</span>`).join('');
+    el.innerHTML=chars;
+    el.classList.add('reveal-wrap');
+  };
+  const setVisible=(el, visible)=>{
+    const chars=el.querySelectorAll('.reveal-char');
+    if(visible){
+      const n=chars.length;
+      if(n===1){ setTimeout(()=>chars[0].classList.add('visible'),0); return; }
+      // 总展开时长随字数自适应：短文案舒展、长文案压缩封顶（0.4s ~ 1.4s）
+      const total=Math.min(1400, Math.max(400, n*38));
+      // easeInOutQuad：开头慢(缓入) -> 中间快 -> 结尾慢(缓出)
+      const ease=t=> t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+      chars.forEach((c,i)=>{
+        const p=i/(n-1);
+        setTimeout(()=>c.classList.add('visible'), Math.round(total*ease(p)));
+      });
+    } else {
+      chars.forEach(c=>c.classList.remove('visible'));
+    }
+  };
+  document.querySelectorAll(selectors).forEach(wrapOnce);
+  if('IntersectionObserver' in window){
+    const io=new IntersectionObserver((entries)=>{
+      entries.forEach(entry=>{
+        if(entry.isIntersecting) setVisible(entry.target, true);
+        else setVisible(entry.target, false);
+      });
+    },{threshold:0.12,rootMargin:'0px 0px -8% 0px'});
+    document.querySelectorAll('.reveal-wrap').forEach(el=>io.observe(el));
+  } else {
+    document.querySelectorAll('.reveal-wrap').forEach(el=>setVisible(el,true));
+  }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initTextReveal);else initTextReveal();
+
+  </script>
+</body>
+</html>

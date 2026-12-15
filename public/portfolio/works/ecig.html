@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>电子烟产品动画 · 柯权作品集</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+:root{--bg:#0a0a0c;--bg-soft:#111118;--surface:#171720;--surface-2:#1e1e2a;--text:#f4f4f8;--text-dim:#9ca3af;--accent:#8b5cf6;--accent-glow:#a78bfa;--accent-dark:#6d28d9;--green:#10b981;--radius:18px;--mono:'DM Mono',monospace;--sans:'Manrope','Noto Sans SC',sans-serif;--serif:'Playfair Display','Noto Serif SC',serif;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden;-webkit-font-smoothing:antialiased;}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:var(--bg-soft)}
+::-webkit-scrollbar-thumb{background:var(--accent-dark);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:1.2rem 4vw;background:linear-gradient(to bottom,rgba(10,10,12,.9),transparent);backdrop-filter:blur(8px);}
+.nav-logo{font-family:var(--mono);font-weight:500;letter-spacing:.15em;font-size:.85rem;color:var(--text);}
+.nav-links{display:flex;gap:2.2rem;align-items:center;}
+.nav-links a{font-family:var(--mono);font-size:.78rem;letter-spacing:.08em;color:var(--text-dim);text-decoration:none;transition:color .25s;}
+.nav-links a:hover{color:var(--accent-glow)}
+.nav-cta{border:1px solid var(--accent);color:var(--accent);padding:.55rem 1.2rem;border-radius:999px;font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-decoration:none;transition:all .25s;}
+.nav-cta:hover{background:var(--accent);color:#fff}
+.nav-toggle{display:none;background:none;border:none;color:var(--text);font-size:1.5rem;cursor:pointer}
+@media(max-width:768px){.nav-links{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;background:rgba(10,10,12,.98);padding:1.5rem;gap:1.2rem}.nav-links.open{display:flex}.nav-toggle{display:block}}
+.section-label{display:flex;align-items:center;gap:.9rem;margin-bottom:1.2rem;font-family:var(--mono);font-size:.72rem;letter-spacing:.18em;color:var(--text-dim);text-transform:uppercase;}
+.section-label span{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.section-title{font-family:var(--sans);font-weight:800;font-size:clamp(2.2rem,5vw,4.2rem);letter-spacing:-.03em;margin-bottom:3.5rem;}
+.section-title em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--accent-glow)}
+.modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(10,10,12,.95);backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .35s;}
+.modal.show{opacity:1;pointer-events:auto}
+.modal-close{position:absolute;top:1.5rem;right:1.5rem;background:none;border:none;color:var(--text);cursor:pointer;z-index:2;}
+.modal-close svg{width:32px;height:32px}
+.modal-video-wrap{width:min(92vw,1200px);max-height:85vh;position:relative;}
+.modal video{width:100%;height:auto;max-height:85vh;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.modal-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-family:var(--mono);font-size:.85rem;}
+.lightbox-img{max-width:92vw;max-height:90vh;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.7);}
+footer{text-align:center;padding:2rem 4vw;background:var(--bg-soft);font-family:var(--mono);font-size:.7rem;color:var(--text-dim);letter-spacing:.08em;}
+.reveal-target{opacity:0;transform:translateY(24px);filter:blur(4px);transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1),filter .7s cubic-bezier(.2,.8,.2,1);}
+.reveal-target.visible{opacity:1;transform:translateY(0);filter:blur(0);}
+.reveal-char{display:inline-block;opacity:0;transform:translateY(1.1em) rotateX(-80deg);transform-origin:center bottom;transition:opacity .5s cubic-bezier(.2,.8,.2,1),transform .5s cubic-bezier(.2,.8,.2,1);}
+.reveal-char.visible{opacity:1;transform:translateY(0) rotateX(0);}
+.reveal-wrap{display:block;}
+
+.page-header{min-height:40vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(circle at 50% 30%,rgba(139,92,246,.1) 0%,transparent 60%),var(--bg-soft);padding:8rem 4vw 4rem;}
+.page-header h1{font-family:var(--sans);font-weight:800;font-size:clamp(2.4rem,6vw,4.5rem);margin-bottom:.8rem;}
+.page-header p{color:var(--text-dim);font-size:1.1rem;max-width:560px;}
+.back-link{display:inline-flex;align-items:center;gap:.5rem;color:var(--text-dim);text-decoration:none;font-family:var(--mono);font-size:.8rem;margin-bottom:1.5rem;transition:color .25s;}
+.back-link:hover{color:var(--accent-glow)}
+.page-content{max-width:1600px;margin:0 auto;padding:4rem 4vw 6rem;}
+.project-group{margin-bottom:4rem;}
+.project-label{font-family:var(--mono);font-size:.75rem;letter-spacing:.15em;color:var(--text-dim);text-transform:uppercase;margin-bottom:1.2rem;display:flex;align-items:center;gap:.7rem;}
+.project-label::before{content:'';width:20px;height:1px;background:var(--accent);}
+.masonry{columns:300px;column-gap:1.2rem;}
+.masonry-item{break-inside:avoid;margin-bottom:1.2rem;border-radius:12px;overflow:hidden;background:var(--surface);border:1px solid rgba(255,255,255,.06);cursor:pointer;transition:transform .35s,border-color .35s,box-shadow .35s;position:relative;}
+.masonry-item:hover{transform:translateY(-5px);border-color:var(--accent);box-shadow:0 14px 40px rgba(139,92,246,.2);}
+.masonry-item img{width:100%;height:auto;display:block;}
+.masonry-item .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,10,12,.35);opacity:0;transition:opacity .3s;}
+.masonry-item:hover .play{opacity:1}
+.masonry-item .play svg{width:48px;height:48px}
+.video-meta{position:absolute;bottom:0;left:0;right:0;padding:.6rem .9rem;background:linear-gradient(to top,rgba(10,10,12,.9),transparent);font-family:var(--mono);font-size:.62rem;letter-spacing:.06em;color:var(--text-dim);}
+@media(max-width:640px){{.masonry{{columns:160px;column-gap:.8rem}}}}
+</style>
+</head>
+<body>
+  <nav>
+    <a class="nav-logo" href="../index.html#hero">柯权</a>
+    <button class="nav-toggle" aria-label="menu" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+    <div class="nav-links">
+      <a href="../index.html#hero">主页</a>
+      <a href="../index.html#experience">工作经历</a>
+      <a href="../index.html#works">精选作品</a>
+      <a href="../index.html#capabilities">能力</a>
+      <a href="../index.html#contact">联系</a>
+      <a class="nav-cta" href="mailto:1742089066@qq.com"> 联系我 </a>
+    </div>
+  </nav>
+
+  <header class="page-header">
+    <a class="back-link" href="../index.html#works">← 返回精选作品</a>
+    <h1>电子烟产品动画</h1>
+    <p>100+ 三维产品演示视频，覆盖外观、结构、烟雾、口感等卖点</p>
+  </header>
+
+  <main class="page-content">
+    <div class="masonry">
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/001.mp4')">
+  <img src="../assets/thumbs/001.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.001 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/002.mp4')">
+  <img src="../assets/thumbs/002.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.002 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/003.mp4')">
+  <img src="../assets/thumbs/003.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.003 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/004.mp4')">
+  <img src="../assets/thumbs/004.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.004 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/005.mp4')">
+  <img src="../assets/thumbs/005.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.005 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/006.mp4')">
+  <img src="../assets/thumbs/006.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.006 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/007.mp4')">
+  <img src="../assets/thumbs/007.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.007 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/008.mp4')">
+  <img src="../assets/thumbs/008.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.008 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/009.mp4')">
+  <img src="../assets/thumbs/009.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.009 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/010.mp4')">
+  <img src="../assets/thumbs/010.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.010 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/011.mp4')">
+  <img src="../assets/thumbs/011.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.011 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/012.mp4')">
+  <img src="../assets/thumbs/012.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.012 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/013.mp4')">
+  <img src="../assets/thumbs/013.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.013 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/014.mp4')">
+  <img src="../assets/thumbs/014.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.014 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/015.mp4')">
+  <img src="../assets/thumbs/015.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.015 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/016.mp4')">
+  <img src="../assets/thumbs/016.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.016 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/017.mp4')">
+  <img src="../assets/thumbs/017.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.017 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/018.mp4')">
+  <img src="../assets/thumbs/018.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.018 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/019.mp4')">
+  <img src="../assets/thumbs/019.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.019 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/020.mp4')">
+  <img src="../assets/thumbs/020.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.020 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/021.mp4')">
+  <img src="../assets/thumbs/021.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.021 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/022.mp4')">
+  <img src="../assets/thumbs/022.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.022 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/023.mp4')">
+  <img src="../assets/thumbs/023.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.023 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/024.mp4')">
+  <img src="../assets/thumbs/024.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.024 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/025.mp4')">
+  <img src="../assets/thumbs/025.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.025 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/026.mp4')">
+  <img src="../assets/thumbs/026.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.026 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/027.mp4')">
+  <img src="../assets/thumbs/027.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.027 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/028.mp4')">
+  <img src="../assets/thumbs/028.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.028 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/029.mp4')">
+  <img src="../assets/thumbs/029.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.029 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/030.mp4')">
+  <img src="../assets/thumbs/030.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.030 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/031.mp4')">
+  <img src="../assets/thumbs/031.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.031 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/032.mp4')">
+  <img src="../assets/thumbs/032.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.032 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/033.mp4')">
+  <img src="../assets/thumbs/033.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.033 · E-CIGARETTE</div>
+</div>
+<div class="masonry-item" onclick="openVideo('https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com/videos/034.mp4')">
+  <img src="../assets/thumbs/034.jpg" alt="" loading="lazy" decoding="async">
+  <div class="play"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="1.5" fill="rgba(0,0,0,.35)"/><polygon points="20,16 20,32 34,24" fill="white"/></svg></div>
+  <div class="video-meta">NO.034 · E-CIGARETTE</div>
+</div>
+</div>
+  </main>
+
+  <footer>© 2026 KEQUAN PORTFOLIO · BUILT WITH VIBECODING</footer>
+
+  
+<div class="modal" id="videoModal">
+  <button class="modal-close" onclick="closeModal()" aria-label="close">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+  </button>
+  <div class="modal-video-wrap">
+    <div class="modal-loading" id="modalLoading">加载中…</div>
+    <video id="modalVideo" controls playsinline webkit-playsinline preload="metadata"></video>
+  </div>
+</div>
+<div class="modal" id="lightboxModal">
+  <button class="modal-close" onclick="closeLightbox()" aria-label="close">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+  </button>
+  <img id="lightboxImg" class="lightbox-img" src="" alt="" decoding="async">
+</div>
+
+
+  <script>
+    
+const modal=document.getElementById('videoModal');
+const video=document.getElementById('modalVideo');
+const loading=document.getElementById('modalLoading');
+const lbModal=document.getElementById('lightboxModal');
+const lbImg=document.getElementById('lightboxImg');
+function openVideo(src){
+  loading.style.display='flex'; loading.textContent='加载中…';
+  video.removeAttribute('src'); video.load();
+  modal.classList.add('show'); document.body.style.overflow='hidden';
+  video.src=src; video.load();
+  const canplay=()=>{loading.style.display='none'; video.play().catch(()=>{});};
+  video.addEventListener('canplay',canplay,{once:true});
+  video.addEventListener('error',()=>{loading.textContent='播放失败，请稍后再试';},{once:true});
+}
+function closeModal(){
+  modal.classList.remove('show'); video.pause(); video.removeAttribute('src'); video.load();
+  document.body.style.overflow=''; loading.style.display='flex'; loading.textContent='加载中…';
+}
+function openLightbox(src){lbImg.src=src; lbModal.classList.add('show'); document.body.style.overflow='hidden';}
+function closeLightbox(){lbModal.classList.remove('show'); lbImg.src=''; document.body.style.overflow='';}
+modal.addEventListener('click',(e)=>{if(e.target===modal)closeModal()});
+lbModal.addEventListener('click',(e)=>{if(e.target===lbModal)closeLightbox()});
+document.addEventListener('keydown',(e)=>{if(e.key==='Escape'){closeModal();closeLightbox();}});
+function initTextReveal(){
+  const selectors='h1,h2,h3,.hero-pretitle,.hero-subtitle,.hero-role,.exp-greeting,.exp-bio,.stat-num,.stat-label,.tl-date,.tl-company,.tl-position,.tl-desc,.cap-num,.cap-title,.cap-desc,.contact-title,.contact-sub,.work-card-title,.work-card-desc,.work-card-tag,.work-card-company,.project-label,.page-header p,.back-link,.profile-name,.profile-title,.profile-btn,.strip-label,.strip-hint,.strip-meta,.video-meta';
+  const wrapOnce=(el)=>{
+    if(el.closest('nav') || el.closest('footer')) return;
+    if(el.dataset.revealWrapped) return;
+    if(el.querySelector(':scope > *') && Array.from(el.childNodes).some(n=>n.nodeType===1 && !(n.tagName==='BR' || n.tagName==='SPAN'))) return;
+    el.dataset.revealWrapped='1';
+    const text=el.textContent;
+    if(!text.trim()) return;
+    const chars=text.split('').map((c,i)=>`<span class="reveal-char" data-idx="${i}">${c===' '?'&nbsp;':c}</span>`).join('');
+    el.innerHTML=chars;
+    el.classList.add('reveal-wrap');
+  };
+  const setVisible=(el, visible)=>{
+    const chars=el.querySelectorAll('.reveal-char');
+    if(visible){
+      const n=chars.length;
+      if(n===1){ setTimeout(()=>chars[0].classList.add('visible'),0); return; }
+      // 总展开时长随字数自适应：短文案舒展、长文案压缩封顶（0.4s ~ 1.4s）
+      const total=Math.min(1400, Math.max(400, n*38));
+      // easeInOutQuad：开头慢(缓入) -> 中间快 -> 结尾慢(缓出)
+      const ease=t=> t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+      chars.forEach((c,i)=>{
+        const p=i/(n-1);
+        setTimeout(()=>c.classList.add('visible'), Math.round(total*ease(p)));
+      });
+    } else {
+      chars.forEach(c=>c.classList.remove('visible'));
+    }
+  };
+  document.querySelectorAll(selectors).forEach(wrapOnce);
+  if('IntersectionObserver' in window){
+    const io=new IntersectionObserver((entries)=>{
+      entries.forEach(entry=>{
+        if(entry.isIntersecting) setVisible(entry.target, true);
+        else setVisible(entry.target, false);
+      });
+    },{threshold:0.12,rootMargin:'0px 0px -8% 0px'});
+    document.querySelectorAll('.reveal-wrap').forEach(el=>io.observe(el));
+  } else {
+    document.querySelectorAll('.reveal-wrap').forEach(el=>setVisible(el,true));
+  }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initTextReveal);else initTextReveal();
+
+  </script>
+</body>
+</html>

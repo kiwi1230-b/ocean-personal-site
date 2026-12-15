@@ -121,7 +121,7 @@ export function createPanel(root, { onClose }) {
       node.links.forEach((l) => {
         const a = el('a', 'btn', l.label);
         a.href = l.url;
-        if (/^https?:/.test(l.url)) { a.target = '_blank'; a.rel = 'noopener'; }
+        if (!l.url.startsWith('#')) { a.target = '_blank'; a.rel = 'noopener'; }
         links.append(a);
       });
       body.append(links);

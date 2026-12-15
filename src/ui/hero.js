@@ -9,6 +9,15 @@ export function createHero(root, site, { onDive }) {
 
   const actions = el('div', 'hero-actions');
   (site.actions || []).forEach((a) => {
+    // 带 url 的是外链（比如作品集）：新窗口打开，不走站内路由
+    if (a.url) {
+      const btn = el('a', 'hero-btn', a.label);
+      btn.href = a.url;
+      btn.target = '_blank';
+      btn.rel = 'noopener';
+      actions.append(btn);
+      return;
+    }
     // route 为空表示"开始潜水"：游到第一个站点
     const btn = el('a', a.route ? 'hero-btn' : 'hero-btn is-primary', a.label);
     btn.href = a.route ? `#/${a.route}` : '#/';

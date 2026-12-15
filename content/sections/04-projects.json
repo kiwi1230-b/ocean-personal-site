@@ -7,6 +7,17 @@
   "body": "可以按分类筛选。",
   "children": [
     {
+      "id": "portfolio",
+      "title": "三维作品集",
+      "category": "设计",
+      "date": "2026",
+      "summary": "电子烟 · 3C · 家具 三维产品动画与静态作品站",
+      "tags": ["C4D", "Octane", "Redshift", "AE"],
+      "cover": "/portfolio/assets/covers/ecig-cover.jpg",
+      "links": [{ "label": "打开作品集 ↗", "url": "/portfolio/" }],
+      "body": "独立完成的商业项目合集，按行业分成三个板块：电子烟（禾晗科技）、3C（凯星辉科技）、家具（广东能发亮）。\n\n- 全流程：脚本分镜 → 建模 → 材质灯光 → 动力学 → 渲染 → 合成\n- 七年三维产品动画经验，独立交付 100+ 项目"
+    },
+    {
       "id": "project-ai-1",
       "title": "AI 项目示例",
       "category": "AI",

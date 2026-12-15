@@ -13,6 +13,14 @@ export function createEnding(root, ending, { onSurface, progress, pearlCount = 0
   if (ending.text) box.append(el('p', 'ending-text', ending.text));
   const actions = el('div', 'hero-actions');
   (ending.actions || []).forEach((a) => {
+    if (a.url) {
+      const btn = el('a', 'hero-btn', a.label);
+      btn.href = a.url;
+      btn.target = '_blank';
+      btn.rel = 'noopener';
+      actions.append(btn);
+      return;
+    }
     // route 为空表示"回到水面"：回到旅程起点
     const btn = el('a', a.route ? 'hero-btn' : 'hero-btn is-primary', a.label);
     btn.href = a.route ? `#/${a.route}` : '#/';

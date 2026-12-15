@@ -12,6 +12,7 @@ export function createDiveLog(root, { pearls, sections, progress, onReset }) {
   const toast = el('div', 'log-toast');
   toast.setAttribute('role', 'status');
   root.append(button, sheet, toast);
+  if (!pearls.length) button.style.display = 'none'; // site.json 没写珍珠（不要这个小游戏）：不显示日志入口，免得出现"珍珠 0 / 0"
 
   const render = () => {
     const got = progress.count('pearls');

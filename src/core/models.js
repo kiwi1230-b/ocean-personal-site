@@ -40,6 +40,9 @@ export const MODEL_SLOTS = {
   kelp: { axis: 'y', size: 1, anchor: 'bottom' },
   // 地标
   shipwreck: { axis: 'z', size: 10, anchor: 'bottom' },
+  // 站点物件（scene/markers.js；尺寸与代码生成版本一致）
+  bottle: { axis: 'x', size: 1.6, anchor: 'bottom' }, // 躺在沙上的漂流瓶，按长度定尺寸
+  sign: { axis: 'y', size: 2.3, anchor: 'bottom' }, // 旧船舵路牌，按高度定尺寸
 };
 
 const loaded = new Map(); // 槽位名 → [{ scene, animations }, ...]（每个变体一项）

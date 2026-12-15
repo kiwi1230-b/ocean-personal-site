@@ -1,4 +1,9 @@
 {
+  "anemone": [
+    {
+      "file": "anemone_1.glb"
+    }
+  ],
   "anthias": [
     {
       "file": "anthias.glb",
@@ -9,6 +14,11 @@
     {
       "file": "blueTang.glb",
       "rotateY": -90
+    }
+  ],
+  "bottle": [
+    {
+      "file": "bottle.glb"
     }
   ],
   "branchA": [
@@ -82,6 +92,11 @@
   "shrimp": [
     {
       "file": "shrimp.glb"
+    }
+  ],
+  "sign": [
+    {
+      "file": "sign.glb"
     }
   ],
   "starfish": [

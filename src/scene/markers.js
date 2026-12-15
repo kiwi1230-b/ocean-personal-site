@@ -1,8 +1,13 @@
 // 站点物件：漂流瓶、宝箱、木牌、巨蚌、发光灯。每个返回 { group, glow }，glow 为悬停时发光的材质
-// 在 content/sections/*.json 中用 "marker" 字段选择
+// 在 content/sections/*.json 中用 "marker" 字段选择。漂流瓶、木牌有 3D 模型时，模型下载好后自动替换代码画的版本
 import * as THREE from 'three';
 import { patchMaterial } from '../core/material-patch.js';
 import { LOOK_ON } from '../core/look.js';
+import { onModelReady, instantiateModel, eachMaterial } from '../core/models.js';
+
+// 有 3D 模型的物件：槽位名 → 悬停时发光的颜色
+const MODEL_GLOW = { bottle: '#7ffcff', sign: '#ffe2a8' };
+const MODEL_GLOW_CINE = 0.3; // 电影感画面里模型发多少光（整块均匀发光会冲平贴图细节，所以比代码版本弱）
 
 const std = (key, params, selfLit = 0.1, opts = {}) => patchMaterial(new THREE.MeshStandardMaterial(params), { key, selfLit, ...opts });
 
@@ -27,7 +32,7 @@ function bottle() {
   inner.rotation.z = Math.PI / 2.4;
   inner.position.y = 0.3;
   g.add(inner);
-  return { group: g, glow: [glass.material] };
+  return useModel('bottle', { group: g, glow: [glass.material] });
 }
 
 function chest() {
@@ -61,7 +66,7 @@ function sign() {
   board.rotation.z = -0.08;
   g.add(post, board);
   g.rotation.y = -0.4;
-  return { group: g, glow: [wood] };
+  return useModel('sign', { group: g, glow: [wood] });
 }
 
 function clam() {
@@ -101,6 +106,35 @@ function lantern() {
   light.position.copy(orb.position);
   g.add(stalk, orb, light);
   return { group: g, glow: [stalkMat] };
+}
+
+/**
+ * 模型可用时：去掉代码画的部分（留下 stations.js 加的光晕），换上模型。
+ * glow 数组原地换成模型材质，悬停发光照旧；模型朝向在 public/models/models.json 里用 rotateY 调
+ */
+function useModel(type, marker) {
+  onModelReady(type, () => {
+    const { group, glow } = marker;
+    const { object } = instantiateModel(type);
+    const mats = [];
+    object.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = eachMaterial(o.material, (m, i) => {
+        const mat = patchMaterial(m.clone(), { key: `marker-${type}-${i}`, selfLit: 0.12 });
+        mat.emissive.set(MODEL_GLOW[type]);
+        mat.emissiveIntensity = 0;
+        mat.userData.glowCine = MODEL_GLOW_CINE;
+        mats.push(mat);
+        return mat;
+      });
+      o.userData.station = group.userData.station; // 指中模型 = 指中这个站点（stations.js 靠它判断）
+    });
+    group.children.filter((c) => !c.isSprite).forEach((c) => group.remove(c));
+    group.rotation.set(0, 0, 0);
+    group.add(object);
+    glow.splice(0, glow.length, ...mats);
+  });
+  return marker;
 }
 
 export const MARKERS = { bottle, chest, sign, shell: clam, lantern };

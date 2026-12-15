@@ -1,10 +1,8 @@
 {
   "id": "projects",
   "title": "项目",
-  "subtitle": "AI · 设计 · 交叉",
-  "marker": "chest",
-  "filters": true,
-  "body": "可以按分类筛选。",
+  "subtitle": "设计 × AI",
+  "marker": "sign",
   "children": [
     {
       "id": "portfolio",
@@ -12,42 +10,39 @@
       "category": "设计",
       "date": "2026",
       "summary": "电子烟 · 3C · 家具 三维产品动画与静态作品站",
-      "tags": ["C4D", "Octane", "Redshift", "AE"],
+      "tags": [
+        "C4D",
+        "Octane",
+        "Redshift",
+        "AE"
+      ],
       "cover": "/portfolio/assets/covers/ecig-cover.jpg",
-      "links": [{ "label": "打开作品集 ↗", "url": "/portfolio/" }],
+      "links": [
+        {
+          "label": "打开作品集 ↗",
+          "url": "/portfolio/"
+        }
+      ],
       "body": "独立完成的商业项目合集，按行业分成三个板块：电子烟（禾晗科技）、3C（凯星辉科技）、家具（广东能发亮）。\n\n- 全流程：脚本分镜 → 建模 → 材质灯光 → 动力学 → 渲染 → 合成\n- 七年三维产品动画经验，独立交付 100+ 项目"
     },
     {
-      "id": "project-ai-1",
-      "title": "AI 项目示例",
-      "category": "AI",
-      "date": "2026",
-      "summary": "一句话说明这个项目解决了什么问题",
-      "tags": ["Python", "LLM"],
-      "cover": "",
-      "links": [{ "label": "GitHub", "url": "https://github.com/" }],
-      "body": "## 背景\n……\n\n## 我做了什么\n……\n\n## 结果\n……",
-      "children": [
-        { "id": "process", "title": "实现过程", "body": "详细的过程记录……" }
-      ]
-    },
-    {
-      "id": "project-design-1",
-      "title": "设计项目示例",
-      "category": "设计",
-      "date": "2024",
-      "summary": "品牌视觉 / UI 设计",
-      "tags": ["Figma", "品牌"],
-      "body": "放作品图：`![说明](/images/xxx.jpg)`（图片放到 `public/images/`）。"
-    },
-    {
-      "id": "project-cross-1",
-      "title": "设计 × AI 示例",
+      "id": "ocean-site",
+      "title": "浅海 · 3D 个人网站",
       "category": "交叉",
-      "date": "2025",
-      "summary": "用 AI 辅助的设计工作流",
-      "tags": ["AIGC", "工作流"],
-      "body": "……"
+      "date": "2026",
+      "summary": "就是你正在游的这片海：滚动滚轮在 3D 浅海里往前游，沿途看到我的内容",
+      "tags": [
+        "Three.js",
+        "AI 协作",
+        "三维"
+      ],
+      "body": "## 是什么\n一个写实风格的 3D 浅海网站。访客滚动滚轮，就在海里往前游；沿途的漂流瓶、路牌、发光灯是一个个内容站点，终点进入深海。\n\n## 我做了什么\n- 定方向和画面：场景、镜头、光线，以及每个模型用不用、怎么摆\n- 用 AI 生图 + Tripo 做海洋生物和物件的 3D 模型\n- 和 AI 编程助手协作，把想法做成能在浏览器里跑的网站\n\n## 用到的工具\nThree.js · Vite · Blender · Tripo · 豆包 / 即梦 · Claude Code · Codex",
+      "links": [
+        {
+          "label": "源代码",
+          "url": "https://github.com/kiwi1230-b/ocean-personal-site"
+        }
+      ]
     }
   ]
 }

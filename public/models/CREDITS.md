@@ -2,8 +2,10 @@
 
 | 文件 | 来源 | 制作方式 | 协议 / 授权 |
 |---|---|---|---|
+| `anemone_1.glb`（原始模型位于 `models-src/`） | 站主提供的参考图 | Codex 在 Blender 5.3 原创建模、绘制渐变贴图；未使用第三方模型 | 模型由本项目原创；参考图由站主提供 |
 | `parrotfish.glb` `branchB_1.glb` `fan_1.glb` `vase_1.glb` `table_1.glb` `starfish.glb` `shrimp.glb` `grass_2.glb` `grass_3.glb` `kelp_2.glb` `kelp_3.glb` | Codex（Blender 5.3） | 参考图由 OpenAI imagegen 生成，在 Blender 里原创建模，没有使用第三方模型；压缩时自动减面（海扇 48 万→约 8000 面，海星 10.5 万→约 1500 面） | 参考图适用 OpenAI 服务条款；各自 `models-src/*-work/CREDITS.md` 有详细说明 |
 | `clownfish.glb` | 站主制作 | 即梦（Seedream 5.5）生成参考图 → Tripo 图片生成 3D | Tripo 生成，仅供个人学习、非商用（见文末） |
+| `bottle.glb` `sign.glb` | 站主制作 | 漂流瓶：AI 生图 → Tripo；旧船舵路牌：即梦生成参考图 → Tripo；压缩时自动减面（约 5 万 → 8000 / 12000 面） | Tripo 生成，仅供个人学习、非商用（见文末） |
 | `grass_1.glb` | 站主制作 | 豆包生成参考图 → Tripo 图片生成 3D；压缩时自动减面 10474 → 1496 | Tripo 生成，仅供个人学习、非商用（见文末） |
 | `blueTang.glb` `yellowTang.glb` `butterfly.glb` `anthias.glb` `chromis.glb` | 站主制作 | AI 生图 → Tripo；压缩时自动减面、修补灰色贴图 | Tripo 生成，仅供个人学习、非商用（见文末） |
 | `turtle.glb` `manta.glb` `crab.glb` `branchA.glb` `kelp_1.glb` `shipwreck.glb` | 站主制作 | AI 生图 → Tripo；压缩时自动减面、修补灰色贴图 | Tripo 生成，仅供个人学习、非商用（见文末） |

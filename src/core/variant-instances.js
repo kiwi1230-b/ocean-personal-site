@@ -10,7 +10,7 @@ const _c = new THREE.Color();
 export class VariantInstances extends THREE.Group {
   /**
    * @param {number} count 实例数量
-   * @param {object} opts  { castShadow, receiveShadow, dynamic（每帧都动）}
+   * @param {object} opts  { castShadow, receiveShadow, dynamic（每帧都动）, skipHidden（缩放为 0 的实例不交给显卡；只用于没有自定义每实例属性的物体）}
    */
   constructor(count, opts = {}) {
     super();
@@ -56,12 +56,13 @@ export class VariantInstances extends THREE.Group {
   setAttribute(name, array, size = 1) {
     this.attributes[name] = { array, size };
     this.#applyAttribute(name, array, size);
+    if (this.opts.skipHidden) this.sync(); // 有了每实例属性就不再跳过隐藏实例（见 sync），立即按原顺序重排
   }
 
   #applyAttribute(name, array, size) {
     const k = this.parts.length;
     this.parts.forEach((mesh, v) => {
-      const local = new Float32Array(mesh.count * size);
+      const local = new Float32Array(mesh.instanceMatrix.count * size); // 按容量分配：跳过隐藏实例后 mesh.count 会变小
       for (let i = v, j = 0; i < this.count; i += k, j++) local.set(array.subarray(i * size, i * size + size), j * size);
       mesh.geometry.setAttribute(name, new THREE.InstancedBufferAttribute(local, size));
     });
@@ -70,15 +71,26 @@ export class VariantInstances extends THREE.Group {
   /** 把 CPU 端的矩阵与颜色写到各个网格；静态物体（bounds = true）同时重算视锥剔除范围 */
   sync(bounds = !this.opts.dynamic) {
     const k = this.parts.length;
+    const skip = this.opts.skipHidden && !Object.keys(this.attributes).length; // 跳过实例会打乱每实例属性的对应，有属性时不跳
     this.parts.forEach((mesh, v) => {
-      for (let i = v, j = 0; i < this.count; i += k, j++) {
+      let j = 0;
+      for (let i = v; i < this.count; i += k) {
+        if (skip && this.#isHidden(i)) continue; // 缩放为 0 的实例画不出东西，但顶点照样要算，直接不交给显卡
         mesh.instanceMatrix.array.set(this.matrices.subarray(i * 16, i * 16 + 16), j * 16);
         if (this.colors) mesh.setColorAt(j, _c.fromArray(this.colors, i * 3));
+        j++;
       }
+      mesh.count = j; // 实际写入的实例数（跳过隐藏实例时少于容量）
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       if (bounds) mesh.computeBoundingSphere();
     });
+  }
+
+  /** 实例 i 是否被缩放为 0（矩阵左上 3×3 全为 0，见 hideInstance） */
+  #isHidden(i) {
+    const m = this.matrices, o = i * 16;
+    return !(m[o] || m[o + 1] || m[o + 2] || m[o + 4] || m[o + 5] || m[o + 6] || m[o + 8] || m[o + 9] || m[o + 10]);
   }
 
   /** 把所有实例颜色设为白色（模型自带贴图颜色时用） */

@@ -108,6 +108,7 @@ function createPlantInstances(kind, quality, rand, corals) {
   const inst = variantInstances(kind, {
     count: blades.length,
     receiveShadow: false,
+    skipHidden: true, // 模型版本只在部分叶片位置放模型，其余位置缩放为 0，不交给显卡
     geometry: bladeGeometry,
     material: () => new THREE.MeshStandardMaterial({ roughness: 0.75 }),
     patch: (m, key, isModel) => {

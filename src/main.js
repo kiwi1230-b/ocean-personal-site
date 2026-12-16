@@ -14,7 +14,7 @@ import { createReef } from './scene/reef.js';
 import { createAbyssGlow } from './scene/abyss-glow.js';
 import { createFinale } from './scene/finale.js';
 import { createPlants } from './scene/plants.js';
-import { createProps } from './scene/props.js';
+import { createProps, propFootprints } from './scene/props.js';
 import { buildZoneLayout } from './core/zones.js';
 import { createHero } from './ui/hero.js';
 import { createEnding } from './ui/ending.js';
@@ -88,7 +88,7 @@ loadModels(); // 后台加载 public/models 里的模型：场景先用代码生
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'), (section) => router.go(section));
-const reef = createReef(quality, content.sections);
+const reef = createReef(quality, content.sections, propFootprints()); // 珊瑚、海草、小生物避开沉船和岩拱脚
 // 小游戏：沿途的珍珠（每颗对应 site.json 里 pearls 的一句话）、会陪游的海龟、追气泡的鱼群
 const progress = createProgress();
 const pearlTexts = content.site.pearls || [];
@@ -99,9 +99,9 @@ const modules = [
   water,
   createSeabed(quality),
   reef,
-  createPlants(quality, reef.corals), // 珊瑚旁边会额外长出海草丛
+  createPlants(quality, reef.corals, reef.blocked), // 珊瑚旁边会额外长出海草丛；海草不从珊瑚、礁石、地标和站点物件里长出来
   createProps(),
-  createCritters(quality),
+  createCritters(quality, reef.blocked), // 海星、螃蟹避开珊瑚、礁石、地标和站点物件
   createGodRays(quality),
   createParticles(quality),
   fishSchools,
@@ -109,7 +109,7 @@ const modules = [
   pearls,
   createMantas(2),
   createJellyfish(quality.tier === 'low' ? 8 : 16),
-  createAbyssGlow(quality),
+  createAbyssGlow(quality, reef.blocked), // 发光海笔不从礁石里长出来
   createFinale(quality),
   bubbles,
   stations,

@@ -11,6 +11,10 @@ import { createRandom } from '../core/random.js';
 const CRAB_FLEE_RADIUS = 1.2; // 受惊范围
 const CRAB_FLEE_SPEED = 5; // 逃跑时速度是平时的几倍
 const CRAB_FLEE_TIME = 1.2; // 逃跑持续几秒
+// —— 避开珊瑚和礁石 ——
+const STAR_ROOM = 0.35; // 海星占地半径
+const CRAB_ROOM = 0.4; // 螃蟹占地半径：往前一步会进珊瑚或礁石就掉头
+const SPOT_TRIES = 6; // 找空地最多试几次
 const _crabPos = new THREE.Vector3();
 const _away = new THREE.Vector3();
 
@@ -63,16 +67,24 @@ const CRAB_LEGS = /* glsl */ `
   if (abs(position.z) > 0.3) transformed.y += sin(uTime * 14.0 + ip.x * 3.0 + position.x * 20.0) * 0.03;
 `;
 
-export function createCritters(quality) {
+/** @param {Function} blocked (x, z, r) => 该位置是否被珊瑚、礁石、地标或站点物件占住（来自 reef.js） */
+export function createCritters(quality, blocked = () => false) {
   const rand = createRandom(606);
   const group = new THREE.Group();
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
-  // —— 海星（静态，按区域密度分布）——
+  // —— 海星（静态，按区域密度分布，避开珊瑚和礁石；试几次都找不到空地就少放一只）——
   const starList = [];
   forEachZoneCount(quality.starfish, 'starfish', (zone, count) => {
-    for (let i = 0; i < count; i++) starList.push({ x: rand.sign() * rand.range(1, 20), z: randomZ(zone, rand) });
+    for (let i = 0; i < count; i++) {
+      for (let t = 0; t < SPOT_TRIES; t++) {
+        const x = rand.sign() * rand.range(1, 20), z = randomZ(zone, rand);
+        if (blocked(x, z, STAR_ROOM)) continue;
+        starList.push({ x, z });
+        break;
+      }
+    }
   });
   const stars = variantInstances('starfish', {
     count: starList.length,
@@ -113,11 +125,15 @@ export function createCritters(quality) {
   group.add(crabs);
 
   const placeCrab = (c, camZ, initial) => {
-    c.z = camZ - (initial ? rand.range(6, 70) : rand.range(50, 80));
-    c.x = rand.sign() * rand.range(1, 8);
+    let free = false;
+    for (let t = 0; t < SPOT_TRIES && !free; t++) { // 出生点避开珊瑚和礁石
+      c.z = camZ - (initial ? rand.range(6, 70) : rand.range(50, 80));
+      c.x = rand.sign() * rand.range(1, 8);
+      free = !blocked(c.x, c.z, CRAB_ROOM);
+    }
     c.yaw = rand() * Math.PI * 2;
     c.timer = rand.range(1, 3);
-    c.hidden = !zoneAt(-c.z).crabs; // 只在有螃蟹的区域出现
+    c.hidden = !free || !zoneAt(-c.z).crabs; // 只在有螃蟹的区域出现；找不到空地这一轮也不出现
   };
 
   return {
@@ -142,9 +158,10 @@ export function createCritters(quality) {
           c.timer = rand.range(0.8, 2.5);
         }
         const step = c.dir * 0.5 * (c.flee > 0 ? CRAB_FLEE_SPEED : 1) * dt;
-        // 螃蟹横着走：沿自身 z 轴移动
-        c.x += Math.sin(c.yaw) * step;
-        c.z += Math.cos(c.yaw) * step;
+        // 螃蟹横着走：沿自身 z 轴移动；前面是珊瑚或礁石就掉头
+        const nx = c.x + Math.sin(c.yaw) * step, nz = c.z + Math.cos(c.yaw) * step;
+        if (step && blocked(nx, nz, CRAB_ROOM)) c.dir = -c.dir;
+        else { c.x = nx; c.z = nz; }
         const jitter = c.dir ? Math.abs(Math.sin(ctx.time * 16 + i)) * 0.02 : 0;
         dummy.position.set(c.x, groundHeight(c.x, c.z) + jitter, c.z);
         dummy.rotation.set(0, c.yaw, 0);

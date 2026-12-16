@@ -11,6 +11,9 @@ const PENS = { high: 260, medium: 160, low: 90 }; // 每个深海区域的发光
 const PEN_CLUMP = [5, 14]; // 每丛几株
 const PEN_X = [2.5, 26]; // 离中线距离
 const PEN_HEIGHT = [0.5, 2.2]; // 高度
+const PEN_SPREAD = 1.5; // 丛的半径
+const PEN_ROOM = 0.1; // 根部的占地半径：不从礁石里长出来
+const PEN_TRIES = 40; // 连续这么多丛都没长出一株（挤满了）就不再找，防止一直循环
 const PLANKTON = { high: 1600, medium: 1000, low: 500 }; // 发光浮游生物数量
 const PLANKTON_BOX = 40; // 浮游生物在镜头周围多大的范围内循环
 const COLORS = ['#5ff6ff', '#4d8bff', '#b06bff', '#6bffb8', '#ff6bd5'];
@@ -30,16 +33,24 @@ function penGeometry() {
   return geo;
 }
 
-function createPens(quality, rand) {
+function createPens(quality, rand, blocked) {
   const zones = world.zones.filter((z) => z.light < DARK_ZONE);
   const perZone = PENS[quality.tier] ?? PENS.medium;
   const list = [];
   zones.forEach((zone) => {
-    while (list.length < perZone * (zones.indexOf(zone) + 1)) {
+    let miss = 0; // 连续几丛没长出来
+    while (list.length < perZone * (zones.indexOf(zone) + 1) && miss < PEN_TRIES) {
+      miss++;
       const cx = rand.sign() * rand.range(PEN_X[0], PEN_X[1]);
       const cz = -rand.range(zone.start, zone.to);
+      if (blocked(cx, cz)) continue; // 丛的中心落在礁石里：换个地方
       const color = rand.pick(COLORS);
-      for (let k = rand.int(PEN_CLUMP[0], PEN_CLUMP[1]); k > 0; k--) list.push({ x: cx + rand.range(-1.5, 1.5), z: cz + rand.range(-1.5, 1.5), color });
+      for (let k = rand.int(PEN_CLUMP[0], PEN_CLUMP[1]); k > 0; k--) {
+        const x = cx + rand.range(-PEN_SPREAD, PEN_SPREAD), z = cz + rand.range(-PEN_SPREAD, PEN_SPREAD);
+        if (blocked(x, z, PEN_ROOM)) continue; // 落在礁石里的这株不长
+        list.push({ x, z, color });
+        miss = 0;
+      }
     }
   });
   if (!list.length) return null;
@@ -149,10 +160,11 @@ function createPlankton(quality, rand) {
   return { points, uCam };
 }
 
-export function createAbyssGlow(quality) {
+/** @param {Function} blocked (x, z, r) => 该位置是否被礁石、珊瑚、地标或站点物件占住（来自 reef.js），海笔不从里面长出来 */
+export function createAbyssGlow(quality, blocked = () => false) {
   const rand = createRandom(4242);
   const group = new THREE.Group();
-  const pens = createPens(quality, rand);
+  const pens = createPens(quality, rand, blocked);
   if (pens) group.add(pens);
   const { points, uCam } = createPlankton(quality, rand);
   group.add(points);

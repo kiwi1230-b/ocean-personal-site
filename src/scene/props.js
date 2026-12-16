@@ -10,7 +10,19 @@ import { swapGroupWhenReady } from '../core/models.js';
 const SHIP_OFFSET = 36; // 沉船放在区域起点后多远（镜头停靠点右前方）
 const SHIP_X = 11; // 沉船横向位置（右侧，避开左侧的站点物件）
 const SHIP_SCALE = 1.7; // 沉船整体放大倍数（要比鱼大得多才像船）
+const SHIP_YAW = 0.5; // 沉船朝向（绕竖直轴转多少弧度）
+const SHIP_FOOTPRINT = [2.4, 5.7]; // 船身离沙面 4 m 以内部分俯视的半宽、半长（缩放为 1，按模型实测；船身斜躺，往上会伸出沙面处的轮廓）
 const ARCH_OFFSET = 40; // 岩拱放在区域起点后多远（在站点物件后方，作为背景框景）
+const ARCH_RADIUS = 13; // 岩拱半径（两个拱脚离中线多远）
+const ARCH_TUBE = 2.6; // 拱身粗细（半径）
+const ARCH_DEPTH = 1.6; // 拱身前后方向加厚的倍数
+const ARCH_BUMP = 0.06; // 拱身表面起伏幅度
+const ARCH_SINK = 1.5; // 岩拱埋进沙里多深
+const ARCH_FOOT_COVER = 2.5; // 拱脚的占地要包住沙面以上多高的拱身（拱身越往上越向内收）
+
+const shipZ = (zone) => -(zone.start + SHIP_OFFSET);
+const archZ = (zone) => -(zone.start + ARCH_OFFSET);
+const archY = (z) => groundHeight(0, z) - ARCH_SINK; // 岩拱局部坐标原点（两只拱脚连线的中点）的高度
 
 // 木头：深色 + 木纹 + 顶部长了绿藻
 const WOOD_COLOR = /* glsl */ `
@@ -56,12 +68,13 @@ function shipwreck() {
   parts.push(plank);
 
   g.add(...parts);
-  g.rotation.set(0, 0.5, 0.28); // 斜躺在沙里
+  g.rotation.set(0, SHIP_YAW, 0.28); // 斜躺在沙里
   return g;
 }
 
-function rockArch() {
-  let geo = new THREE.TorusGeometry(13, 2.6, 12, 48, Math.PI);
+// 岩拱的形状（局部坐标：圆心在两只拱脚连线的中点，埋在沙下 ARCH_SINK 处）
+function archGeometry() {
+  let geo = new THREE.TorusGeometry(ARCH_RADIUS, ARCH_TUBE, 12, 48, Math.PI);
   geo.deleteAttribute('normal');
   geo = mergeVertices(geo); // 保留圆环自带的 uv，用于贴图
   const p = geo.attributes.position;
@@ -69,34 +82,68 @@ function rockArch() {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const n = Math.sin(v.x * 0.9) * Math.sin(v.y * 1.1 + 1) * Math.sin(v.z * 1.3 + 2);
-    v.multiplyScalar(1 + n * 0.06);
-    v.z *= 1.6; // 拱更厚
+    v.multiplyScalar(1 + n * ARCH_BUMP);
+    v.z *= ARCH_DEPTH; // 拱更厚
     p.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
+  return geo;
+}
+
+function rockArch() {
   const mat = patchMaterial(
     applyPbr(new THREE.MeshStandardMaterial({ color: '#b8aca0' }), ROCK_TEXTURE, 10, 2, 1.6),
     { key: 'arch', selfLit: 0.03, fragmentColor: ROCK_LOOK },
   );
-  return new THREE.Mesh(geo, mat);
+  return new THREE.Mesh(archGeometry(), mat);
 }
 
 const PROPS = {
   shipwreck: (zone) => {
     const ship = shipwreck(); // 先用代码生成的沉船，模型下载完成后替换
-    swapGroupWhenReady('shipwreck', ship, () => ship.rotation.set(0, 0.5, 0.15));
-    const z = -(zone.start + SHIP_OFFSET);
+    swapGroupWhenReady('shipwreck', ship, () => ship.rotation.set(0, SHIP_YAW, 0.15));
+    const z = shipZ(zone);
     ship.scale.setScalar(SHIP_SCALE);
     ship.position.set(SHIP_X, groundHeight(SHIP_X, z) - 0.7 * SHIP_SCALE, z);
     return ship;
   },
   arch: (zone) => {
     const arch = rockArch();
-    const z = -(zone.start + ARCH_OFFSET);
-    arch.position.set(0, groundHeight(0, z) - 1.5, z);
+    const z = archZ(zone);
+    arch.position.set(0, archY(z), z);
     return arch;
   },
 };
+
+// 两只拱脚的俯视占地：取离脚下沙面不超过 ARCH_FOOT_COVER 米（连同埋进沙里的部分）的拱身顶点，算出刚好把它们包住的椭圆
+function archFeet(z) {
+  const p = archGeometry().attributes.position;
+  const base = archY(z);
+  return [-1, 1].map((side) => {
+    const pts = [];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), dz = p.getZ(i);
+      if (x * side <= 0 || base + p.getY(i) - groundHeight(x, z + dz) > ARCH_FOOT_COVER) continue; // 另一只脚，或离沙面太高
+      pts.push([x * side, dz]); // 换成离中线的距离，左右两只脚一样算
+    }
+    const inner = Math.min(...pts.map(([x]) => x)), outer = Math.max(...pts.map(([x]) => x));
+    const cx = (inner + outer) / 2, a = (outer - inner) / 2, b = Math.max(...pts.map(([, dz]) => Math.abs(dz)));
+    const k = Math.max(...pts.map(([x, dz]) => Math.hypot((x - cx) / a, dz / b))); // 椭圆放大到所有顶点都在里面
+    return { x: side * cx, a: a * k, b: b * k };
+  });
+}
+
+// 地标的俯视占地（椭圆，世界单位：a 横向半轴、b 前后半轴、yaw 朝向），交给 reef.js，珊瑚、海草、小生物都避开
+// give：允许别的东西伸进来多少（同 reef.js）。船身是木板、拱脚是石头，碰一下都看得出来，取 0
+const FOOTPRINTS = {
+  shipwreck: (zone) => [{ x: SHIP_X, z: shipZ(zone), a: SHIP_FOOTPRINT[0] * SHIP_SCALE, b: SHIP_FOOTPRINT[1] * SHIP_SCALE, yaw: SHIP_YAW, give: 0 }],
+  arch: (zone) => archFeet(archZ(zone)).map((foot) => ({ ...foot, z: archZ(zone), yaw: 0, give: 0 })),
+};
+
+/** 所有地标的占地（见 FOOTPRINTS）；要在 createReef 之前算好传进去 */
+export function propFootprints() {
+  return world.zones.flatMap((zone) => FOOTPRINTS[zone.prop]?.(zone) || []);
+}
 
 export function createProps() {
   const group = new THREE.Group();

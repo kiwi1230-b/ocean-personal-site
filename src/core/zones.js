@@ -126,11 +126,15 @@ export const RHYTHM = {
   sideBias: 0.8, // 珊瑚簇落在"主侧"的概率（主侧每个周期左右交替）
 };
 
-/** 旅程距离 d 处的构图节奏：open 是否空沙地段；side 主侧（1 右 / -1 左）；lean 平滑的主侧倾向 -1~1（镜头用） */
+/**
+ * 旅程距离 d 处的构图节奏：open 是否空沙地段；side 主侧（1 右 / -1 左）；lean 平滑的主侧倾向 -1~1（镜头用）；
+ * stretch 这一段的编号（每个周期先空后密，各算一段），两个位置编号相同就在同一段里
+ */
 export function rhythmAt(d) {
   const u = d / RHYTHM.period + RHYTHM.open / 2;
   const k = Math.floor(u);
-  return { open: u - k < RHYTHM.open, side: k % 2 ? -1 : 1, lean: Math.sin(Math.PI * (u - RHYTHM.open / 2)) };
+  const open = u - k < RHYTHM.open;
+  return { open, side: k % 2 ? -1 : 1, lean: Math.sin(Math.PI * (u - RHYTHM.open / 2)), stretch: 2 * k + (open ? 0 : 1) };
 }
 
 /** 把总数 total 按各区域的密度字段 key 分配，逐区域回调 fn(zone, count) */

@@ -25,9 +25,10 @@ const fragmentShader = /* glsl */ `
   varying float vDist;
   void main() {
     float x = vUv.x;
-    float edge = pow(sin(x * 3.14159), 2.0); // 两侧柔和淡出，没有硬边
+    float s = sin(x * 3.14159);
+    float edge = s * s; // 两侧柔和淡出，没有硬边（用平方代替 pow：边缘像素的 x 会略超出 0~1，sin 为负，pow 遇到负数可能得到 NaN）
     float stripes = 0.75 + 0.25 * sin(x * 9.0 + uSeed * 7.0 + uTime * 0.4) * sin(x * 4.0 - uTime * 0.3 + uSeed);
-    float vertical = pow(vUv.y, 1.6) * smoothstep(0.0, 0.25, vUv.y); // 越往下越淡，到海底前消散
+    float vertical = pow(max(vUv.y, 0.0), 1.6) * smoothstep(0.0, 0.25, vUv.y); // 越往下越淡，到海底前消散（底边像素的 vUv.y 会略小于 0，pow 会得到 NaN，变成一条白线，所以先 max）
     float flicker = 0.55 + 0.45 * sin(uTime * 0.7 + uSeed * 10.0);
     float near = smoothstep(3.0, 14.0, vDist);
     float far = 1.0 - smoothstep(55.0, 110.0, vDist);

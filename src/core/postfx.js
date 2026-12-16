@@ -84,13 +84,17 @@ const SanitizeShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     varying vec2 vUv;
+    // 按二进制位判断 NaN / 无穷大：Windows 上经 Direct3D 运行时（实测 NVIDIA 显卡）isnan() 认不出 NaN。
+    // 原来用 isnan() 判断，漏掉的 NaN 经 min(c, 16.0) 变成最亮的白色，被泛光放大成海底一条发光的白线
+    bool invalid(vec4 c) {
+      return any(greaterThanEqual(floatBitsToUint(c) & 0x7fffffffu, uvec4(0x7f800000u)));
+    }
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
-      bool bad = any(isnan(c)) || any(isinf(c));
       // 无效像素用相邻像素代替，避免出现黑点
-      if (bad) c = texture2D(tDiffuse, vUv + vec2(0.002, 0.0));
-      if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
-      gl_FragColor = min(c, vec4(16.0));
+      if (invalid(c)) c = texture2D(tDiffuse, vUv + vec2(0.002, 0.0));
+      if (invalid(c)) c = vec4(0.0, 0.0, 0.0, 1.0);
+      gl_FragColor = clamp(c, 0.0, 16.0); // 压住过亮的值；负值也清零（色调映射会把负值算成白色）
     }`,
 };
 

@@ -15,7 +15,7 @@ const std = (key, params, selfLit = 0.1, opts = {}) => patchMaterial(new THREE.M
 // 试验画面（core/look.js）里的玻璃质感：正对镜头的地方通透，斜着看的边缘厚实、泛白
 const GLASS_LOOK = !LOOK_ON ? '' : /* glsl */ `
 {
-  float edge = pow(1.0 - abs(dot(normalize(vCWorldNormal), normalize(cameraPosition - vCWorldPos))), 2.2);
+  float edge = pow(clamp(1.0 - abs(dot(normalize(vCWorldNormal), normalize(cameraPosition - vCWorldPos))), 0.0, 1.0), 2.2); // clamp 防止 pow 负数得到 NaN
   diffuseColor.a = mix(0.3, 0.92, edge);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 1.0, 0.97), edge * 0.55);
 }`;

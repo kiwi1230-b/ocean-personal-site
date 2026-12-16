@@ -128,11 +128,13 @@ export function modelGeometry(slot, variant = 0) {
     g.applyMatrix4(o.matrixWorld); // 必须先转成 float 再变换，原因见 toFloat32
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    geos.push(g.index ? g.toNonIndexed() : g);
+    geos.push(g);
     mats.push(Array.isArray(o.material) ? o.material[0] : o.material);
   });
   if (!geos.length) return null;
-  const geometry = mergeGeometries(geos, geos.length > 1);
+  // 都带索引时保留索引：共用的顶点只存一份、只算一次（拆开后顶点数是 2.5～6 倍）。有不带索引的就全部拆开，合并要求一致
+  const parts = geos.every((g) => g.index) ? geos : geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  const geometry = mergeGeometries(parts, parts.length > 1);
   return { geometry, material: mats.length > 1 ? mats.map((x) => x.clone()) : mats[0].clone() };
 }
 

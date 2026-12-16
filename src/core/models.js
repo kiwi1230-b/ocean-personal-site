@@ -129,13 +129,25 @@ export function modelGeometry(slot, variant = 0) {
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     geos.push(g);
-    mats.push(Array.isArray(o.material) ? o.material[0] : o.material);
+    const mat = (Array.isArray(o.material) ? o.material[0] : o.material).clone(); // 克隆后再改，不动加载出来的原材质
+    if (o.geometry.attributes.tangent) flipNormalY(mat); // 原来带切线：上面删掉了切线，要补上取反，见 flipNormalY
+    mats.push(mat);
   });
   if (!geos.length) return null;
   // 都带索引时保留索引：共用的顶点只存一份、只算一次（拆开后顶点数是 2.5～6 倍）。有不带索引的就全部拆开，合并要求一致
   const parts = geos.every((g) => g.index) ? geos : geos.map((g) => (g.index ? g.toNonIndexed() : g));
   const geometry = mergeGeometries(parts, parts.length > 1);
-  return { geometry, material: mats.length > 1 ? mats.map((x) => x.clone()) : mats[0].clone() };
+  return { geometry, material: mats.length > 1 ? mats : mats[0] };
+}
+
+/**
+ * 法线贴图的 y 取反。合并时删掉了切线，three 改用屏幕导数推算切线方向，这时法线贴图的 y 要取反。
+ * 加载器（GLTFLoader）只给本来就没有切线的网格做了这一步；本来带切线的模型要在这里补上，
+ * 否则凹凸有一个方向的明暗是反的（2026-12-16 修复）
+ */
+function flipNormalY(material) {
+  if (material.normalScale) material.normalScale.y *= -1;
+  if (material.clearcoatNormalScale) material.clearcoatNormalScale.y *= -1;
 }
 
 /**

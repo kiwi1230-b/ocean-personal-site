@@ -67,7 +67,7 @@ const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大�
 const PITCH_SPEED = 0.3; // 游得比这慢时鱼身逐渐放平（悬停时不会一直仰头或低头）
 
 class Species {
-  constructor(def, count, rand, homes = []) {
+  constructor(def, count, rand, homes, castShadow) {
     this.def = def;
     this.rand = rand;
     this.count = count;
@@ -76,7 +76,7 @@ class Species {
     this.mesh = variantInstances(def.name, {
       count,
       dynamic: true,
-      castShadow: true,
+      castShadow,
       geometry: () => buildFishGeometry(def.body),
       material: () => new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05 }),
       patch: (m, key) => {
@@ -289,7 +289,7 @@ export function createFishSchools(quality, anemones = []) {
       homes = residentPlan(anemones, count - guide, rand);
       count = guide + homes.reduce((n, p) => n + p.size, 0);
     }
-    const sp = new Species(def, count, rand, homes);
+    const sp = new Species(def, count, rand, homes, quality.tier === 'high');
     group.add(sp.mesh);
     return sp;
   });

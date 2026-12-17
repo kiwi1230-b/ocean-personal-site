@@ -41,6 +41,7 @@ import { createCritters } from './creatures/critters.js';
 import { createJellyfish } from './creatures/jellyfish.js';
 
 const quality = detectQuality();
+const SHADOW_INTERVAL = 2; // 阴影隔帧更新，瞬移时立即重画
 patchSettings.chroma = quality.chroma;
 const container = document.getElementById('app');
 
@@ -68,6 +69,7 @@ scene.add(lights.hemi, lights.sun, lights.sun.target);
 // 阴影：太阳光的阴影相机跟着镜头前方移动
 if (quality.shadows) {
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const { sun } = lights;
   sun.castShadow = true;
@@ -185,6 +187,8 @@ router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
 // —— 主循环 ——
 let last = performance.now();
 let lastPixelRatio = renderer.getPixelRatio();
+let shadowFrame = 0;
+let lastJump = -1;
 const sunTarget = new THREE.Vector3();
 // ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
 const frozen = quality.debug && new URLSearchParams(location.search).has('freeze');
@@ -211,6 +215,11 @@ function frame(dt) {
   sunTarget.set(camera.position.x, camera.position.y - 6, camera.position.z - 20);
   lights.sun.target.position.copy(sunTarget);
   lights.sun.position.copy(sunTarget).addScaledVector(water.sunDir, 80);
+  if (quality.shadows) {
+    if (lastJump !== travel.jumps) shadowFrame = 0;
+    renderer.shadowMap.needsUpdate = shadowFrame++ % SHADOW_INTERVAL === 0;
+    lastJump = travel.jumps;
+  }
 
   ctx.panelOpen = panel.isOpen;
   ctx.avoidSide = stations.arrived ? Math.sign(stations.spotOf(stations.arrived).x) : 0; // 到站时站点物件在哪一侧（向导海龟让开）

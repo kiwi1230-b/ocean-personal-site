@@ -47,10 +47,9 @@ content/
 | `category` | | 分类（项目用：`AI` / `设计` / `交叉`） |
 | `tags` | | 标签列表，如 `["Python", "Figma"]` |
 | `cover` | | 封面图路径，如 `/images/cover.jpg`（图片放在 `public/images/`） |
-| `comparison` | | 上下对照片的互动题，参照项目里的 `motion`。准备一条上下同步、总宽高比 10∶9 的视频 `video` 和首尾静帧 `first`、`last`，都填站内路径。用 `description` 写画面说明，`intro` 写引导，`question` 写题目，`answer` 选上方 `A` 或下方 `B`。判断依据写在 `body` 或 `file` 中。 |
 | `body` | | 正文，Markdown 格式（换行写 `\n`） |
 | `file` | | 正文太长时，写在 `posts/xxx.md` 里，这里填 `posts/xxx.md` |
-| `layout` | | 简历文章可填 `"resume"`。把姓名、联系方式和要点写在正文开头。每个 `## 二级标题` 自动成为一个跳读按钮，建议用 4 个字左右的短标题，具体岗位用 `### 三级标题`。文内可用 `[案例](#/projects/motion)` 链接到其他内容。 |
+| `layout` | | 简历文章可填 `"resume"`。把姓名、联系方式和要点写在正文开头。每个 `## 二级标题` 自动成为一个跳读按钮，建议用 4 个字左右的短标题，具体岗位用 `### 三级标题`。文内可用 `[案例](#/projects/miao-label)` 链接到其他内容。 |
 | `links` | | 按钮链接：`[{ "label": "GitHub", "url": "https://..." }]`。填 `mailto:邮箱地址` 时会自动附带复制按钮。没有按钮时，正文里的第一个邮箱链接也可以复制。 |
 | `children` | | 下一级内容列表（二级、三级） |
 | `skills` | | 技能列表：`[{ "name": "Figma", "level": 5 }]`（1–5） |

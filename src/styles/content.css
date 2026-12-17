@@ -1,5 +1,5 @@
 /* 成品封面和过程链接在阅读版、三维面板中使用同一份排版。 */
-.panel:has(.work-grid, .comparison, .resume, .article-next, .copy-mail) {
+.panel:has(.work-grid, .resume, .article-next, .copy-mail) {
   background: linear-gradient(145deg, rgba(5, 48, 73, .92), rgba(4, 25, 45, .96));
 }
 .panel:has(.work-grid) .panel-children { margin-top: 20px; }
@@ -37,9 +37,6 @@
 .resume > p:first-child { margin-bottom: 0; color: #ceebf5; }
 .resume > p:first-child strong { font-size: 21px; }
 .resume > ul:first-of-type { margin-bottom: 4px; }
-.resume > ul:first-of-type + p a {
-  display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-warm);
-}
 .ui .resume a { color: #a7f1ff; text-decoration: underline; text-underline-offset: 4px; }
 .resume li + li { margin-top: 9px; }
 .resume li::marker { color: #90e7fa; }
@@ -96,46 +93,6 @@
 .article-next a:not(.contact-link):hover { text-decoration: underline; text-underline-offset: 4px; }
 .article-next .contact-link { flex: none; margin-left: auto; }
 
-/* 两组画面放在同一条片子里，共享播放、暂停和进度。 */
-.panel:has(.comparison) .panel-title { font-size: clamp(20px, 5.5vw, 29px); letter-spacing: .04em; }
-.comparison { --clip-text: #c4e3ef; }
-.comparison [hidden] { display: none; }
-.clip-intro { color: var(--clip-text); font-size: 15px; line-height: 1.7; margin: 0 0 16px; }
-.comparison figure { max-width: min(100%, 56svh); margin: 0 auto; border-radius: 12px; overflow: hidden; background: #051d2e; }
-.clip-frame { position: relative; aspect-ratio: 10 / 9; background: #134669; }
-.clip-frame :is(img, video) { display: block; width: 100%; height: 100%; object-fit: contain; }
-.clip-frame::after { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; background: #052c44; pointer-events: none; }
-.clip-frame span {
-  position: absolute; top: 3%; left: 3%; min-width: 27px; padding: 2px 6px;
-  text-align: center; font: 600 15px/1.5 var(--font-num); border-radius: 5px;
-  color: #fff; background: #041f32d9; pointer-events: none;
-}
-.clip-frame span + span { top: 53%; }
-.clip-tools { display: flex; padding: 2px 6px; align-items: center; }
-.comparison .clip-tools a, #reader .clip-tools a {
-  display: inline-flex; min-height: 44px; align-items: center; justify-content: center;
-  padding: 0 14px; color: var(--clip-text); font-size: 14px; text-decoration: none;
-}
-.comparison .clip-tools a:is(:hover, [aria-current="true"]), #reader .clip-tools a:is(:hover, [aria-current="true"]) {
-  color: #fff; text-decoration: underline; text-underline-offset: 6px;
-}
-.comparison .clip-tools .clip-play, #reader .clip-tools .clip-play { color: var(--accent-warm); margin-right: auto; font-weight: 500; }
-.clip-status:not(:empty) { color: var(--accent-warm); margin-top: 12px; }
-.comparison fieldset { border: 0; min-width: 0; margin: 22px 0 10px; }
-.comparison legend { font-size: 17px; font-weight: 500; margin-bottom: 12px; }
-.comparison button {
-  font: inherit; cursor: pointer; min-height: 44px; width: calc(50% - 6px);
-  border: 1px solid #9accdf99; border-radius: 8px; background: #0e435c; color: #fff;
-}
-.comparison button + button { margin-left: 8px; }
-.comparison button:hover { border-color: #9cecff; }
-.comparison button[aria-pressed="true"] { border-color: #a4eff5; background: #a4eff5; color: #092d47; }
-.comparison summary { cursor: pointer; color: #b7eeff; padding: 12px 0; }
-.clip-result:not(:empty) { color: var(--accent-warm); margin-right: 14px; }
-.comparison details .markdown { border-top: 1px solid var(--glass-border); padding-top: 14px; }
-@media (max-height: 520px) {
-  .comparison figure { max-width: min(100%, 370px); }
-}
 @media (max-width: 520px) {
   .work-grid { grid-template-columns: 1fr; }
   .work-open img { aspect-ratio: 2 / 1; object-position: center 32%; }

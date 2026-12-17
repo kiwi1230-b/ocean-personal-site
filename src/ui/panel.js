@@ -139,7 +139,7 @@ export function createPanel(root, { onClose }) {
     if (node.parent && node.subtitle) body.append(el('p', 'panel-subtitle', node.subtitle));
     const meta = renderMeta(node);
     if (meta) body.append(meta);
-    if (node.cover && !node.comparison) {
+    if (node.cover) {
       const img = el('img', 'panel-cover');
       img.src = node.cover;
       img.alt = '';
@@ -147,7 +147,7 @@ export function createPanel(root, { onClose }) {
     }
     // 正文由构建时的阅读页生成。复用同一份排版，无需在浏览器再次解析 Markdown。
     const article = articles.get(node.route);
-    const md = article?.querySelector('.comparison, .markdown');
+    const md = article?.querySelector('.markdown');
     if (md) body.append(md.cloneNode(true));
     if (node.skills) body.append(renderSkills(node.skills));
     if (node.links?.length) {

@@ -84,7 +84,7 @@ const content = loadContent();
 buildZoneLayout(content.allSections); // 先算出各区域位置（空站点也占一段场景），地形和生物都依赖它
 document.title = content.site.title || document.title;
 const loader = createLoader();
-loadModels(); // 后台加载 public/models 里的模型：场景先用代码生成的版本显示，模型到了自动替换
+const modelsReady = loadModels(); // 先显示占位，模型到了自动替换
 const water = createWaterVolume();
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'), (section) => router.go(section));
@@ -171,7 +171,6 @@ pointer.onClick((p) => {
 // —— 调试信息（网址加 ?debug）——
 const debugEl = document.getElementById('debug');
 debugEl.hidden = !quality.debug;
-if (quality.debug) window.__ocean = { travel, camera, scene, renderer, pointer }; // 方便调试：__ocean.travel.flyTo(600)
 const fpsGuard = createFpsGuard(renderer, quality);
 
 function resize() {
@@ -187,10 +186,17 @@ router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
 let last = performance.now();
 let lastPixelRatio = renderer.getPixelRatio();
 const sunTarget = new THREE.Vector3();
-renderer.setAnimationLoop(() => {
+// ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
+const frozen = quality.debug && new URLSearchParams(location.search).has('freeze');
+if (quality.debug) window.__ocean = { travel, camera, scene, renderer, pointer, postfx, shared, quality, modelsReady, frame };
+if (!frozen) renderer.setAnimationLoop(() => {
   const now = performance.now();
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
+  frame(dt);
+});
+
+function frame(dt) {
   shared.uTime.value += dt;
   const t = shared.uTime.value;
   ctx.time = t;
@@ -219,7 +225,7 @@ renderer.setAnimationLoop(() => {
   if (postfx) postfx.render();
   else renderer.render(scene, camera);
 
-  fpsGuard.update(dt);
+  if (!frozen) fpsGuard.update(dt);
   if (renderer.getPixelRatio() !== lastPixelRatio) {
     lastPixelRatio = renderer.getPixelRatio();
     resize();
@@ -228,4 +234,4 @@ renderer.setAnimationLoop(() => {
   if (quality.debug) {
     debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${lastPixelRatio}  景深 ${postfx ? '开' : '关'}  阴影 ${quality.shadows || '关'}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
   }
-});
+}

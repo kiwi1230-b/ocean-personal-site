@@ -16,13 +16,15 @@ export function createLoader() {
   const timer = setTimeout(hide, MAX_WAIT_MS);
 
   return {
+    get isDone() { return loader.classList.contains('is-done'); },
+    get canRender() { return ready || this.isDone; },
     // 传入编译 Promise；完成后开始计帧
     waitFor(promise) {
       promise.catch(() => {}).finally(() => { ready = true; });
     },
     // 每帧调用
     tick() {
-      if (!ready || !loader.isConnected || loader.classList.contains('is-done')) return;
+      if (!ready || !loader.isConnected || this.isDone) return;
       if (++frames >= FRAMES_BEFORE_HIDE) {
         clearTimeout(timer);
         hide();

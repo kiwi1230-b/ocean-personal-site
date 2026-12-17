@@ -34,6 +34,7 @@ import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels } from './core/models.js';
+import { compileForScene, createModelWarmup } from './core/model-warmup.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
@@ -87,7 +88,6 @@ const content = loadContent();
 buildZoneLayout(content.allSections); // 先算出各区域位置（空站点也占一段场景），地形和生物都依赖它
 document.title = content.site.title || document.title;
 const loader = createLoader();
-const modelsReady = loadModels(quality.tier); // 先显示占位，模型到了自动替换
 const water = createWaterVolume(quality);
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'), (section) => router.go(section));
@@ -120,11 +120,13 @@ const modules = [
 modules.forEach((m) => scene.add(m.object));
 
 const postfx = createPostFX(renderer, scene, camera, quality);
-if (!postfx && quality.tier === 'low') modelsReady.then(() => applyDirectGrade(scene));
-loader.waitFor(renderer.compileAsync(scene, camera)); // 预先编译所有着色器，编译完再撤掉加载画面
+const sceneTarget = postfx?.sceneTarget ?? null;
+const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx && quality.tier === 'low' ? applyDirectGrade : null);
+loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
 
 // —— 输入 ——
 const travel = new Travel(window);
+const modelsReady = loadModels(quality.tier, warmup, content.sections, travel.distance);
 const pointer = new Pointer(renderer.domElement);
 const rig = createCameraRig(camera, travel, pointer, quality);
 const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion, time: 0 };
@@ -194,15 +196,29 @@ let lastJump = -1;
 const sunTarget = new THREE.Vector3();
 // ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
 const frozen = quality.debug && new URLSearchParams(location.search).has('freeze');
+if (frozen) {
+  // 冻结动画时仍需让预热队列跑完。
+  let task;
+  const tick = () => { warmup.tick(); task = requestAnimationFrame(tick); };
+  tick();
+  modelsReady.finally(() => cancelAnimationFrame(task));
+}
 if (quality.debug) window.__ocean = { travel, camera, scene, renderer, pointer, postfx, shared, quality, modelsReady, frame };
 if (!frozen) renderer.setAnimationLoop(() => {
   const now = performance.now();
+  // 编译未完成时直接绘制会迫使显卡同步等待。先准备模型，仍沿用加载页的超时保护。
+  if (!loader.canRender) {
+    warmup.tick();
+    last = now;
+    return;
+  }
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   frame(dt);
 });
 
 function frame(dt) {
+  if (warmup.tick()) shadowFrame = 0;
   shared.uTime.value += dt;
   const t = shared.uTime.value;
   ctx.time = t;

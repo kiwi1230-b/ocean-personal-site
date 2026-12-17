@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { patchMaterial } from '../core/material-patch.js';
 import { LOOK_ON } from '../core/look.js';
-import { onModelReady, instantiateModel, eachMaterial } from '../core/models.js';
+import { onModelReady, instantiateModel, eachMaterial, clearPlaceholder } from '../core/models.js';
 
 // 有 3D 模型的物件：槽位名 → 悬停时发光的颜色
 const MODEL_GLOW = { bottle: '#7ffcff', sign: '#ffe2a8' };
@@ -131,10 +131,15 @@ function useModel(type, marker) {
       });
       o.userData.station = group.userData.station; // 指中模型 = 指中这个站点（stations.js 靠它判断）
     });
-    group.children.filter((c) => !c.isSprite).forEach((c) => group.remove(c));
-    group.rotation.set(0, group.userData.yaw || 0, 0); // yaw：stations.js 给左侧站点转的半圈，换上模型后保留
-    group.add(object);
-    glow.splice(0, glow.length, ...mats);
+    return {
+      object,
+      swap() {
+        clearPlaceholder(group);
+        group.rotation.set(0, group.userData.yaw || 0, 0); // 保留左侧站点的朝向
+        group.add(object);
+        glow.splice(0, glow.length, ...mats);
+      },
+    };
   });
   return marker;
 }

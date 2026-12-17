@@ -85,8 +85,9 @@ export function createTurtles(count = 2) {
     swapGroupWhenReady('turtle', t.group, (model) => {
       t.fins = null;
       t.mixer = model.mixer;
+    }, index, (model) => {
       if (!model.mixer) addFinFlap(model.object, { ...FLAP, flap: t.flap }); // 模型没有自带动画：用着色器让鳍肢划水
-    }, index); // 多只海龟轮流使用不同变体
+    });
     t.group.scale.setScalar(rand.range(0.9, 1.2));
     root.add(t.group);
     t.wander = new Wanderer(t.group, { kind: 'turtle', rand, speed: TURTLE_SPEED, height: [3, 7], ahead: [25, 70], spreadX: 14, fleeRadius: 2.5 });

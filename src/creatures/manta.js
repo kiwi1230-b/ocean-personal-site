@@ -79,8 +79,9 @@ export function createMantas(count = 2) {
     swapGroupWhenReady('manta', g, (model) => {
       g.scale.setScalar(modelScale);
       if (model.mixer) mixers.push(model.mixer);
-      else addFinFlap(model.object, { ...MODEL_FLAP, flap }); // 模型没有自带动画：用着色器扇动双翼
-    }, i); // 多只蝠鲼轮流使用不同变体
+    }, i, (model) => {
+      if (!model.mixer) addFinFlap(model.object, { ...MODEL_FLAP, flap }); // 模型没有自带动画：用着色器扇动双翼
+    });
     root.add(g);
     const wanderer = new Wanderer(g, { kind: 'manta', rand, speed: MANTA_SPEED, height: [7, 12], ahead: [30, 80], spreadX: 18, fleeRadius: 4 });
     wanderer.flap = flap;

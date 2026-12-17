@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { world } from './zones.js';
+
+const PARALLEL_SLOTS = 4; // 下载并发数，同一槽位的变体会一起加载
 
 /**
  * 每个"槽位"的规格：模型加载后会被缩放，使它沿 axis 方向的长度等于 size；
@@ -48,9 +51,9 @@ export const MODEL_SLOTS = {
 const loaded = new Map(); // 槽位名 → [{ scene, animations }, ...]（每个变体一项）
 const listeners = new Map(); // 槽位名 → 该槽位全部变体加载完成后要执行的回调
 
-/** 某个槽位的模型可用时执行 fn（已加载则立即执行） */
+/** 回调先准备离屏对象，返回 { object, swap }。动态添加已加载的槽位时等调用方写完矩阵再替换。 */
 export function onModelReady(slot, fn) {
-  if (loaded.has(slot)) fn();
+  if (loaded.has(slot)) queueMicrotask(() => fn().swap());
   else listeners.set(slot, [...(listeners.get(slot) || []), fn]);
 }
 
@@ -64,7 +67,7 @@ export function variantCount(slot) {
  * 所有画质都加载模型（压缩后很小，是画面质感的关键）。清单不存在或某个模型失败都不影响网站运行
  * 清单格式：{ "槽位名": { "file": "x.glb", "rotateY": 90 } } 或 { "槽位名": [ {...}, {...} ] }（多个变体）
  */
-export async function loadModels(tier = 'high') {
+export async function loadModels(tier = 'high', warmup, sections = [], distance = 0) {
   const directory = `${import.meta.env.BASE_URL}models/`;
   let manifest = {};
   try {
@@ -73,7 +76,10 @@ export async function loadModels(tier = 'high') {
   } catch { /* 没有清单就全部用代码生成的版本 */ }
 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  await Promise.all(Object.entries(manifest).map(async ([slot, value]) => {
+  const priority = modelPriority(sections, distance);
+  const queue = Object.entries(manifest).sort(([a], [b]) => priority(a) - priority(b));
+  const swaps = [];
+  async function download([slot, value]) {
     if (!MODEL_SLOTS[slot]) return;
     const entries = (Array.isArray(value) ? value : [value]).filter((e) => e?.file);
     const variants = (await Promise.all(entries.map(async (entry) => {
@@ -91,9 +97,32 @@ export async function loadModels(tier = 'high') {
     }))).filter(Boolean);
     if (!variants.length) return;
     loaded.set(slot, variants);
-    (listeners.get(slot) || []).forEach((fn) => fn());
+    const callbacks = listeners.get(slot);
     listeners.delete(slot);
+    if (!callbacks) return;
+    const build = () => callbacks.map((fn) => fn());
+    if (!warmup) build().forEach((change) => change.swap());
+    else swaps.push(warmup.enqueue(build).catch((err) => console.warn(`模型 ${slot} 预热失败，保留占位`, err)));
+  }
+  await Promise.all(Array.from({ length: PARALLEL_SLOTS }, async () => {
+    while (queue.length) await download(queue.shift());
   }));
+  await Promise.all(swaps);
+}
+
+// 依据布局决定下载顺序，画质切换后从上次的位置就近加载。站点增删或重新排序无需改列表。
+function modelPriority(sections, distance) {
+  const nearest = new Map([['clownfish', 0]]);
+  const mark = (slot, d) => nearest.set(slot, Math.min(d, nearest.get(slot) ?? Infinity));
+  for (const zone of world.zones) {
+    const d = Math.max(0, zone.from - distance, distance - zone.to);
+    for (const slot of [...Object.keys(zone.fish), ...Object.keys(zone.coralTypes), ...zone.wanderers]) mark(slot, d);
+    for (const slot of ['grass', 'kelp', 'starfish']) if (zone[slot]) mark(slot, d);
+    if (zone.crabs) mark('crab', d);
+    if (zone.prop) mark(zone.prop, d);
+  }
+  for (const section of sections) mark(section.marker, Math.abs(section.distance - distance));
+  return (slot) => nearest.get(slot) ?? Infinity;
 }
 
 // 统一朝向与大小：先按清单里的 rotateX/Y/Z（角度）旋转，再缩放、对齐
@@ -184,17 +213,39 @@ export function instantiateModel(slot, variant = 0) {
   return { object, mixer };
 }
 
+// 只清理代码生成的占位网格，保留站点光晕和 GLB 共用资源。
+export function clearPlaceholder(group) {
+  const resources = new Set();
+  group.traverse((node) => {
+    if (!node.isMesh) return;
+    resources.add(node.geometry);
+    eachMaterial(node.material, (mat) => {
+      resources.add(mat);
+      if (mat.map?.isCanvasTexture) resources.add(mat.map);
+    });
+  });
+  for (const resource of resources) resource.dispose();
+  for (const child of [...group.children]) if (!child.isSprite) group.remove(child);
+}
+
 /**
  * 单个物体（海龟、蝠鲼、沉船）的"后到替换"：模型可用时，清空 group 里的代码生成版本，换上模型
  * @param {number} variant 用第几个变体（多只海龟可以各用一个）
  * @param {Function} [onSwap] ({ object, mixer }) => 替换后的回调
+ * @param {Function} [prepare] 预编译前给材质加动画
  */
-export function swapGroupWhenReady(slot, group, onSwap, variant = 0) {
+export function swapGroupWhenReady(slot, group, onSwap, variant = 0, prepare) {
   onModelReady(slot, () => {
     const model = instantiateModel(slot, variant);
-    group.clear();
-    group.add(model.object);
-    onSwap?.(model);
+    prepare?.(model);
+    return {
+      object: model.object,
+      swap() {
+        clearPlaceholder(group);
+        group.add(model.object);
+        onSwap?.(model);
+      },
+    };
   });
 }
 

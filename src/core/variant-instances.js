@@ -168,16 +168,30 @@ export class VariantInstances extends THREE.Group {
 export function variantInstances(slot, cfg) {
   const inst = new VariantInstances(cfg.count, cfg);
   inst.setParts([{ geometry: cfg.geometry(), material: eachMaterial(cfg.material(), (m, i) => cfg.patch(m, `${slot}-code-${i}`, false)) }]);
-  // 放到微任务里执行：即使模型已经提前加载好，也要等调用方写完实例数据后再替换
-  onModelReady(slot, () => queueMicrotask(() => {
+  onModelReady(slot, () => {
+    const object = new THREE.Group();
     const parts = Array.from({ length: variantCount(slot) }, (_, v) => {
       const model = modelGeometry(slot, v);
-      return { geometry: model.geometry, material: eachMaterial(model.material, (m, i) => cfg.patch(m, `${slot}-${v}-${i}`, true)) };
+      const material = eachMaterial(model.material, (m, i) => cfg.patch(m, `${slot}-${v}-${i}`, true));
+      // 按正式绘制的实例化和颜色标记预编译，只需每种材质一个样本。
+      const sample = new THREE.InstancedMesh(model.geometry, material, 1);
+      if (inst.colors) sample.setColorAt(0, _c);
+      object.add(sample);
+      return { geometry: model.geometry, material };
     });
-    inst.isModel = true;
-    cfg.onModel?.(inst);
-    inst.setParts(parts);
-  }));
+    return {
+      object,
+      swap() {
+        for (const { material } of inst.templates) eachMaterial(material, (mat) => {
+          if (mat.map?.isCanvasTexture) mat.map.dispose();
+          mat.dispose();
+        });
+        inst.isModel = true;
+        cfg.onModel?.(inst);
+        inst.setParts(parts);
+      },
+    };
+  });
   return inst;
 }
 

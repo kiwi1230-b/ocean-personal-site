@@ -8,6 +8,7 @@ const PRESETS = {
 };
 
 const PIXELS = { high: 3700000, medium: 2000000, low: 1200000 };
+export const QUALITY_KEY = 'ocean-quality';
 const SOFTWARE = /SwiftShader|llvmpipe|Microsoft Basic Render|softpipe|software rasterizer/i;
 const PHONE_GPU = /Adreno|Mali|PowerVR|Xclipse|Apple A\d+/i;
 const INTEGRATED = /Intel.*(?:UHD|Iris|HD Graphics|Arc(?:\(TM\))?\s*(?:Graphics|\d{3}[VT]))|Intel(?:\(R\))? Graphics|Radeon(?:\(TM\))?\s*(?:Graphics|\d{3}M\b|Vega)|Vega \d\b|Apple (?:M\d+|GPU)/i;
@@ -40,9 +41,13 @@ export function detectQuality() {
   const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
     || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
     || matchMedia('(pointer: coarse) and (hover: none)').matches;
+  let saved;
+  try { saved = localStorage.getItem(QUALITY_KEY); } catch { /* 隐私模式下仍可自动选档 */ }
   const forced = params.get('quality');
-  const tier = Object.hasOwn(PRESETS, forced) ? forced
-    : chooseTier(mobile ? '' : readRenderer(), mobile, navigator.hardwareConcurrency, navigator.deviceMemory);
+  const preference = Object.hasOwn(PRESETS, forced) ? forced : ['high', 'low'].includes(saved) ? saved : 'auto';
+  const tier = preference === 'auto'
+    ? chooseTier(mobile ? '' : readRenderer(), mobile, navigator.hardwareConcurrency, navigator.deviceMemory)
+    : preference;
 
   const preset = { ...PRESETS[tier] };
   if (params.get('dof') === '0') preset.dof = false; // ?dof=0 关闭景深
@@ -52,6 +57,7 @@ export function detectQuality() {
   if (params.get('bloom') === '0') preset.bloom = false; // ?bloom=0 关闭泛光
   return {
     tier,
+    preference,
     ...preset,
     pixelRatio: pixelLimit(tier),
     mobile,

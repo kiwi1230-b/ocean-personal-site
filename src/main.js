@@ -32,6 +32,7 @@ import { createDepthGauge } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
+import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels } from './core/models.js';
 import { compileForScene, createModelWarmup } from './core/model-warmup.js';
@@ -129,6 +130,7 @@ loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
 
 // —— 输入 ——
 const travel = new Travel(window);
+restoreDistance(travel);
 const modelsReady = loadModels(quality.tier, warmup, content.sections, travel.distance);
 const pointer = new Pointer(renderer.domElement);
 const rig = createCameraRig(camera, travel, pointer, quality);
@@ -150,6 +152,7 @@ const gauge = createDepthGauge(uiRoot, content.allSections, { onSurface: toSurfa
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
 const sound = createSound(uiRoot);
+createQualityMenu(uiRoot, quality, travel);
 const router = createRouter(content.byRoute, (node) => {
   rig.setFocus(node ? stations.spotOf(node.section) : null); // 打开内容时镜头转向对应物件
   if (!node) { panel.close(); return; }

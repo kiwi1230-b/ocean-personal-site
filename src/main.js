@@ -137,7 +137,7 @@ loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
 
 // —— 输入 ——
 const travel = new Travel(window);
-if (fishSchools.vortex && new URLSearchParams(location.search).get('view') === 'vortex') {
+if (fishSchools.vortex && ['mobius', 'vortex'].includes(new URLSearchParams(location.search).get('view'))) {
   travel.jumpTo(fishSchools.vortex.view);
 }
 restoreDistance(travel);

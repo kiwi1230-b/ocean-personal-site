@@ -9,10 +9,10 @@ const MAX_FOV = 85; // 竖屏时最多放宽到多少
 const MIN_H_FOV = 58; // 竖屏时希望保留的水平视野角（让两侧站点物件不出画）
 
 // 竖屏（手机）时加大竖直视野，保证水平方向看得够宽
-function baseFov(aspect) {
+function baseFov(aspect, horizontal = MIN_H_FOV, maximum = MAX_FOV) {
   const rad = Math.PI / 180;
-  const needed = (2 * Math.atan(Math.tan((MIN_H_FOV * rad) / 2) / aspect)) / rad;
-  return Math.min(MAX_FOV, Math.max(BASE_FOV, needed));
+  const needed = (2 * Math.atan(Math.tan((horizontal * rad) / 2) / aspect)) / rad;
+  return Math.min(maximum, Math.max(BASE_FOV, needed));
 }
 const PATH_SWAY = 0.9; // 路线左右摆幅：镜头略微让到礁石主体的对侧
 const LOOK_LEAN = 0.07; // 镜头朝礁石主体一侧偏转的角度（弧度）
@@ -25,8 +25,11 @@ const FOCUS_ASPECT = [0.16, 0.6]; // 左侧海景从竖窄到宽敞，逐渐恢�
 // —— 结尾：快到终点时镜头慢慢仰起，看向那道通往水面的光柱 ——
 const END_RANGE = 26; // 离终点多远开始仰头
 const END_LOOK_UP = 0.36; // 到终点时仰起的角度（弧度）
-const VORTEX_PITCH = 0.19; // 从近海床的观察点看向鱼群中段
+const VORTEX_PITCH = 0.205; // 从近海床的观察点看向双环中段
+const VORTEX_RISE = 0.16; // 游近时再抬头一点，随后从鱼群下方经过
 const VORTEX_FOV = 62;
+const VORTEX_H_FOV = 52;
+const VORTEX_MAX_FOV = 100;
 
 export function createCameraRig(camera, travel, pointer, quality, vortex) {
   const calm = quality.reducedMotion ? 0.25 : 1;
@@ -81,8 +84,12 @@ export function createCameraRig(camera, travel, pointer, quality, vortex) {
 
       tilt += smoothstep(world.length - END_RANGE, world.length, travel.distance) * END_LOOK_UP;
       const lift = (vortex?.framing(travel.distance) ?? 0) * (1 - focusW);
-      tilt += (VORTEX_PITCH - pitch) * lift;
-      yaw += lean * LOOK_LEAN * lift;
+      if (lift > 0) {
+        const rise = VORTEX_RISE * smoothstep(vortex.view, vortex.view + 10, travel.distance);
+        tilt += (VORTEX_PITCH + rise - pitch) * lift;
+        // 正在拨鱼时减弱横向视差，避免手指和鱼群在窄屏上错开。
+        yaw += (lean * LOOK_LEAN + pointer.smooth.x * 0.08 * parallax) * lift;
+      }
 
       // 聚焦：位置朝物件靠近并下降，视线转向物件；宽屏时再偏一点，让物件落在面板左边的空处
       if (focus) { focusX = focus.x; focusY = focus.y; focusZ = focus.z; }
@@ -107,7 +114,8 @@ export function createCameraRig(camera, travel, pointer, quality, vortex) {
 
       // 速度感：游得越快视野越宽
       const normalFov = baseFov(camera.aspect) + (CINE.fov - BASE_FOV) * cine;
-      const fov = normalFov + Math.max(0, VORTEX_FOV - normalFov) * lift + swim * 9 * calm;
+      const wide = lift > 0 ? Math.max(VORTEX_FOV, baseFov(camera.aspect, VORTEX_H_FOV, VORTEX_MAX_FOV)) : 0;
+      const fov = normalFov + Math.max(0, wide - normalFov) * lift + swim * 9 * calm;
       if (Math.abs(camera.fov - fov) > 0.01) {
         camera.fov = fov;
         camera.updateProjectionMatrix();

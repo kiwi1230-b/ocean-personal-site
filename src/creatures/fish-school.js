@@ -1,5 +1,5 @@
 // 热带鱼群：每种鱼一个 InstancedMesh，按鱼群（school）组织
-// - 平时按各自的节奏缓慢巡游，珊瑚花园的一部分海金鱼汇成漩涡
+// - 平时按各自的节奏缓慢巡游，珊瑚花园的一部分海金鱼汇成双环
 // - 鼠标靠近时受惊散开
 // - 被镜头甩在身后的鱼群会在前方重新出现
 // - 向导：访客开始潜水后，一小群小丑鱼从旁边游过来，一路跟在画面边上（见 GUIDE 常量与 updateGuide）
@@ -67,21 +67,28 @@ const GUIDE = {
 const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大小）
 const PITCH_SPEED = 0.3; // 游得比这慢时鱼身逐渐放平（悬停时不会一直仰头或低头）
 
-function swimmingMaterial(m, key, length) {
+function swimmingMaterial(m, key, length, selfLit = 0.14) {
   m.side = THREE.DoubleSide;
   return patchMaterial(m, {
-    key: `fish-${key}`, selfLit: 0.14, shade: 0.6, vertexTransform: SWIM,
+    key: `fish-${key}`, selfLit, shade: 0.6, vertexTransform: SWIM,
     vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;',
     uniforms: { uHalfLen: { value: length / 2 } },
   });
 }
 
-// 远处的鱼群用同种鱼的低面数鱼身，一次绘制整群，不增加模型请求和投影。
-function createSmallFish(def, count) {
+// 两条带共用低面数鱼身和银鳞底图，颜色只在创建时写一次，仍然一次绘制。
+function createSmallFish(def, vortex) {
+  const count = vortex.smallCount;
   const rand = createRandom(183);
-  const geometry = buildFishGeometry(def.body, 6, 6);
-  const material = new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.48 });
-  const mesh = new THREE.InstancedMesh(geometry, swimmingMaterial(material, 'vortex', def.body.length), count);
+  const geometry = buildFishGeometry({ ...def.body, width: 0.11 }, 6, 6);
+  const material = new THREE.MeshStandardMaterial({ map: createFishTexture('silver'), roughness: 0.42 });
+  const mesh = new THREE.InstancedMesh(geometry, swimmingMaterial(material, 'vortex', def.body.length, 0.31), count);
+  const tint = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    const cool = vortex.isSilver(i);
+    tint.set(cool ? 0xe1eaff : 0xffac45).multiplyScalar(rand.range(0.8, 1.22) * (cool ? 1 : 1.42));
+    mesh.setColorAt(i, tint);
+  }
   geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, () => rand() * 6.28), 1));
   geometry.setAttribute('aRate', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, () => rand.range(0.9, 1.5)), 1));
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -328,7 +335,7 @@ export function createFishSchools(quality, anemones = []) {
     if (def.name === 'anthias') {
       vortex = createVortex(quality, count);
       sp.vortex = vortex;
-      if (vortex) sp.small = createSmallFish(def, vortex.smallCount);
+      if (vortex) sp.small = createSmallFish(def, vortex);
     }
     group.add(sp.mesh);
     return sp;

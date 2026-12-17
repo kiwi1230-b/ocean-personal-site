@@ -58,6 +58,12 @@ const PAINTERS = {
     g.addColorStop(0, '#ff9a3d'); g.addColorStop(0.5, '#ff5fa8'); g.addColorStop(0.9, '#ff4f9a'); g.addColorStop(1, '#ffd23f');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   },
+  silver(ctx) {
+    ctx.fillStyle = '#eef1ff'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#657699'; ctx.fillRect(0, H * 0.07, W, H * 0.36);
+    ctx.fillStyle = '#ffffff';
+    for (const v of [0.04, 0.46]) ctx.fillRect(0, H * v, W * 0.9, H * 0.04);
+  },
   butterfly(ctx) {
     // 白身黄背，黑色眼带，尾部黑点
     ctx.fillStyle = '#fff6dc'; ctx.fillRect(0, 0, W, H);

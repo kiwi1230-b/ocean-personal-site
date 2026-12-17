@@ -2,6 +2,7 @@
   "title": "KIWI · 个人网站",
   "name": "KIWI",
   "tagline": "一条从设计游向 AI 的🐟",
+  "contactRoute": "contact",
   "actions": [
     { "label": "看项目", "route": "projects" },
     { "label": "看简历", "route": "about/resume" }

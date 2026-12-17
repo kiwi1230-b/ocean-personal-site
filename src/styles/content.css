@@ -1,5 +1,5 @@
 /* 成品封面和过程链接在阅读版、三维面板中使用同一份排版。 */
-.panel:has(.work-grid, .comparison, .resume) {
+.panel:has(.work-grid, .comparison, .resume, .article-next, .copy-mail) {
   background: linear-gradient(145deg, rgba(5, 48, 73, .92), rgba(4, 25, 45, .96));
 }
 .panel:has(.work-grid) .panel-children { margin-top: 20px; }
@@ -61,6 +61,40 @@
   color: var(--accent-warm); box-shadow: inset 0 -2px currentColor;
 }
 .resume :is(h2, h3):focus, .panel:has(.resume) h1:focus { outline: none; }
+
+/* 复制只在能执行脚本时出现，原来的邮箱链接始终可用。 */
+.copy-mail, .article-next .contact-link {
+  display: inline-flex; align-items: center; justify-content: center; padding: 8px 18px;
+  min-height: 44px; border: 1px solid #a2d9ec80; border-radius: 999px;
+  background: transparent; color: #b7eeff; font: inherit; font-size: 14px; cursor: pointer;
+}
+.copy-mail { min-width: 100px; }
+.copy-mail:hover, .article-next .contact-link:hover { border-color: #b7eeff; background: #79c3ef17; }
+.resume .copy-mail {
+  margin-left: 10px; padding: 0 6px; min-width: 74px; border: none; border-radius: 6px;
+  color: var(--accent-warm);
+}
+.mail-feedback:not(:has(input)) {
+  position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+}
+.mail-feedback:has(input) {
+  display: block; width: 100%; color: var(--accent-warm); font-size: 14px; margin-top: 10px;
+}
+.mail-feedback input {
+  display: block; margin-top: 8px; width: min(100%, 300px); border: 0; border-radius: 6px;
+  padding: 12px; color: #06263e; font: 16px var(--font); user-select: all;
+}
+.article-next {
+  display: flex; align-items: center; gap: 16px; margin-top: 36px;
+  border-top: 1px solid #a2d9ec66; padding-top: 22px;
+}
+.article-next a { min-height: 44px; text-decoration: none; }
+.article-next a:not(.contact-link) {
+  display: block; padding-block: 9px; font-size: 16px; color: var(--accent-warm); overflow-wrap: anywhere;
+}
+.article-next a span { display: block; font-size: 13px; color: #bfdee9; margin-bottom: 4px; }
+.article-next a:not(.contact-link):hover { text-decoration: underline; text-underline-offset: 4px; }
+.article-next .contact-link { flex: none; margin-left: auto; }
 
 /* 两组画面放在同一条片子里，共享播放、暂停和进度。 */
 .panel:has(.comparison) .panel-title { font-size: clamp(20px, 5.5vw, 29px); letter-spacing: .04em; }

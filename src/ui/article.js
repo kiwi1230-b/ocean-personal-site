@@ -2,6 +2,60 @@
 import { el } from './dom.js';
 import { bindComparison } from './comparison.js';
 
+const COPY_FEEDBACK_MS = 2400;
+
+function bindMail(root, signal) {
+  const action = root.querySelector('.panel-links a[href^="mailto:"], a.reader-link[href^="mailto:"]');
+  const link = action || root.querySelector('.markdown a[href^="mailto:"]');
+  if (!link) return;
+  // 只复制地址，去掉邮件主题和正文等参数。
+  let address;
+  try { address = decodeURIComponent(new URL(link.href).pathname); }
+  catch { return; }
+  if (!address) return;
+
+  const copy = el('button', 'copy-mail', '复制邮箱');
+  copy.type = 'button';
+  const feedback = el('span', 'mail-feedback');
+  feedback.setAttribute('role', 'status');
+  link.after(copy, feedback);
+  let timer, pending = false;
+  copy.addEventListener('click', async () => {
+    if (pending) return;
+    pending = true;
+    clearTimeout(timer);
+    copy.textContent = '复制邮箱';
+    feedback.replaceChildren();
+    try {
+      await navigator.clipboard.writeText(address);
+      if (signal.aborted) return;
+      copy.textContent = '已复制';
+      feedback.textContent = '邮箱地址已复制';
+      timer = setTimeout(() => {
+        copy.textContent = '复制邮箱';
+        feedback.textContent = '';
+      }, COPY_FEEDBACK_MS);
+    } catch {
+      // 不支持自动复制或被拒绝时，直接选中地址，保留手动复制的方式。
+      if (signal.aborted) return;
+      const field = el('input');
+      field.value = address;
+      field.readOnly = true;
+      field.setAttribute('aria-label', '邮箱地址');
+      feedback.replaceChildren('请长按地址或用键盘复制', field);
+      field.focus();
+      field.select();
+    } finally {
+      pending = false;
+    }
+  }, { signal });
+  signal.addEventListener('abort', () => {
+    clearTimeout(timer);
+    copy.remove();
+    feedback.remove();
+  }, { once: true });
+}
+
 function bindResume(root, signal) {
   const resume = root.querySelector('.resume');
   if (!resume) return;
@@ -60,4 +114,5 @@ function bindResume(root, signal) {
 export function bindArticle(root, signal) {
   bindComparison(root, signal);
   bindResume(root, signal);
+  bindMail(root, signal);
 }

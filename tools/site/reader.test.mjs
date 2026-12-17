@@ -65,4 +65,29 @@ test('作品封面可以直接打开成品，过程链接和站内案例仍可�
   assert.ok(html.includes('src="/nested/images/sea.webp"'));
   assert.ok(html.includes('srcset="/nested/images/sea-mobile.webp"'));
   assert.ok(html.includes('<details class="reader-menu">'));
+  assert.equal((html.match(/class="article-next"/g) || []).length, 2);
+  assert.ok(html.includes('href="#/works/study"><span>下一个项目</span>练习'));
+  assert.ok(html.includes('href="#/works/demo"><span>下一个项目</span>样例'));
+  assert.doesNotMatch(html, /class="contact-link"/);
+});
+
+test('页尾根据内容树查找作品和联系入口，单个项目不循环到自身', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ocean-links-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'sections'));
+  writeFileSync(join(dir, 'site.json'), JSON.stringify({ name: 'K', contactRoute: 'hello' }));
+  writeFileSync(join(dir, 'sections/01-cv.json'), JSON.stringify({
+    id: 'cv', title: '介绍', body: '## 经历', layout: 'resume',
+  }));
+  writeFileSync(join(dir, 'sections/02-samples.json'), JSON.stringify({
+    id: 'samples', title: '作品', layout: 'showcase', children: [{ id: 'first', title: '样例', body: '内容' }],
+  }));
+  writeFileSync(join(dir, 'sections/03-hello.json'), JSON.stringify({
+    id: 'hello', title: '写信', links: [{ label: '发邮件', url: 'mailto:hi@example.org' }],
+  }));
+  const html = renderReader(dir, '/nested/');
+  assert.ok(html.includes('href="#/samples">看作品'));
+  assert.equal((html.match(/class="contact-link" href="#\/hello">写信/g) || []).length, 2);
+  assert.ok(html.includes('href="mailto:hi@example.org"'));
+  assert.doesNotMatch(html, /下一个项目/);
 });

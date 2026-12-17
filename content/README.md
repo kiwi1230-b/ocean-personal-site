@@ -51,7 +51,7 @@ content/
 | `body` | | 正文，Markdown 格式（换行写 `\n`） |
 | `file` | | 正文太长时，写在 `posts/xxx.md` 里，这里填 `posts/xxx.md` |
 | `layout` | | 简历文章可填 `"resume"`。把姓名、联系方式和要点写在正文开头。每个 `## 二级标题` 自动成为一个跳读按钮，建议用 4 个字左右的短标题，具体岗位用 `### 三级标题`。文内可用 `[案例](#/projects/motion)` 链接到其他内容。 |
-| `links` | | 按钮链接：`[{ "label": "GitHub", "url": "https://..." }]` |
+| `links` | | 按钮链接：`[{ "label": "GitHub", "url": "https://..." }]`。填 `mailto:邮箱地址` 时会自动附带复制按钮。没有按钮时，正文里的第一个邮箱链接也可以复制。 |
 | `children` | | 下一级内容列表（二级、三级） |
 | `skills` | | 技能列表：`[{ "name": "Figma", "level": 5 }]`（1–5） |
 
@@ -61,7 +61,7 @@ content/
 |---|---|
 | `marker` | 海底的站点物件：`bottle` 漂流瓶 / `chest` 宝箱 / `sign` 旧船舵路牌 / `shell` 贝壳 / `lantern` 发光灯 |
 | `filters` | `true` 时按子项的 `category` 显示筛选按钮 |
-| `layout` | 填 `"showcase"` 显示带封面的作品列表。每个子项的第一条 `links` 是成品入口，另有「看过程」通往详情。链接填 `/` 可回到本站海景。没有链接时封面打开详情，可用子项 `actionLabel` 指定按钮文字 |
+| `layout` | 填 `"showcase"` 显示带封面的作品列表。每个子项的第一条 `links` 是成品入口，另有「看过程」通往详情。链接填 `/` 可回到本站海景。没有链接时封面打开详情，可用子项 `actionLabel` 指定按钮文字。详情页底部按子项顺序链接下一个项目，末项接回第一项。简历末尾自动链接到第一个作品列表。 |
 | `zone` | 这个板块所在的海底场景：`sandbar` 阳光沙洲 / `meadow` 海草草甸（有沉船）/ `garden` 珊瑚花园 / `wall` 礁壁岩拱 / `kelp` 海带森林 / `abyss` 发光深海。不填则按顺序自动分配，最后一个板块默认是深海 |
 
 ## 首屏（site.json）
@@ -69,6 +69,7 @@ content/
 | 字段 | 说明 |
 |---|---|
 | `name` / `tagline` | 首屏大字显示的名字和一句话介绍 |
+| `contactRoute` | 简历和项目详情页底部的联系入口，填联系板块的路径，如 `contact`。按钮名称取该板块标题，留空或删掉目标板块时自动隐藏。 |
 | `actions` | 首屏按钮按顺序展示，第一项为主按钮。`route` 填板块或完整子路径，如 `projects`、`about/resume`。外部或静态页面填 `url`，如 `/portfolio/index.html`，新窗口打开。首屏不展示空路径，滚轮或上滑即可下潜 |
 
 ## 珍珠小游戏（site.json 的 pearls）

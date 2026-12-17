@@ -76,14 +76,38 @@ function childrenOf(node, base) {
   return `<div class="work-grid">${cards.join('')}</div>`;
 }
 
-function article(node, dir, base) {
+// 由内容树生成页尾导航，排序、增删作品时不必手改每一篇的地址。
+function followUp(node, content) {
+  const resume = node.layout === 'resume';
+  if (!resume && node.parent?.layout !== 'showcase') return '';
+  const contact = content.byRoute.get(content.site.contactRoute);
+  let next;
+  if (resume) {
+    next = content.sections.find((section) => section.layout === 'showcase');
+  } else {
+    const siblings = node.parent.children;
+    if (siblings.length > 1) next = siblings[(siblings.indexOf(node) + 1) % siblings.length];
+  }
+  const links = [];
+  if (next) {
+    const name = escape(next.title);
+    const label = resume ? `看${name}` : `<span>下一个项目</span>${name}`;
+    links.push(`<a href="#/${escape(next.route)}">${label}&nbsp;→</a>`);
+  }
+  if (contact && contact !== node && contact !== next) {
+    links.push(`<a class="contact-link" href="#/${escape(contact.route)}">${escape(contact.title)}</a>`);
+  }
+  return links.length ? `<nav class="article-next" aria-label="继续浏览">${links.join('')}</nav>` : '';
+}
+
+function article(node, dir, base, content) {
   const md = renderMarkdown(node, dir);
   const links = node.links?.map(({ url, label }) =>
     `<a class="reader-link" href="${escape(url)}">${escape(label)}</a>`).join('') || '';
   const skills = node.skills?.map((s) => `<li>${escape(s.name)} · ${escape(s.level)}/5</li>`).join('') || '';
   const meta = [node.subtitle, node.date, node.category, ...(node.tags || [])].filter(Boolean).map(escape);
   return `<article id="/${escape(node.route)}" tabindex="-1">
-    <a class="reader-back" href="#/${escape(node.parent?.route)}">‹　${escape(node.parent?.title || '全部内容')}</a>
+    ${node.parent ? `<a class="reader-back" href="#/${escape(node.parent.route)}">‹　${escape(node.parent.title)}</a>` : ''}
     <h1>${escape(node.title)}</h1>
     ${meta.length ? `<p class="reader-meta">${meta.join('　·　')}</p>` : ''}
     ${node.cover && !node.comparison ? `<img class="reader-cover" loading="lazy" src="${escape(node.cover)}" alt="">` : ''}
@@ -91,6 +115,7 @@ function article(node, dir, base) {
     ${skills ? `<ul>${skills}</ul>` : ''}
     ${links}
     ${childrenOf(node, base)}
+    ${followUp(node, content)}
   </article>`;
 }
 
@@ -127,7 +152,7 @@ export function renderReader(dir, base = '/') {
   return `<header><a class="reader-brand" href="#/">${escape(content.site.name)}　<span>返回首页</span></a>
     <a id="enter-ocean" hidden>进入 3D　↗</a></header>
     <p id="reader-status" role="status" hidden></p>
-    ${Array.from(content.byRoute.values(), (node) => article(node, dir, base)).join('')}
+    ${Array.from(content.byRoute.values(), (node) => article(node, dir, base, content)).join('')}
     ${home(content.site, groups, base)}`;
 }
 

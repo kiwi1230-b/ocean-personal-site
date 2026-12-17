@@ -31,7 +31,7 @@ export function createPanel(root, { onClose }) {
   // 原生对话框隔离背景，另外让首尾控件相接，避免连续 Tab 跳到浏览器地址栏。
   panel.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
-    const items = [...panel.querySelectorAll('a[href], button, [tabindex], video[controls], summary')]
+    const items = [...panel.querySelectorAll('a[href], button, input, [tabindex], video[controls], summary')]
       .filter((item) => item.tabIndex >= 0 && !item.disabled && item.getClientRects().length);
     const first = items[0], last = items.at(-1);
     if (e.target !== (e.shiftKey ? first : last)) return;
@@ -155,12 +155,17 @@ export function createPanel(root, { onClose }) {
       node.links.forEach((l) => {
         const a = el('a', 'btn', l.label);
         a.href = l.url === import.meta.env.BASE_URL ? '#/' : l.url;
-        if (!a.getAttribute('href').startsWith('#')) { a.target = '_blank'; a.rel = 'noopener'; }
+        if (!a.getAttribute('href').startsWith('#') && a.protocol !== 'mailto:') {
+          a.target = '_blank';
+          a.rel = 'noopener';
+        }
         links.append(a);
       });
       body.append(links);
     }
     if (node.children.length) body.append(renderChildren(node, article?.querySelector('.work-grid')));
+    const next = article?.querySelector('.article-next');
+    if (next) body.append(next.cloneNode(true));
     bindArticle(body, articleEvents.signal);
     scroller.scrollTop = 0;
   }

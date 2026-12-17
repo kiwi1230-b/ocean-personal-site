@@ -7,17 +7,42 @@ const PRESETS = {
   low: { pixelRatio: 1.5, fish: 400, coral: 300, grass: 1000, particles: 900, bubbles: 180, terrain: [70, 240], godrays: 7, rocks: 80, starfish: 60, crabs: 6, shadows: 0, dof: false, ao: false, bloom: false, chroma: false },
 };
 
+const PIXELS = { high: 3700000, medium: 2000000, low: 1200000 };
+const SOFTWARE = /SwiftShader|llvmpipe|Microsoft Basic Render|softpipe|software rasterizer/i;
+const PHONE_GPU = /Adreno|Mali|PowerVR|Xclipse|Apple A\d+/i;
+const INTEGRATED = /Intel.*(?:UHD|Iris|HD Graphics|Arc(?:\(TM\))?\s*(?:Graphics|\d{3}[VT]))|Intel(?:\(R\))? Graphics|Radeon(?:\(TM\))?\s*(?:Graphics|\d{3}M\b|Vega)|Vega \d\b|Apple (?:M\d+|GPU)/i;
+
+function readRenderer() {
+  let gl;
+  try {
+    gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
+  } catch {
+    return ''; // 隐私保护模式可能隐藏显卡型号
+  } finally {
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}
+
+export function chooseTier(gpu, mobile, cores, memory) {
+  if (mobile || SOFTWARE.test(gpu) || PHONE_GPU.test(gpu)) return 'low';
+  if (INTEGRATED.test(gpu) || cores <= 4 || memory <= 4) return 'medium';
+  return 'high';
+}
+
+export function pixelLimit(tier, w = innerWidth, h = innerHeight, dpr = devicePixelRatio) {
+  return Math.min(dpr || 1, PRESETS[tier].pixelRatio, Math.sqrt(PIXELS[tier] / Math.max(1, w * h)));
+}
+
 export function detectQuality() {
   const params = new URLSearchParams(location.search);
-  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
-  const cores = navigator.hardwareConcurrency || 4;
-  const memory = navigator.deviceMemory || 8;
-
-  // 手机和配置较低的电脑用中档（有阴影和泛光，生物数量约为高画质的一半，卡顿时自动降清晰度）；low 档只在网址加 ?quality=low 时使用
-  let tier = 'high';
-  if (mobile || cores <= 4 || memory <= 4) tier = 'medium';
+  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
+    || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+    || matchMedia('(pointer: coarse) and (hover: none)').matches;
   const forced = params.get('quality');
-  if (forced && PRESETS[forced]) tier = forced;
+  const tier = Object.hasOwn(PRESETS, forced) ? forced
+    : chooseTier(mobile ? '' : readRenderer(), mobile, navigator.hardwareConcurrency, navigator.deviceMemory);
 
   const preset = { ...PRESETS[tier] };
   if (params.get('dof') === '0') preset.dof = false; // ?dof=0 关闭景深
@@ -28,7 +53,7 @@ export function detectQuality() {
   return {
     tier,
     ...preset,
-    pixelRatio: Math.min(window.devicePixelRatio || 1, preset.pixelRatio),
+    pixelRatio: pixelLimit(tier),
     mobile,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     debug: params.has('debug'),

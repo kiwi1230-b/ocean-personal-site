@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { shared, updateEnvironment, depthFactor, baseHeight } from './core/env.js';
 import { lookFocus } from './core/look.js';
-import { detectQuality, createFpsGuard } from './core/quality.js';
+import { detectQuality, createFpsGuard, pixelLimit } from './core/quality.js';
 import { patchSettings } from './core/material-patch.js';
 import { Travel } from './core/travel.js';
 import { Pointer } from './core/pointer.js';
@@ -185,7 +185,13 @@ function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   postfx?.setSize(window.innerWidth, window.innerHeight);
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => {
+  quality.pixelRatio = pixelLimit(quality.tier);
+  renderer.setPixelRatio(quality.pixelRatio);
+  lastPixelRatio = quality.pixelRatio;
+  shared.uPixelRatio.value = lastPixelRatio;
+  resize();
+});
 router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
 
 // —— 主循环 ——

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { world, baseHeight, smoothstep, SURFACE_Y } from '../core/env.js';
 import { createRandom } from '../core/random.js';
+import { readingFish } from '../core/pointer.js';
 import { createOrbit, SPAN } from './fish-knot.js';
 
 const COUNT = { high: 348, medium: 206, low: 108 };
@@ -124,8 +125,9 @@ export function createVortex(quality, available) {
         }
         orbit.position(f, base, _aim);
         f.velocity.addScaledVector(f.offset, -FOLLOW * dt);
-        if (!ctx.panelOpen && ctx.pointer.active) scatter(f, ctx.pointer.ray, force);
-        else if (pulse > 0) scatter(f, tap, force * smoothstep(0, TAP_TIME, pulse));
+        if (!ctx.panelOpen && ctx.pointer.active) {
+          if (!import.meta.env?.DEV || !readingFish(ctx.pointer, f.pos)) scatter(f, ctx.pointer.ray, force);
+        } else if (pulse > 0) scatter(f, tap, force * smoothstep(0, TAP_TIME, pulse));
         f.velocity.multiplyScalar(damping);
         f.offset.addScaledVector(f.velocity, dt).clampLength(0, 3.5);
         _aim.add(f.offset);

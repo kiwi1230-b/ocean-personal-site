@@ -2,7 +2,12 @@
 import * as THREE from 'three';
 import { sampleLens } from './lens.js';
 
-const TAP_DISTANCE = 10; // 手指滑动超过这个距离当作游动，不打开沿途站点
+export const TAP_DISTANCE = 10; // 手指滑动超过这个距离当作游动，不打开沿途站点
+
+// 试读时鼠标移近发光的鱼，只有这一条不再受惊，其他鱼照常避让。
+export function readingFish(pointer, pos) {
+  return pointer.litFish?.distanceToSquared(pos) < 0.00001;
+}
 
 export class Pointer {
   constructor(dom, lens = 0) {
@@ -54,7 +59,7 @@ export class Pointer {
    * @returns {number} 0 = 不受影响，1 = 正好在射线上
    */
   proximity(pos, radius, out) {
-    if (!this.active) return 0;
+    if (!this.active || (import.meta.env?.DEV && readingFish(this, pos))) return 0;
     const ray = this.raycaster.ray;
     _d.copy(pos).sub(ray.origin);
     const along = _d.dot(ray.direction);

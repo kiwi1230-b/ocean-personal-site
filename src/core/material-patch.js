@@ -106,6 +106,7 @@ ${caustics ? `{
   gl_FragColor.rgb *= exp(-vFogDepth * vec3(${ABSORB.map((v) => v.toFixed(4)).join(', ')}));
 #endif
 #include <fog_fragment>`);
+    if (import.meta.env.DEV) patchSettings.preview?.(shader, key);
   };
   material.customProgramCacheKey = () => `patched-${key}-${fastCaustics ? 'fast' : Number(chroma)}`;
   return material;

@@ -1,0 +1,57 @@
+/* 入口只有生物本身。透明热区随模型移动，键盘聚焦时才画轮廓。 */
+.dream-host {
+  position: absolute; top: 0; left: 0; border: 0; background: none;
+  pointer-events: auto; cursor: pointer; touch-action: none; border-radius: 50%;
+}
+.dream-host:focus-visible { outline: 2px solid #fff4cb; outline-offset: 3px; }
+.dream-reader {
+  --paper: #effaff; --soft: #9dc9d6; --line: #b6e4ff2e;
+  --book: "Songti SC", "STSong", "Noto Serif CJK SC", SimSun, serif;
+  width: min(660px, 94vw); max-width: none; max-height: min(820px, 90dvh);
+  margin: auto; padding: 0; overflow: hidden; color: var(--paper); border-radius: 20px;
+  border: 1px solid var(--line); box-shadow: 0 24px 100px #00162766;
+  background: radial-gradient(ellipse at 2% 0%, #16465c, transparent 56%), #071e30f7;
+}
+.dream-reader[open] { display: flex; flex-direction: column; }
+.dream-reader::backdrop { background: #00192e69; backdrop-filter: blur(5px); }
+@media (prefers-reduced-motion: no-preference) {
+  .dream-reader[open] { animation: dream-surface .24s ease-out; }
+  @keyframes dream-surface { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+}
+.dream-reader header, .dream-reader footer {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 30px; gap: 12px;
+}
+.dream-reader header { border-bottom: 1px solid var(--line); padding-right: 18px; }
+.dream-reader header div { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; }
+.dream-reader strong { font: 600 21px/1.6 var(--book); letter-spacing: .16em; color: #ffe3af; }
+.dream-reader small { font-size: 13px; line-height: 1.6; color: var(--soft); letter-spacing: .06em; }
+.dream-reader button {
+  cursor: pointer; min-height: 44px; padding: 0 6px; background: none;
+  border: none; color: #bce7f1; font: inherit; font-size: 15px;
+}
+.dream-reader button:hover, .dream-reader .dream-return { color: #ffe3af; }
+.dream-reader button:focus-visible { outline: 2px solid #ffe3af; outline-offset: -2px; border-radius: 8px; }
+.dream-reader button:disabled { visibility: hidden; }
+.dream-reader .dream-close { min-width: 44px; font-size: 26px; font-weight: 300; }
+.dream-reader article {
+  outline: none; padding: 30px 42px; overflow: auto; overscroll-behavior: contain;
+  scrollbar-color: #9ac5d255 transparent; scrollbar-width: thin;
+  mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
+}
+.dream-reader h2 { font: 500 30px/1.5 var(--book); letter-spacing: .07em; margin-bottom: 20px; }
+.dream-reader p { font: 18px/2 var(--book); letter-spacing: .045em; text-align: justify; }
+.dream-reader p + p { margin-top: 1em; }
+.dream-reader article small { display: block; margin-top: 28px; }
+.dream-reader footer { border-top: 1px solid var(--line); }
+@media (max-width: 540px), (max-height: 550px) {
+  .dream-reader { max-height: 94dvh; border-radius: 14px; }
+  .dream-reader header { padding: 6px 6px 6px 18px; }
+  .dream-reader header div { gap: 0 10px; }
+  .dream-reader article { padding: 16px 21px 20px; }
+  .dream-reader h2 { font-size: 25px; margin-bottom: 14px; }
+  .dream-reader p { font-size: 17px; line-height: 1.94; }
+  .dream-reader small { font-size: 12px; }
+  .dream-reader footer { padding: 5px 12px; gap: 4px; }
+  .dream-reader button { font-size: 14px; }
+}

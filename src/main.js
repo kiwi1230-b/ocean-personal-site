@@ -108,11 +108,12 @@ const pearlTexts = content.site.pearls || [];
 const pearls = createPearls(pearlTexts.length, haloTexture(), progress, (i, pos) => { bubbles.burst(pos, 10); sound.bubbles(5); diveLog.announce(i); });
 const fishSchools = createFishSchools(quality, reef.anemones); // 小丑鱼住在路线附近的海葵上
 const turtles = createTurtles(2);
+const plants = createPlants(quality, reef.corals, reef.blocked);
 const modules = [
   water,
   createSeabed(quality),
   reef,
-  createPlants(quality, reef.corals, reef.blocked), // 珊瑚旁边会额外长出海草丛；海草不从珊瑚、礁石、地标和站点物件里长出来
+  plants,
   createProps(),
   createCritters(quality, reef.blocked), // 海星、螃蟹避开珊瑚、礁石、地标和站点物件
   createGodRays(quality),
@@ -127,6 +128,24 @@ const modules = [
   bubbles,
   stations,
 ];
+const params = new URLSearchParams(location.search);
+let dream;
+// 只有显式打开本地预览才读稿。正常入口和生产包都不包含试读数据。
+if (import.meta.env.DEV && params.has('dream')) {
+  const draft = import.meta.glob('/content/dream.local.json', { import: 'default' })['/content/dream.local.json'];
+  if (draft) {
+    try {
+      const [{ createDream }, book] = await Promise.all([import('./scene/dream.js'), draft()]);
+      dream = createDream(book, {
+        fish: fishSchools.object, plants: plants.object, halo: haloTexture(), quality,
+        startAt: Number(params.get('dream')), sections: content.sections,
+      });
+      modules.push(dream);
+    } catch (error) {
+      console.warn('本地试读稿未载入，继续正常潜水。', error);
+    }
+  }
+}
 modules.forEach((m) => scene.add(m.object));
 
 const postfx = createPostFX(renderer, scene, camera, quality);
@@ -137,7 +156,8 @@ loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
 
 // —— 输入 ——
 const travel = new Travel(window);
-if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(new URLSearchParams(location.search).get('view'))) {
+if (dream?.view) travel.jumpTo(dream.view);
+else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get('view'))) {
   travel.jumpTo(fishSchools.vortex.view);
 }
 restoreDistance(travel);
@@ -248,7 +268,7 @@ if (!frozen) renderer.setAnimationLoop((stamp) => {
     if (stamp < nextFrame - FRAME_TOLERANCE) return;
     nextFrame = (stamp - nextFrame > MOBILE_INTERVAL ? stamp : nextFrame) + MOBILE_INTERVAL;
   }
-  if (panel.isOpen && fullPanel.matches && loader.isDone) {
+  if ((dream?.isOpen || (panel.isOpen && fullPanel.matches)) && loader.isDone) {
     panelSince ??= now;
     if (now - panelSince >= PANEL_TRANSITION && travel.flyTarget === null && travel.jumps === lastJump) {
       if (warmup.tick()) shadowFrame = 0;
@@ -280,7 +300,10 @@ function frame(dt, now = performance.now()) {
   const t = shared.uTime.value;
   ctx.time = t;
 
-  travel.update(dt);
+  if (dream?.isOpen) {
+    travel.impulse = travel.velocity = 0;
+    travel.flyTarget = null;
+  } else travel.update(dt);
   updateEnvironment(travel.z, scene, lights);
   pointer.update(dt, camera);
   rig.update(dt, t);
@@ -306,7 +329,7 @@ function frame(dt, now = performance.now()) {
     renderer.shadowMap.needsUpdate = active && shadowFrame++ % SHADOW_INTERVAL === 0;
   }
 
-  ctx.panelOpen = panel.isOpen;
+  ctx.panelOpen = panel.isOpen || !!dream?.isOpen;
   ctx.avoidSide = stations.arrived ? Math.sign(stations.spotOf(stations.arrived).x) : 0; // 到站时站点物件在哪一侧（向导海龟让开）
   if (stations.arrived) progress.add('stations', stations.arrived.id); // 潜水日志：记下到过的站
   for (const m of modules) m.update?.(dt, ctx);

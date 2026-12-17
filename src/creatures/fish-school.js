@@ -1,5 +1,5 @@
 // 热带鱼群：每种鱼一个 InstancedMesh，按鱼群（school）组织
-// - 平时按各自的节奏缓慢巡游，珊瑚花园的一部分海金鱼汇成双环
+// - 平时按各自的节奏缓慢巡游，珊瑚花园的两群蓝色雀鲷交织成三叶结
 // - 鼠标靠近时受惊散开
 // - 被镜头甩在身后的鱼群会在前方重新出现
 // - 向导：访客开始潜水后，一小群小丑鱼从旁边游过来，一路跟在画面边上（见 GUIDE 常量与 updateGuide）
@@ -85,8 +85,8 @@ function createSmallFish(def, vortex) {
   const mesh = new THREE.InstancedMesh(geometry, swimmingMaterial(material, 'vortex', def.body.length, 0.31), count);
   const tint = new THREE.Color();
   for (let i = 0; i < count; i++) {
-    const cool = vortex.isSilver(i);
-    tint.set(cool ? 0xe1eaff : 0xffac45).multiplyScalar(rand.range(0.8, 1.22) * (cool ? 1 : 1.42));
+    const pale = (vortex.count + i) % 2 === 1;
+    tint.set(pale ? 0xb7d4ff : 0x426ee8).multiplyScalar(rand.range(1.03, 1.58));
     mesh.setColorAt(i, tint);
   }
   geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, () => rand() * 6.28), 1));
@@ -332,10 +332,14 @@ export function createFishSchools(quality, anemones = []) {
       count = guide + homes.reduce((n, p) => n + p.size, 0);
     }
     const sp = new Species(def, count, rand, homes, quality.tier === 'high');
-    if (def.name === 'anthias') {
+    if (def.name === 'chromis') {
       vortex = createVortex(quality, count);
       sp.vortex = vortex;
-      if (vortex) sp.small = createSmallFish(def, vortex);
+      if (vortex) {
+        // 预编译带实例颜色的同一套材质，第一次游到这里不用切换着色器。
+        sp.mesh.setColorAt(0, new THREE.Color(0xffffff));
+        sp.small = createSmallFish(def, vortex);
+      }
     }
     group.add(sp.mesh);
     return sp;

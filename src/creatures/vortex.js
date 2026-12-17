@@ -1,15 +1,17 @@
-// 珊瑚花园尽头的双莫比乌斯环。暖色带借用海金鱼实例，经过时用轻量小鱼补齐两条带。
+// 珊瑚花园尽头的两股蓝色鱼群，复用青蓝色雀鲷，经过时才绘制补充的小鱼。
 import * as THREE from 'three';
 import { world, baseHeight, smoothstep, SURFACE_Y } from '../core/env.js';
 import { createRandom } from '../core/random.js';
-import { createOrbit, SPAN } from './mobius.js';
+import { createOrbit, SPAN } from './fish-knot.js';
 
 const COUNT = { high: 348, medium: 206, low: 108 };
 const SMALL = { high: 1180, medium: 820, low: 520 };
 const VIEW_DISTANCE = 30;
-const MIDWATER = 16.8; // 两环共用的圆心，给下半幅的岩拱和海床留白
-const HALF_WIDTH = 1.85;
-const HALF_DEPTH = 0.21;
+const MIDWATER = 16.8; // 三叶结中心，给下半幅的岩拱和海床留白
+const SIZE = { high: 1, medium: 1.08, low: 1.18 };
+const CROSS_SECTION = { high: 1, medium: 0.95, low: 0.86 };
+const BLUE = [new THREE.Color(0.34, 0.44, 1.65), new THREE.Color(0.84, 0.98, 2.45)];
+const NATURAL = new THREE.Color(0xffffff);
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const TAP_TIME = 0.95;
 const FOLLOW = 13; // 离群后的回游力度
@@ -47,17 +49,16 @@ export function createVortex(quality, available) {
   const view = distance - VIEW_DISTANCE;
   const base = new THREE.Vector3(1.05, baseHeight(-view) + MIDWATER, -distance);
   const orbit = createOrbit(), previous = createOrbit();
-  // 交错分配补充的小鱼。降密度截掉后面的实例时，两边仍然等量、覆盖整圈。
-  const silverShare = (count + smallCount) / (2 * smallCount);
-  let gold = 0, silver = 0;
+  const sizeFactor = SIZE[quality.tier];
+  // 两股相差一圈，主鱼和小鱼都交替分配。用实心圆截面保留鱼群厚度。
   const fish = Array.from({ length: count + smallCount }, (_, i) => {
-    const cool = i >= count && Math.round((i - count + 1) * silverShare) > silver;
+    const radius = Math.sqrt(rand()) * CROSS_SECTION[quality.tier];
+    const theta = rand() * 2 * Math.PI;
     return {
-      side: cool ? 1 : -1,
-      angle: ((cool ? silver++ : gold++) * GOLDEN_ANGLE) % (4 * Math.PI),
+      angle: (Math.floor(i / 2) * GOLDEN_ANGLE) % (2 * Math.PI) + (i % 2) * 2 * Math.PI,
       phase: rand() * Math.PI * 2,
-      lane: rand.range(-HALF_WIDTH, HALF_WIDTH), depth: rand.range(-HALF_DEPTH, HALF_DEPTH),
-      scale: cool ? rand.range(1.13, 1.67) : rand.range(0.96, 1.41),
+      lane: Math.cos(theta) * radius, depth: Math.sin(theta) * radius,
+      scale: rand.range(1.44, 2.03),
       pos: new THREE.Vector3(), offset: new THREE.Vector3(), velocity: new THREE.Vector3(),
       rotation: new THREE.Quaternion(),
     };
@@ -67,12 +68,11 @@ export function createVortex(quality, available) {
 
   return {
     view, count, smallCount, base,
-    isSilver(i) { return fish[count + i].side > 0; },
     // 靠近观察点时缓缓抬头，继续游动后恢复原视线。
     framing(d) {
       return smoothstep(view - 20, view - 2, d) * smoothstep(distance - 4, view + 8, d);
     },
-    // 附近巡游的大群从两翼绕行，避免在双环和观察者之间形成一道鱼墙。
+    // 附近巡游的大群从两翼绕行，避免挡住三叶结。
     passAround(pos, radius, dt) {
       const gap = pos.z - base.z;
       if (radius < 2 || gap < -9 || gap > VIEW_DISTANCE + 10) return;
@@ -93,8 +93,13 @@ export function createVortex(quality, available) {
     draw(dt, ctx, jump, school) {
       const gap = ctx.camera.position.z - base.z;
       const fade = smoothstep(64, 43, gap) * smoothstep(-8, -4, gap);
+      const visible = fade > 0;
       const reset = jump || !active;
-      active = fade > 0;
+      // 两套造型都完全淡出时换色，离开后其他区域的雀鲷恢复原图。
+      if (active !== visible) {
+        for (let i = 0; i < count; i++) school.mesh.setColorAt(i, visible ? BLUE[i % 2] : NATURAL);
+      }
+      active = visible;
       const density = ctx.quality.density ?? 1;
       const extra = active ? Math.round(smallCount * density) : 0;
       school.small.count = extra;
@@ -129,8 +134,8 @@ export function createVortex(quality, available) {
         f.pos.copy(_aim);
         const range = f.pos.distanceTo(ctx.camera.position);
         const small = i >= count;
-        const size = small ? f.scale * smoothstep(6, 14, range) : i < limit ? school.scale[i] * 1.58 : 0;
-        const scale = fade * smoothstep(1.9, 4.6, range) * size;
+        const size = small ? f.scale * smoothstep(6, 14, range) : i < limit ? school.scale[i] * 2.44 : 0;
+        const scale = sizeFactor * fade * smoothstep(1.9, 4.6, range) * size;
         if (_dir.lengthSq() > 1e-10) {
           const yaw = Math.atan2(-_dir.z, _dir.x);
           const pitch = Math.atan2(_dir.y, Math.hypot(_dir.x, _dir.z));

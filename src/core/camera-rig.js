@@ -25,7 +25,7 @@ const FOCUS_ASPECT = [0.16, 0.6]; // 左侧海景从竖窄到宽敞，逐渐恢�
 // —— 结尾：快到终点时镜头慢慢仰起，看向那道通往水面的光柱 ——
 const END_RANGE = 26; // 离终点多远开始仰头
 const END_LOOK_UP = 0.36; // 到终点时仰起的角度（弧度）
-const VORTEX_PITCH = 0.205; // 从近海床的观察点看向双环中段
+const VORTEX_PITCH = 0.205; // 从近海床的观察点看向鱼群中段
 const VORTEX_RISE = 0.16; // 游近时再抬头一点，随后从鱼群下方经过
 const VORTEX_FOV = 62;
 const VORTEX_H_FOV = 52;

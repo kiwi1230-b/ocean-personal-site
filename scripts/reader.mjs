@@ -50,6 +50,7 @@ export function renderReader(dir, base) {
   const files = readdirSync(folder).filter((file) => file.endsWith('.json'));
   const sections = Object.fromEntries(files.map((file) => [file, readJson(resolve(folder, file))]));
   const content = loadContent(readJson(resolve(dir, 'site.json')), sections, base);
+  const identity = [content.site.owner, content.site.role].filter(Boolean).join(' · ');
   const groups = content.sections.map((s) => `<section>
     <h2>${list([s])}</h2><nav class="reader-links">${list(s.children)}</nav>
   </section>`).join('');
@@ -57,7 +58,8 @@ export function renderReader(dir, base) {
     <a id="enter-ocean" hidden>进入 3D　↗</a></header>
     <p id="reader-status" role="status" hidden></p>
     ${Array.from(content.byRoute.values(), (node) => article(node, dir)).join('')}
-    <div class="reader-home"><h1>${escape(content.site.tagline || content.site.name)}</h1>${groups}</div>`;
+    <div class="reader-home"><h1>${escape(identity || content.site.tagline || content.site.name)}</h1>
+      ${identity && content.site.tagline ? `<p class="reader-meta">${escape(content.site.tagline)}</p>` : ''}${groups}</div>`;
 }
 
 export function readerPlugin() {

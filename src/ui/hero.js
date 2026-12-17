@@ -5,7 +5,10 @@ const SHOW_WITHIN = 8; // 离起点多远以内显示首屏
 
 export function createHero(root, site, { onDive }) {
   const hero = el('header', 'hero');
-  hero.append(el('h1', 'hero-name', site.name || ''), el('p', 'hero-tagline', site.tagline || ''));
+  hero.append(el('h1', 'hero-name', site.name || ''));
+  const identity = [site.owner, site.role].filter(Boolean).join('　·　');
+  if (identity) hero.append(el('p', 'hero-identity', identity));
+  if (site.tagline) hero.append(el('p', 'hero-tagline', site.tagline));
 
   const actions = el('div', 'hero-actions');
   (site.actions || []).forEach((a) => {

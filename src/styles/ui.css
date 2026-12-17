@@ -197,11 +197,14 @@
 .markdown img { max-width: 100%; border-radius: 12px; }
 
 .panel-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; }
-.btn {
-  display: inline-block; padding: 9px 22px; border-radius: 999px; font-size: var(--fs-sm); letter-spacing: 0.1em;
+.ui a.btn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 9px 22px;
+  border-radius: 999px; font-size: var(--fs-sm); letter-spacing: 0.1em;
   background: var(--accent-warm); color: #13304d; font-weight: var(--fw-medium);
 }
-.btn:hover { filter: brightness(1.08); }
+.ui a.btn:hover { background: #ffe2a8; }
+.ui a.btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 4px #13304d; }
+.ui a.btn:active { background: #ffc259; }
 
 .panel-children { margin-top: 30px; }
 .cards { display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.16); }

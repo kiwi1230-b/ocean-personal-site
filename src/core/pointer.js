@@ -1,11 +1,18 @@
 // 鼠标：屏幕坐标、平滑后的视差偏移、指向场景的射线、点击回调
 import * as THREE from 'three';
+import { sampleLens } from './lens.js';
 
 const TAP_DISTANCE = 10; // 手指滑动超过这个距离当作游动，不打开沿途站点
 
 export class Pointer {
-  constructor(dom) {
+  constructor(dom, lens = 0) {
     this.ndc = new THREE.Vector2(0, 0); // -1 ~ 1
+    const screen = new THREE.Vector2();
+    const locate = (e) => {
+      screen.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      sampleLens(this.ndc.copy(screen), lens);
+    };
+    this.screen = screen;
     this.smooth = new THREE.Vector2(0, 0); // 平滑后的值，用于镜头微移
     this.active = false; // 鼠标在画面内（触屏时为 false）
     this.raycaster = new THREE.Raycaster();
@@ -13,12 +20,12 @@ export class Pointer {
 
     dom.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
-      this.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      locate(e);
       this.active = true;
     });
     dom.addEventListener('pointerleave', () => { this.active = false; });
     dom.addEventListener('pointerdown', (e) => {
-      this.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      locate(e);
       this.downX = e.clientX;
       this.downY = e.clientY;
       this.downAt = performance.now();
@@ -34,7 +41,7 @@ export class Pointer {
   get ray() { return this.raycaster.ray; }
 
   update(dt, camera) {
-    const target = this.active ? this.ndc : new THREE.Vector2(0, 0);
+    const target = this.active ? this.screen : _zero;
     this.smooth.lerp(target, 1 - Math.exp(-dt * 2.5));
     this.raycaster.setFromCamera(this.ndc, camera);
   }
@@ -60,6 +67,7 @@ export class Pointer {
     return 1 - d / r;
   }
 }
+const _zero = new THREE.Vector2();
 
 /**
  * 位置 pos 离射线 ray 有多远（点击 / 触碰判定用，不要求鼠标悬停，触屏也能用）

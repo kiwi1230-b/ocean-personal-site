@@ -6,6 +6,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { LOOK_ON, CINE } from './look.js';
 import { shared } from './env.js';
+import { LENS_GLSL } from './lens.js';
 
 const SCENE_SAMPLES = 4;
 // 泛光会把单个无效像素放大成一条白线。Windows 经 Direct3D 运行时 isnan() 可能漏判，按位检查全部通道。
@@ -118,6 +119,7 @@ const GradeShader = {
   defines: LOOK_ON ? { CINE_LOOK: '' } : {}, // 色散和胶片颗粒只在试验画面（core/look.js）里编译进去
   uniforms: {
     tDiffuse: { value: null },
+    uLens: { value: 0 },
     uSaturation: { value: 1 },
     uContrast: { value: 1 },
     uShadowTint: { value: new THREE.Color() },
@@ -136,6 +138,7 @@ const GradeShader = {
     uniform vec3 uShadowTint; uniform vec3 uHighlightTint;
     uniform float uChroma; uniform float uGrain; uniform float uGrainSize; uniform float uSeed;
     varying vec2 vUv;
+    ${LENS_GLSL}
     vec3 screenColor(vec2 uv) {
       vec4 c = texture2D(tDiffuse, uv);
       #ifdef COMBINE_OUTPUT
@@ -147,12 +150,13 @@ const GradeShader = {
       return c.rgb;
     }
     void main() {
-      vec3 c = screenColor(vUv);
+      vec2 uv = lensUV(vUv);
+      vec3 c = screenColor(uv);
       #ifdef CINE_LOOK
         // 色散：越靠画面边缘，红蓝两色错开越多（像老镜头）
         vec2 off = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * 4.0 * uChroma;
-        c.r = screenColor(vUv + off).r;
-        c.b = screenColor(vUv - off).b;
+        c.r = screenColor(uv + off).r;
+        c.b = screenColor(uv - off).b;
       #endif
       ${GRADE_GLSL}
       #ifdef CINE_LOOK
@@ -263,6 +267,7 @@ export function createPostFX(renderer, scene, camera, quality) {
   const grade = new ShaderPass(GradeShader);
   if (!output) grade.material.defines.COMBINE_OUTPUT = '';
   grade.renderToScreen = true;
+  grade.uniforms.uLens.value = quality.lens;
   grade.uniforms.uSaturation.value = GRADE.saturation;
   grade.uniforms.uContrast.value = GRADE.contrast;
   grade.uniforms.uShadowTint.value.set(GRADE.shadowTint);

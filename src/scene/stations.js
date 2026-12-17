@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { groundHeight, shared } from '../core/env.js';
 import { zoneValue } from '../core/zones.js';
 import { CINE } from '../core/look.js';
+import { projectLens } from '../core/lens.js';
 import { createMarker } from './markers.js';
 
 const AHEAD = 14; // 物件放在站点距离前方多远（镜头停在站点时正好看到它）
@@ -171,7 +172,7 @@ export function createStations(sections, labelLayer, onOpen) {
         if (!visible) return;
         _v.copy(item.group.position);
         _v.y += LABEL_LIFT + Math.sin(t * 1.2 + i) * 0.15;
-        _v.project(cam);
+        projectLens(_v.project(cam), ctx.quality.lens);
         const sx = (_v.x * 0.5 + 0.5) * window.innerWidth;
         const sy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
         item.label.style.setProperty('--station-x', `${sx.toFixed(1)}px`);

@@ -8,6 +8,7 @@ import { Travel, isSceneKey } from './core/travel.js';
 import { Pointer } from './core/pointer.js';
 import { createCameraRig } from './core/camera-rig.js';
 import { createPostFX, applyDirectGrade } from './core/postfx.js';
+import { createDirectLens } from './core/direct-lens.js';
 import { createWaterVolume } from './scene/surface.js';
 import { createSeabed } from './scene/seabed.js';
 import { createReef } from './scene/reef.js';
@@ -55,6 +56,7 @@ const container = document.getElementById('app');
 // —— 渲染器 / 场景 / 相机 ——
 // 有后期时由后期的多重采样负责抗锯齿，渲染器本身不再开
 const renderer = new THREE.WebGLRenderer({ antialias: !(quality.dof || quality.ao || quality.bloom), powerPreference: 'high-performance' });
+if (quality.debug) renderer.info.autoReset = false; // 调试计数覆盖整帧，包含最后的镜片绘制
 renderer.setDrawingBufferSize(innerWidth, innerHeight, quality.pixelRatio);
 renderer.toneMapping = THREE.NeutralToneMapping; // 保留高饱和色彩
 renderer.toneMappingExposure = 1.05;
@@ -128,6 +130,7 @@ const modules = [
 modules.forEach((m) => scene.add(m.object));
 
 const postfx = createPostFX(renderer, scene, camera, quality);
+const directLens = !postfx && quality.lens ? createDirectLens(renderer, quality.lens) : null;
 const sceneTarget = postfx?.sceneTarget ?? null;
 const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx && quality.tier === 'low' ? applyDirectGrade : null);
 loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
@@ -136,7 +139,7 @@ loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
 const travel = new Travel(window);
 restoreDistance(travel);
 const modelsReady = loadModels(quality.tier, warmup, content.sections, travel.distance);
-const pointer = new Pointer(renderer.domElement);
+const pointer = new Pointer(renderer.domElement, quality.lens);
 const rig = createCameraRig(camera, travel, pointer, quality);
 const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion, time: 0 };
 
@@ -257,6 +260,7 @@ if (!frozen) renderer.setAnimationLoop((stamp) => {
 });
 
 function frame(dt, now = performance.now()) {
+  if (quality.debug) renderer.info.reset();
   if (warmup.tick() || lastJump !== travel.jumps) {
     shadowFrame = 0;
     lastJump = travel.jumps;
@@ -308,7 +312,10 @@ function frame(dt, now = performance.now()) {
   sound.update(shared.uLight.value, t);
   postfx?.update(dt, shared.uCine.value, lookFocus(stations.spotDistance, camera.position.y - baseHeight(travel.z)), quality.reducedMotion); // 试验画面（core/look.js）的景深与调色
   if (postfx) postfx.render();
-  else renderer.render(scene, camera);
+  else {
+    renderer.render(scene, camera);
+    directLens?.();
+  }
 
   if (quality.debug) {
     debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${quality.pixelRatio.toFixed(2)}  景深 ${postfx?.dof?.enabled ? '开' : '关'}  泛光 ${postfx?.bloom?.enabled ? '开' : '关'}  阴影 ${shadowsActive ? quality.shadows : '关'}  密度 ${quality.density}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;

@@ -1,5 +1,6 @@
 // 设备性能分级：决定生物数量、植被密度、分辨率等
 // 可用网址参数强制指定：?quality=high | medium | low
+import { lensStrength } from './lens.js';
 
 const PRESETS = {
   high: { pixelRatio: 2, fish: 1400, coral: 900, grass: 3500, particles: 3000, bubbles: 500, terrain: [160, 560], godrays: 16, rocks: 220, starfish: 160, crabs: 14, shadows: 2048, dof: true, ao: false, bloom: true, chroma: true },
@@ -50,6 +51,7 @@ export function detectQuality() {
     : preference;
 
   const preset = { ...PRESETS[tier] };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (params.get('dof') === '0') preset.dof = false; // ?dof=0 关闭景深
   if (params.get('shadows') === '0') preset.shadows = 0; // ?shadows=0 关闭阴影
   // 环境遮蔽默认关闭：它在远处细碎的珊瑚枝上会算出成片黑点，而且几乎让帧率减半；?ao=1 可临时打开对比
@@ -61,7 +63,8 @@ export function detectQuality() {
     ...preset,
     pixelRatio: pixelLimit(tier),
     mobile,
-    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reducedMotion,
+    lens: params.get('lens') === '0' ? 0 : lensStrength(mobile, reducedMotion),
     debug: params.has('debug'),
   };
 }

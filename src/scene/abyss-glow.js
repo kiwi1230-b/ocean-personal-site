@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { shared, groundHeight } from '../core/env.js';
 import { world } from '../core/zones.js';
 import { createRandom } from '../core/random.js';
+import { VariantInstances } from '../core/variant-instances.js';
 
 // —— 可调参数 ——
 const DARK_ZONE = 0.3; // 区域阳光 light 低于这个值才长发光海笔
@@ -14,6 +15,8 @@ const PEN_HEIGHT = [0.5, 2.2]; // 高度
 const PEN_SPREAD = 1.5; // 丛的半径
 const PEN_ROOM = 0.1; // 根部的占地半径：不从礁石里长出来
 const PEN_TRIES = 40; // 连续这么多丛都没长出一株（挤满了）就不再找，防止一直循环
+const PEN_FOG = 0.7; // 海笔的有效雾浓度相对环境更低，剔除和着色保持一致
+const PEN_PADDING = 0.5; // 为发光圆头的摆动留空间
 const PLANKTON = { high: 1600, medium: 1000, low: 500 }; // 发光浮游生物数量
 const PLANKTON_BOX = 40; // 浮游生物在镜头周围多大的范围内循环
 const COLORS = ['#5ff6ff', '#4d8bff', '#b06bff', '#6bffb8', '#ff6bd5'];
@@ -80,7 +83,7 @@ function createPens(quality, rand, blocked) {
         ${DEEP_GLSL}
         float pulse = 0.65 + 0.35 * sin(uTime * 1.4 + vSeed);
         float glow = (0.15 + vTip * vTip * 0.9 + step(1.0, vTip) * 1.6) * pulse * deep;
-        float fd = vDepth * uFogDensity * 0.7;
+        float fd = vDepth * uFogDensity * ${PEN_FOG.toFixed(2)};
         vec3 col = mix(uFogColor, vColor * glow * 2.2, exp(-fd * fd)); // 用平方代替 pow，避免负数底产生 NaN
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -88,7 +91,7 @@ function createPens(quality, rand, blocked) {
       }`,
   });
 
-  const mesh = new THREE.InstancedMesh(penGeometry(), material, list.length);
+  const mesh = new VariantInstances(list.length, { chunked: true, padding: PEN_PADDING });
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   list.forEach((p, i) => {
@@ -99,7 +102,7 @@ function createPens(quality, rand, blocked) {
     mesh.setMatrixAt(i, dummy.matrix);
     mesh.setColorAt(i, color.set(p.color).offsetHSL(rand.range(-0.03, 0.03), 0, 0));
   });
-  mesh.computeBoundingSphere();
+  mesh.setParts([{ geometry: penGeometry(), material }]);
   mesh.userData.noAO = true;
   return mesh;
 }
@@ -170,6 +173,9 @@ export function createAbyssGlow(quality, blocked = () => false) {
   group.add(points);
   return {
     object: group,
-    update(dt, ctx) { uCam.value.copy(ctx.camera.position); },
+    update(dt, ctx) {
+      uCam.value.copy(ctx.camera.position);
+      pens?.updateChunks(ctx.camera, shared.uFogDensity.value * PEN_FOG);
+    },
   };
 }

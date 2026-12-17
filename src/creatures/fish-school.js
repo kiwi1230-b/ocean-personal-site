@@ -76,6 +76,7 @@ class Species {
     this.mesh = variantInstances(def.name, {
       count,
       dynamic: true,
+      skipHidden: true,
       castShadow,
       geometry: () => buildFishGeometry(def.body),
       material: () => new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05 }),
@@ -180,6 +181,7 @@ class Species {
 
   update(dt, ctx, initial) {
     const { def, pos, vel, off } = this;
+    const density = ctx.quality?.density ?? 1;
     const camZ = ctx.camera.position.z;
     const cam = ctx.camera.position;
     const t = shared.uTime.value;
@@ -254,6 +256,13 @@ class Species {
       if (pos[i3 + 1] < floor) {
         pos[i3 + 1] = floor;
         if (vel[i3 + 1] < 0) vel[i3 + 1] = 0;
+      }
+
+      // 按整群抽稀。仍跟着群心游，恢复时不会从原地突然冲出；向导和海葵住户保留。
+      const school = this.schoolOf[i];
+      if (density < 1 && !s.guide && !s.home && Math.round((school + 1) * density) === Math.round(school * density)) {
+        this.mesh.setMatrixAt(i, HIDDEN);
+        continue;
       }
 
       // 朝向：平滑转向游动方向

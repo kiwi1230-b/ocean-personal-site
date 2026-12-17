@@ -1,7 +1,7 @@
 // 海底植物：海草（矮、成丛）与海带（高大、成林），共用同一种叶片几何与摆动着色器
 // 各区域的密度由 core/zones.js 的 grass / kelp 字段决定
 import * as THREE from 'three';
-import { groundHeight } from '../core/env.js';
+import { groundHeight, shared } from '../core/env.js';
 import { forEachZoneCount, randomZ, RHYTHM, rhythmAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
@@ -21,6 +21,7 @@ const CORAL_GRASS = { chance: 0.7, clumps: [1, 2], gap: [0.2, 0.8], spread: 0.7,
 const BLADE_ROOM = 0.1; // 叶片根部的占地半径：根部不能落在珊瑚或礁石里
 const BLADE_TRIES = 4; // 落在珊瑚或礁石里时，在本丛范围内最多换几次位置，仍不行就不放
 const CLUMP_TRIES = 40; // 一个区域里连续这么多次都没放下一片叶子（挤满了），就不再找，防止一直循环
+const SWAY_PADDING = 0.28; // 叶尖最大偏移量（相对株高），为摆动留足剔除余量
 
 function bladeGeometry() {
   const g = new THREE.PlaneGeometry(0.1, 1, 1, 10);
@@ -129,6 +130,8 @@ function createPlantInstances(kind, quality, rand, corals, blocked) {
   // 先用代码生成的叶片；海草/海带模型（可多个变体）下载完成后，每丛换成一个模型
   const inst = variantInstances(kind, {
     count: blades.length,
+    chunked: true,
+    padding: SWAY_PADDING * def.height[1] * def.clumpSize[1] * def.modelScale,
     receiveShadow: false,
     skipHidden: true, // 模型版本只在部分叶片位置放模型，其余位置缩放为 0，不交给显卡
     geometry: bladeGeometry,
@@ -159,6 +162,14 @@ function createPlantInstances(kind, quality, rand, corals, blocked) {
 export function createPlants(quality, corals = [], blocked = () => false) {
   const rand = createRandom(99);
   const group = new THREE.Group();
-  Object.keys(PLANTS).forEach((kind) => group.add(createPlantInstances(kind, quality, rand, corals, blocked)));
-  return { object: group };
+  const grass = createPlantInstances('grass', quality, rand, corals, blocked);
+  const kelp = createPlantInstances('kelp', quality, rand, corals, blocked);
+  group.add(grass, kelp);
+  return {
+    object: group,
+    update(dt, ctx) {
+      grass.updateChunks(ctx.camera, shared.uFogDensity.value, quality.density);
+      kelp.updateChunks(ctx.camera, shared.uFogDensity.value);
+    },
+  };
 }

@@ -1,7 +1,7 @@
 // 海底小生物：横着走的螃蟹、静静躺在沙上的海星
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundHeight } from '../core/env.js';
+import { groundHeight, shared } from '../core/env.js';
 import { forEachZoneCount, randomZ, zoneAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { variantInstances } from '../core/variant-instances.js';
@@ -88,6 +88,7 @@ export function createCritters(quality, blocked = () => false) {
   });
   const stars = variantInstances('starfish', {
     count: starList.length,
+    chunked: true,
     receiveShadow: true,
     geometry: starGeometry,
     material: () => new THREE.MeshStandardMaterial({ roughness: 0.85 }),
@@ -111,6 +112,7 @@ export function createCritters(quality, blocked = () => false) {
   const crabs = variantInstances('crab', {
     count: quality.crabs,
     dynamic: true,
+    skipHidden: true,
     castShadow: true,
     geometry: crabGeometry,
     material: () => new THREE.MeshStandardMaterial({ roughness: 0.6 }),
@@ -139,6 +141,7 @@ export function createCritters(quality, blocked = () => false) {
   return {
     object: group,
     update(dt, ctx) {
+      stars.updateChunks(ctx.camera, shared.uFogDensity.value);
       const camZ = ctx.camera.position.z;
       crabState.forEach((c, i) => {
         if (c.jump !== ctx.travel.jumps) { placeCrab(c, camZ, true); c.jump = ctx.travel.jumps; } // 首帧或瞬移后

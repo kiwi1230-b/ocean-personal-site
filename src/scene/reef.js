@@ -1,11 +1,11 @@
 // 珊瑚礁：把各种珊瑚、海绵、海葵、礁石成簇地撒在旅途两侧，形成连续礁带（深海段逐渐稀少）
 import * as THREE from 'three';
-import { groundHeight, depthFactor } from '../core/env.js';
+import { groundHeight, depthFactor, shared } from '../core/env.js';
 import { forEachZoneCount, randomZ, pickWeighted, world, RHYTHM, rhythmAt } from '../core/zones.js';
 import { stationSpot } from './stations.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
-import { variantInstances } from '../core/variant-instances.js';
+import { VariantInstances, variantInstances } from '../core/variant-instances.js';
 import { createRandom } from '../core/random.js';
 import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, rock } from './coral-shapes.js';
 
@@ -61,6 +61,7 @@ export const ROCK_LOOK = /* glsl */ `
 }`;
 const MODEL_TINT = 0.68; // 使用外部模型时，色板颜色向白色靠拢的比例（越大越接近模型原色）
 const WHITE = new THREE.Color('#ffffff');
+const ANEMONE_PADDING = 0.4; // 包围球为触手摆动多留的空间
 
 // 换成模型后：把已有的色板颜色向白色靠拢，让模型贴图颜色显出来
 function tintTowardModel(inst) {
@@ -252,6 +253,8 @@ export function createReef(quality, sections = [], obstacles = []) {
     // 先用代码生成的形状，模型（可多个变体）下载完成后自动替换；都注入焦散、渐变与（海葵的）摆动
     const inst = variantInstances(type.name, {
       count: list.length,
+      chunked: true,
+      padding: type.sway ? ANEMONE_PADDING : 0,
       castShadow: true,
       receiveShadow: true,
       geometry: type.geo,
@@ -285,8 +288,7 @@ export function createReef(quality, sections = [], obstacles = []) {
     applyPbr(new THREE.MeshStandardMaterial(), ROCK_TEXTURE, 1, 1, 1.6),
     { key: 'rock', selfLit: 0.03, fragmentColor: ROCK_LOOK },
   );
-  const rocks = new THREE.InstancedMesh(rock(77), rockMat, Math.max(1, rockList.length));
-  rocks.count = rockList.length;
+  const rocks = new VariantInstances(rockList.length, { chunked: true, castShadow: true, receiveShadow: true });
   rockList.forEach(({ x, z, s, yaw, sx, sz }, i) => {
     dummy.position.set(x, groundHeight(x, z) - s * 0.25, z);
     dummy.rotation.set(0, yaw, 0);
@@ -295,14 +297,15 @@ export function createReef(quality, sections = [], obstacles = []) {
     rocks.setMatrixAt(i, dummy.matrix);
     rocks.setColorAt(i, color.set(rand.pick(PALETTE.rock)));
   });
-  rocks.instanceMatrix.needsUpdate = true;
-  rocks.instanceColor.needsUpdate = true;
-  rocks.computeBoundingSphere();
-  rocks.castShadow = true;
-  rocks.receiveShadow = true;
+  rocks.setParts([{ geometry: rock(77), material: rockMat }]);
   group.add(rocks);
 
   // 海草、海星、螃蟹、发光海笔用：半径 r 的东西放在 (x, z) 会不会插进珊瑚、礁石、地标或站点物件（站点周围的空地不算）
   const blocked = (x, z, r = 0) => !spacing.fits(x, z, r, { ignore: ['station'] });
-  return { object: group, corals, blocked, anemones };
+  return {
+    object: group, corals, blocked, anemones,
+    update(dt, ctx) {
+      for (const inst of group.children) inst.updateChunks(ctx.camera, shared.uFogDensity.value);
+    },
+  };
 }

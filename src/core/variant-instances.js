@@ -1,16 +1,19 @@
 // 可换模型、可多变体的实例化物体（鱼群、珊瑚、海草、海马、螃蟹、海星共用）
 // 用法和 InstancedMesh 类似：setMatrixAt / setColorAt 写入每个实例，写完调用 sync()。
-// 一开始只有一个代码生成的网格；模型下载完成后自动换成 N 个变体网格，实例 i 分给第 i % N 个变体
+// 实例 i 分给第 i % N 个变体。静态物体再沿路线分块，各块共享模型几何和材质，独立剔除。
 import * as THREE from 'three';
 import { onModelReady, variantCount, modelGeometry, eachMaterial } from './models.js';
 
+const CHUNK_DEPTH = 32; // 每块沿路线的长度（米）
+// 指数雾中，剩余颜色占比 exp(-3²) 约万分之一。按区域雾浓度换算距离，水面附近比深海看得更远。
+const FOG_LIMIT = 3;
 const _m = new THREE.Matrix4();
 const _c = new THREE.Color();
 
 export class VariantInstances extends THREE.Group {
   /**
    * @param {number} count 实例数量
-   * @param {object} opts  { castShadow, receiveShadow, dynamic（每帧都动）, skipHidden（缩放为 0 的实例不交给显卡；只用于没有自定义每实例属性的物体）}
+   * @param {object} opts  { castShadow, receiveShadow, dynamic（每帧都动）, skipHidden（跳过缩放为 0 的实例）, chunked（静态分块）, padding（顶点摆动的余量）}
    */
   constructor(count, opts = {}) {
     super();
@@ -21,29 +24,64 @@ export class VariantInstances extends THREE.Group {
     this.colors = null;
     this.attributes = {}; // 自定义的每实例属性，如鱼的 aPhase
     this.parts = [];
+    this.templates = [];
+    this.batches = [];
+    this.density = 1;
   }
 
   /** 设置各变体的 { geometry, material }，重建网格并写入现有实例数据 */
   setParts(parts) {
-    this.parts.forEach((mesh) => { mesh.geometry.dispose(); this.remove(mesh); });
-    const k = parts.length;
-    this.parts = parts.map((p, v) => {
-      const n = Math.max(1, Math.ceil((this.count - v) / k));
-      const mesh = new THREE.InstancedMesh(p.geometry, p.material, n);
+    this.templates.forEach(({ geometry }) => geometry.dispose());
+    this.templates = parts;
+    this.layoutDirty = true;
+    this.sync(true);
+  }
+
+  #rebuild() {
+    for (const { mesh, ownGeometry } of this.batches) {
+      mesh.dispose();
+      if (ownGeometry) mesh.geometry.dispose();
+      this.remove(mesh);
+    }
+    this.layoutDirty = false;
+    const k = this.templates.length;
+    const groups = new Map();
+    for (let i = 0; i < this.count && k; i++) {
+      // 静态物体只需在布局变化时分组；动态物体为所有实例预留容量，每帧再压实。
+      if (this.opts.chunked && (!this.matrices[i * 16 + 15] || (this.opts.skipHidden && this.#isHidden(i)))) continue;
+      const chunk = this.opts.chunked ? Math.floor(-this.matrices[i * 16 + 14] / CHUNK_DEPTH) : 0;
+      const key = chunk * k + i % k;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(i);
+    }
+    const attributes = Object.entries(this.attributes);
+    this.batches = Array.from(groups.values(), (indices) => {
+      const p = this.templates[indices[0] % k];
+      // 自定义属性属于几何体，只有同时分块且带自定义属性时才需要独立几何体。
+      const ownGeometry = this.opts.chunked && attributes.length > 0;
+      const mesh = new THREE.InstancedMesh(ownGeometry ? p.geometry.clone() : p.geometry, p.material, indices.length);
       mesh.castShadow = !!this.opts.castShadow;
       mesh.receiveShadow = !!this.opts.receiveShadow;
       if (this.opts.dynamic) {
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       }
+      const local = attributes.map(([name, { array, size }]) => {
+        const attr = new THREE.InstancedBufferAttribute(new Float32Array(indices.length * size), size);
+        if (this.opts.dynamic) attr.setUsage(THREE.DynamicDrawUsage);
+        mesh.geometry.setAttribute(name, attr);
+        return { array, size, attr };
+      });
       this.add(mesh);
-      return mesh;
+      return { mesh, indices, local, ownGeometry };
     });
-    for (const [name, { array, size }] of Object.entries(this.attributes)) this.#applyAttribute(name, array, size);
-    this.sync(true);
+    this.parts = this.batches.map(({ mesh }) => mesh);
   }
 
-  setMatrixAt(i, matrix) { matrix.toArray(this.matrices, i * 16); }
+  setMatrixAt(i, matrix) {
+    matrix.toArray(this.matrices, i * 16);
+    if (this.opts.chunked) this.layoutDirty = true;
+  }
 
   setColorAt(i, color) {
     if (!this.colors) this.colors = new Float32Array(this.count * 3).fill(1);
@@ -55,36 +93,52 @@ export class VariantInstances extends THREE.Group {
   /** 每实例属性（数组长度 = count × size），换模型后会自动带到新网格上 */
   setAttribute(name, array, size = 1) {
     this.attributes[name] = { array, size };
-    this.#applyAttribute(name, array, size);
-    if (this.opts.skipHidden) this.sync(); // 有了每实例属性就不再跳过隐藏实例（见 sync），立即按原顺序重排
+    this.layoutDirty = true;
+    this.sync();
   }
 
-  #applyAttribute(name, array, size) {
-    const k = this.parts.length;
-    this.parts.forEach((mesh, v) => {
-      const local = new Float32Array(mesh.instanceMatrix.count * size); // 按容量分配：跳过隐藏实例后 mesh.count 会变小
-      for (let i = v, j = 0; i < this.count; i += k, j++) local.set(array.subarray(i * size, i * size + size), j * size);
-      mesh.geometry.setAttribute(name, new THREE.InstancedBufferAttribute(local, size));
-    });
+  /** 以镜头空间的深度计算雾，整块的最近点都被雾遮住时才跳过。各块的实例矩阵使用世界坐标。 */
+  updateChunks(camera, fogDensity, density = 1) {
+    if (this.density !== density) {
+      this.density = density;
+      this.sync();
+    }
+    const view = camera.matrixWorldInverse.elements;
+    const far = FOG_LIMIT / fogDensity;
+    for (const mesh of this.parts) {
+      const { center, radius } = mesh.boundingSphere;
+      const depth = -(view[2] * center.x + view[6] * center.y + view[10] * center.z + view[14]);
+      mesh.visible = mesh.count > 0 && depth - radius <= far;
+    }
   }
 
   /** 把 CPU 端的矩阵与颜色写到各个网格；静态物体（bounds = true）同时重算视锥剔除范围 */
   sync(bounds = !this.opts.dynamic) {
-    const k = this.parts.length;
-    const skip = this.opts.skipHidden && !Object.keys(this.attributes).length; // 跳过实例会打乱每实例属性的对应，有属性时不跳
-    this.parts.forEach((mesh, v) => {
+    if (this.layoutDirty) this.#rebuild();
+    for (const { mesh, indices, local } of this.batches) {
       let j = 0;
-      for (let i = v; i < this.count; i += k) {
-        if (skip && this.#isHidden(i)) continue; // 缩放为 0 的实例画不出东西，但顶点照样要算，直接不交给显卡
-        mesh.instanceMatrix.array.set(this.matrices.subarray(i * 16, i * 16 + 16), j * 16);
+      const limit = Math.round(indices.length * this.density);
+      for (let n = 0; n < limit; n++) {
+        // 每块均匀抽取，保留原始变体和颜色，不会整片删掉一端的植物。
+        const i = indices[limit === indices.length ? n : Math.floor(n * indices.length / limit)];
+        if (this.opts.skipHidden && this.#isHidden(i)) continue;
+        mesh.setMatrixAt(j, _m.fromArray(this.matrices, i * 16));
         if (this.colors) mesh.setColorAt(j, _c.fromArray(this.colors, i * 3));
+        // aPhase、aRate 跟随鱼的原始编号，压实后仍是各自的摆尾节奏。
+        for (const { array, size, attr } of local) {
+          for (let c = 0; c < size; c++) attr.array[j * size + c] = array[i * size + c];
+        }
         j++;
       }
       mesh.count = j; // 实际写入的实例数（跳过隐藏实例时少于容量）
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      if (bounds) mesh.computeBoundingSphere();
-    });
+      for (const { attr } of local) attr.needsUpdate = true;
+      if (bounds) {
+        mesh.computeBoundingSphere();
+        mesh.boundingSphere.radius += this.opts.padding || 0;
+      }
+    }
   }
 
   /** 实例 i 是否被缩放为 0（矩阵左上 3×3 全为 0，见 hideInstance） */

@@ -17,14 +17,18 @@
       <div class="loader-progress">
         <div class="loader-bar"><span></span></div>
         <p class="loader-text">正在潜入</p>
-        <a id="read-now" href="?read=1">直接阅读 →</a>
+        <a id="read-now" hidden href="?read=1">跳过加载 →</a>
       </div>
     </div>
     <script>
       if (!new URLSearchParams(location.search).has('read')) {
         document.body.className = 'is-loading';
-        // 入口模块还没下载时，也能直接跳到原链接指向的正文。
-        document.getElementById('read-now').hash = location.hash;
+        // 正常加载时不展示额外入口。即使模块一直没下完，久等后也可以保留原文链接继续浏览。
+        const skip = document.getElementById('read-now');
+        skip.hash = location.hash;
+        setTimeout(() => {
+          if (document.body.classList.contains('is-loading')) skip.hidden = false;
+        }, 5000);
       }
     </script>
     <div id="app"></div>

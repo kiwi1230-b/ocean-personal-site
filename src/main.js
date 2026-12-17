@@ -149,7 +149,7 @@ const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMo
 // —— 导航：网址决定打开哪个内容；近处游过去，远处转场瞬移 ——
 const SWIM_RANGE = 40; // 小于这个距离直接游过去，否则转场瞬移
 const uiRoot = document.getElementById('ui');
-const hero = createHero(uiRoot, content.site);
+const hero = createHero(uiRoot);
 // "回到水面"（结尾按钮和深度计顶部共用）：离得近直接游回去，远了转场后回到起点
 const toSurface = () => {
   router.go(null);

@@ -237,7 +237,7 @@
 .skill-fill { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--accent), var(--accent-warm)); }
 
 /* —— 首屏 —— */
-.ui > .hero {
+.ui > .hero, .reader-home.hero {
   position: fixed; inset: 0; pointer-events: none; text-align: center;
   text-shadow: 0 2px 14px rgba(0, 37, 68, 0.68), 0 1px 3px rgba(0, 37, 68, 0.32);
   transition: opacity 0.6s ease, transform 0.6s ease;

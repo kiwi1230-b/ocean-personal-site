@@ -93,6 +93,27 @@ function article(node, dir, base) {
   </article>`;
 }
 
+// 两种模式共用同一段首屏，署名、文案和入口只从内容文件读取一次。
+function home(site, groups, base) {
+  const links = (site.actions || []).filter((a) => a.url || a.route).map((a, i) => {
+    const url = a.url || '#/' + a.route;
+    return `<a class="hero-btn${i ? '' : ' is-primary'}" href="${escape(url)}"${a.url ? ' target="_blank" rel="noopener"' : ''}>${escape(a.label)}</a>`;
+  }).join('');
+  return `<div class="reader-home hero">
+    <picture>
+      <source media="(max-aspect-ratio: 7/10)" srcset="${escape(base)}images/sea-mobile.webp">
+      <source media="(max-aspect-ratio: 7/5)" srcset="${escape(base)}images/sea-square.webp">
+      <img loading="lazy" src="${escape(base)}images/sea.webp" alt="">
+    </picture>
+    <div class="hero-copy">
+      <h1 class="hero-name">${escape(site.name)}</h1>
+      ${site.tagline ? `<p class="hero-tagline">${escape(site.tagline)}</p>` : ''}
+      <div class="hero-actions">${links}</div>
+    </div>
+    <details class="reader-menu"><summary>目录</summary><div>${groups}</div></details>
+  </div>`;
+}
+
 export function renderReader(dir, base = '/') {
   dir = resolve(dir);
   const folder = resolve(dir, 'sections');
@@ -102,11 +123,11 @@ export function renderReader(dir, base = '/') {
   const groups = content.sections.map((s) => `<section>
     <h2>${list([s])}</h2><nav class="reader-links">${list(s.children)}</nav>
   </section>`).join('');
-  return `<header><a href="#/">${escape(content.site.name)}　<span>阅读版</span></a>
+  return `<header><a class="reader-brand" href="#/">${escape(content.site.name)}　<span>返回首页</span></a>
     <a id="enter-ocean" hidden>进入 3D　↗</a></header>
     <p id="reader-status" role="status" hidden></p>
     ${Array.from(content.byRoute.values(), (node) => article(node, dir, base)).join('')}
-    <div class="reader-home"><h1>${escape(content.site.tagline || content.site.name)}</h1>${groups}</div>`;
+    ${home(content.site, groups, base)}`;
 }
 
 export function readerPlugin() {

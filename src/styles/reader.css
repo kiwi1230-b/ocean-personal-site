@@ -1,4 +1,4 @@
-/* 加载时可直接进入阅读版，正文不依赖画布。 */
+/* 海景加载耗时较长时可以跳过。静态页面里的正文不依赖画布。 */
 #read-now {
   color: #fff; background: rgba(3, 43, 74, 0.8); border-radius: 999px;
   padding: 11px 20px; font-size: 14px; letter-spacing: 0.06em; text-decoration: none;
@@ -18,23 +18,50 @@
   min-height: 78px; border-bottom: 1px solid var(--glass-border);
 }
 #reader header span, .reader-meta { color: #bde8ed; }
-#reader a { color: #c0f7ff; text-underline-offset: 4px; }
+#reader :where(a:not(.hero-btn)) { color: #c0f7ff; text-underline-offset: 4px; }
 #reader header a, .reader-links a, #reader h2 a, .reader-back {
   display: inline-block; padding: 12px 0; text-decoration: none;
 }
 #reader header a:first-child, #reader h2 a { color: #fff; letter-spacing: 0.1em; }
-#reader a:hover { text-decoration: underline; }
+#reader :where(a:not(.hero-btn)):hover { text-decoration: underline; }
 #reader-status { color: #ffe3a7; margin-top: 20px; font-size: 14px; }
 #reader article, #reader article:target ~ .reader-home { display: none; }
 #reader article:target { display: block; scroll-margin-top: 160px; }
-#reader h1 { margin: 20px 0 16px; font-size: clamp(24px, 5vw, 36px); font-weight: 500; line-height: 1.4; }
+#reader article h1 { margin: 20px 0 16px; font-size: clamp(24px, 5vw, 36px); font-weight: 500; line-height: 1.4; }
 #reader h1:focus, #reader article:focus { outline: none; }
 .reader-back { margin-top: 14px; font-size: 14px; }
 #reader .reader-back + h1 { margin-top: 4px; }
 .reader-meta, .reader-cover { margin-bottom: 24px; }
 .reader-cover { display: block; width: 100%; border-radius: 14px; }
-.reader-home section { border-top: 1px solid var(--glass-border); padding: 16px 0; }
-.reader-home h2 { font-size: 21px; font-weight: 500; }
+.reader-home { overflow: hidden; background: linear-gradient(#45c4ee, #0d86a8 62%, #5db0b4); }
+.reader-home picture, .reader-home picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.reader-home .hero-btn { text-decoration: none; }
+#reader:not(:has(article:target)) > header {
+  position: fixed; top: max(10px, env(safe-area-inset-top)); right: 86px; z-index: 1;
+  min-height: 0; border: 0; font-size: 14px; text-shadow: 0 1px 5px #003753;
+}
+#reader:not(:has(article:target)) .reader-brand { display: none; }
+#reader:not(:has(article:target)) #enter-ocean { color: white; }
+#reader:not(:has(article:target)) #reader-status {
+  position: fixed; z-index: 1; bottom: max(24px, env(safe-area-inset-bottom)); left: 50%;
+  transform: translateX(-50%); color: white; background: #04304bc7; white-space: nowrap;
+  font-size: 13px; padding: 7px 16px; border-radius: 22px;
+}
+.reader-menu {
+  position: fixed; top: max(10px, env(safe-area-inset-top)); right: 18px; z-index: 2;
+  pointer-events: auto; font-size: 14px; text-align: left;
+}
+.reader-menu summary { list-style: none; width: max-content; margin-left: auto; cursor: pointer; padding: 12px 8px; }
+.reader-menu summary::-webkit-details-marker { display: none; }
+.reader-menu > div {
+  width: min(320px, 88vw); max-height: 74dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 22px; background: #06263ef5; border-radius: 9px;
+  backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+}
+.reader-home section + section { border-top: 1px solid var(--glass-border); }
+.reader-home h2 { font-size: 17px; font-weight: 500; }
+.reader-menu .reader-links { flex-direction: column; padding: 0 0 8px 12px; }
+.reader-menu .reader-links a { display: flex; justify-content: space-between; }
 .reader-links { display: flex; flex-wrap: wrap; column-gap: 22px; }
 .reader-links a::after { content: '　›'; }
 #reader .markdown { max-width: none; font-size: 1em; color: #eef9fc; }

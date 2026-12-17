@@ -57,8 +57,11 @@ test('作品封面可以直接打开成品，过程链接和站内案例仍可�
   assert.ok(html.includes('href="/nested/test.mp4"'));
   assert.ok(html.includes('src="/nested/a.webp"'));
   assert.ok(html.includes('href="/nested/b.webp"'));
-  assert.doesNotMatch(html, /<video\b|<source\b|\ssrc="[^"]+\.mp4"/);
+  assert.doesNotMatch(html, /<video\b|\ssrc="[^"]+\.mp4"/);
   assert.equal((html.match(/src="\/nested\/cover.webp"/g) || []).length, 1);
   assert.ok(html.includes('<p>判断依据</p>'));
-  assert.match(html, /class="reader-home"><h1>浅海<\/h1>/);
+  assert.ok(html.includes('class="hero-tagline">浅海</p>'));
+  assert.ok(html.includes('src="/nested/images/sea.webp"'));
+  assert.ok(html.includes('srcset="/nested/images/sea-mobile.webp"'));
+  assert.ok(html.includes('<details class="reader-menu">'));
 });

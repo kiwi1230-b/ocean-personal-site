@@ -3,13 +3,14 @@
   "title": "项目",
   "subtitle": "设计 × AI",
   "marker": "sign",
+  "layout": "showcase",
   "children": [
     {
       "id": "portfolio",
       "title": "三维作品集",
       "category": "设计",
       "date": "2026",
-      "summary": "电子烟 · 3C · 家具 三维产品动画与静态作品站",
+      "summary": "电子烟、3C 和家具的产品动画与电商视觉。",
       "tags": [
         "C4D",
         "Octane",
@@ -30,7 +31,8 @@
       "title": "大脸喵标注平台",
       "category": "AI",
       "date": "2026",
-      "summary": "给标注员用的网页标注台：视频 / 文生图 / 文本对话三类标注与质检，一张 Excel 进、一张 Excel 出",
+      "summary": "一张表格，串起视频、图像和文本的标注与质检。",
+      "cover": "/images/projects/miao.webp",
       "tags": [
         "数据标注",
         "质检",
@@ -49,7 +51,9 @@
       "title": "浅海 · 3D 个人网站",
       "category": "交叉",
       "date": "2026",
-      "summary": "就是你正在游的这片海：滚动滚轮在 3D 浅海里往前游，沿途看到我的内容",
+      "summary": "把个人网站做成一段从阳光沙洲到发光深海的旅程。",
+      "cover": "/images/projects/ocean.webp",
+      "links": [{ "label": "进入海景", "url": "/" }],
       "tags": [
         "Three.js",
         "AI 协作",

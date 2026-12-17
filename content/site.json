@@ -1,13 +1,10 @@
 {
   "title": "KIWI · 个人网站",
   "name": "KIWI",
-  "owner": "柯权",
-  "role": "三维产品动画 / AI 视频评测",
   "tagline": "一条从设计游向 AI 的🐟",
-  "hint": "滚动滚轮，向下潜 ↓",
   "actions": [
     { "label": "看项目", "route": "projects" },
-    { "label": "开始潜水", "route": "" }
+    { "label": "看简历", "route": "about/resume" }
   ],
   "ending": {
     "title": "你已潜到最深处",

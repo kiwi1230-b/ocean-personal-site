@@ -27,7 +27,29 @@ function list(nodes) {
   return nodes.map((node) => `<a href="#/${escape(node.route)}">${escape(node.title)}</a>`).join('');
 }
 
-function article(node, dir) {
+// 作品封面直达成品，「看过程」进入站内详情。两个链接互为同级，键盘可分别访问。
+function childrenOf(node, base) {
+  if (!node.children.length) return '';
+  if (node.layout !== 'showcase') return `<nav class="reader-links">${list(node.children)}</nav>`;
+  const cards = node.children.map((item) => {
+    const detail = `#/${escape(item.route)}`;
+    const entry = item.links?.[0];
+    const url = entry?.url;
+    const target = url && url !== base && !url.startsWith('#') ? ' target="_blank" rel="noopener"' : '';
+    return `<div class="work" data-category="${escape(item.category)}">
+      <a class="work-open" href="${url ? escape(url) : detail}"${target}>
+        ${item.cover ? `<img loading="lazy" src="${escape(item.cover)}" alt="">` : ''}
+        <strong>${escape(item.title)}</strong>
+        ${item.summary ? `<span class="work-summary">${escape(item.summary)}</span>` : ''}
+        <span class="work-action">${escape(entry?.label || item.actionLabel || '查看案例 →')}</span>
+      </a>
+      ${url ? `<a class="work-detail" href="${detail}" aria-label="看过程，${escape(item.title)}">看过程</a>` : ''}
+    </div>`;
+  });
+  return `<div class="work-grid">${cards.join('')}</div>`;
+}
+
+function article(node, dir, base) {
   const links = node.links?.map(({ url, label }) =>
     `<a class="reader-link" href="${escape(url)}">${escape(label)}</a>`).join('') || '';
   const skills = node.skills?.map((s) => `<li>${escape(s.name)} · ${escape(s.level)}/5</li>`).join('') || '';
@@ -40,26 +62,24 @@ function article(node, dir) {
     ${renderMarkdown(node, dir)}
     ${skills ? `<ul>${skills}</ul>` : ''}
     ${links}
-    ${node.children.length ? `<nav class="reader-links">${list(node.children)}</nav>` : ''}
+    ${childrenOf(node, base)}
   </article>`;
 }
 
-export function renderReader(dir, base) {
+export function renderReader(dir, base = '/') {
   dir = resolve(dir);
   const folder = resolve(dir, 'sections');
   const files = readdirSync(folder).filter((file) => file.endsWith('.json'));
   const sections = Object.fromEntries(files.map((file) => [file, readJson(resolve(folder, file))]));
   const content = loadContent(readJson(resolve(dir, 'site.json')), sections, base);
-  const identity = [content.site.owner, content.site.role].filter(Boolean).join(' · ');
   const groups = content.sections.map((s) => `<section>
     <h2>${list([s])}</h2><nav class="reader-links">${list(s.children)}</nav>
   </section>`).join('');
   return `<header><a href="#/">${escape(content.site.name)}　<span>阅读版</span></a>
     <a id="enter-ocean" hidden>进入 3D　↗</a></header>
     <p id="reader-status" role="status" hidden></p>
-    ${Array.from(content.byRoute.values(), (node) => article(node, dir)).join('')}
-    <div class="reader-home"><h1>${escape(identity || content.site.tagline || content.site.name)}</h1>
-      ${identity && content.site.tagline ? `<p class="reader-meta">${escape(content.site.tagline)}</p>` : ''}${groups}</div>`;
+    ${Array.from(content.byRoute.values(), (node) => article(node, dir, base)).join('')}
+    <div class="reader-home"><h1>${escape(content.site.tagline || content.site.name)}</h1>${groups}</div>`;
 }
 
 export function readerPlugin() {

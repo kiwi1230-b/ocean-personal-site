@@ -1,0 +1,33 @@
+/* 成品封面和过程链接在阅读版、三维面板中使用同一份排版。 */
+.panel:has(.work-grid) {
+  background: linear-gradient(145deg, rgba(5, 48, 73, .92), rgba(4, 25, 45, .96));
+}
+.panel:has(.work-grid) .panel-children { margin-top: 20px; }
+.work-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.work { position: relative; border-bottom: 1px solid rgba(202, 241, 252, .24); }
+.work-open {
+  height: 100%; display: flex; flex-direction: column; text-decoration: none; border-radius: 9px;
+}
+.work-open img {
+  display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0a4053;
+  border-radius: 9px; margin-bottom: 12px;
+}
+.work-open strong { font-size: 17px; font-weight: 500; color: white; line-height: 1.45; }
+.work-summary { margin: 6px 0 4px; color: #c1e0e9; font-size: 13px; line-height: 1.7; }
+.work-action, .work-detail {
+  display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; letter-spacing: .04em;
+}
+.work-action { color: var(--accent-warm); margin-top: auto; }
+.ui .work-detail, #reader .work-detail {
+  position: absolute; bottom: 0; right: 0; padding-left: 12px; color: #c2f4ff; text-decoration: underline;
+  text-decoration-color: #9dcfdb80; text-underline-offset: 4px;
+}
+.work-open:is(:hover, :focus-visible) strong { color: var(--accent-warm); }
+.work-grid .work-open:hover { text-decoration: none; }
+.work-detail:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+@media (max-width: 520px) {
+  .work-grid { grid-template-columns: 1fr; }
+  .work-open img { aspect-ratio: 2 / 1; object-position: center 32%; }
+  .work-open strong { font-size: 18px; }
+  .work-summary { font-size: 14px; }
+}

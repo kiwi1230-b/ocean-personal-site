@@ -59,6 +59,7 @@ content/
 |---|---|
 | `marker` | 海底的站点物件：`bottle` 漂流瓶 / `chest` 宝箱 / `sign` 旧船舵路牌 / `shell` 贝壳 / `lantern` 发光灯 |
 | `filters` | `true` 时按子项的 `category` 显示筛选按钮 |
+| `layout` | 填 `"showcase"` 显示带封面的作品列表。每个子项的第一条 `links` 是成品入口，另有「看过程」通往详情。链接填 `/` 可回到本站海景。没有链接时封面打开详情，可用子项 `actionLabel` 指定按钮文字 |
 | `zone` | 这个板块所在的海底场景：`sandbar` 阳光沙洲 / `meadow` 海草草甸（有沉船）/ `garden` 珊瑚花园 / `wall` 礁壁岩拱 / `kelp` 海带森林 / `abyss` 发光深海。不填则按顺序自动分配，最后一个板块默认是深海 |
 
 ## 首屏（site.json）
@@ -66,10 +67,7 @@ content/
 | 字段 | 说明 |
 |---|---|
 | `name` / `tagline` | 首屏大字显示的名字和一句话介绍 |
-| `owner` / `role` | 可选的署名和职业方向，在首屏和阅读版首页一起显示 |
-| `hint` | 首屏底部的滚动提示（电脑） |
-| `hintTouch` | 首屏底部的滑动提示（手机），不填默认"向上滑动，向下潜 ↑" |
-| `actions` | 首屏按钮：`[{ "label": "看项目", "route": "projects" }]`，`route` 填板块的 `id`；留空 `""` 表示"开始潜水"，游到第一个站点。站外或静态页面写 `url`：`{ "label": "作品集", "url": "/portfolio/index.html" }`，新窗口打开 |
+| `actions` | 首屏按钮按顺序展示，第一项为主按钮。`route` 填板块或完整子路径，如 `projects`、`about/resume`。外部或静态页面填 `url`，如 `/portfolio/index.html`，新窗口打开。首屏不展示空路径，滚轮或上滑即可下潜 |
 
 ## 珍珠小游戏（site.json 的 pearls）
 

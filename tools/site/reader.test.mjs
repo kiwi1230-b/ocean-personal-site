@@ -32,3 +32,24 @@ test('阅读版从内容树生成多级锚点和正文，跳过空站点，并�
   assert.ok(html.includes('href="/nested/demo/"'));
   assert.ok(html.includes('href="https://example.org/"'));
 });
+
+test('作品封面可以直接打开成品，过程链接和站内案例仍可独立访问', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ocean-showcase-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'sections'));
+  writeFileSync(join(dir, 'site.json'), JSON.stringify({ name: 'K', tagline: '浅海' }));
+  writeFileSync(join(dir, 'sections/01-works.json'), JSON.stringify({
+    id: 'works', title: '项目', layout: 'showcase',
+    children: [
+      { id: 'demo', title: '样例', cover: '/img.webp', links: [{ label: '体验', url: '/demo/' }] },
+      { id: 'study', title: '练习', actionLabel: '试一试' },
+    ],
+  }));
+  const html = renderReader(dir, '/nested/');
+  assert.match(html, /class="work-open" href="\/nested\/demo\/" target="_blank" rel="noopener"/);
+  assert.match(html, /loading="lazy" src="\/nested\/img.webp"/);
+  assert.match(html, /class="work-detail" href="#\/works\/demo"/);
+  assert.match(html, /class="work-open" href="#\/works\/study"/);
+  assert.equal((html.match(/class="work-detail"/g) || []).length, 1);
+  assert.match(html, /class="reader-home"><h1>浅海<\/h1>/);
+});

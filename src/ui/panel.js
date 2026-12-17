@@ -3,10 +3,9 @@ import { el } from './dom.js';
 
 export function createPanel(root, { onClose }) {
   // 三维启动成功后阅读页会移出文档，只保留面板要复用的正文。
-  const bodies = new Map();
+  const articles = new Map();
   for (const article of document.querySelectorAll('#reader article[id]')) {
-    const md = article.querySelector('.markdown');
-    if (md) bodies.set(article.id.slice(1), md);
+    articles.set(article.id.slice(1), article);
   }
   const panel = el('dialog', 'panel');
   panel.inert = true;
@@ -46,6 +45,10 @@ export function createPanel(root, { onClose }) {
 
   function renderCrumbs(node) {
     crumbs.replaceChildren();
+    if (!node.parent) {
+      if (node.subtitle) crumbs.append(el('span', 'crumb-current', node.subtitle));
+      return;
+    }
     const chain = [];
     for (let n = node; n; n = n.parent) chain.unshift(n);
     chain.forEach((n, i) => {
@@ -95,10 +98,15 @@ export function createPanel(root, { onClose }) {
     return card;
   }
 
-  function renderChildren(node) {
+  function renderChildren(node, showcase) {
     const wrap = el('section', 'panel-children');
-    const grid = el('div', 'cards');
-    node.children.forEach((c) => grid.append(renderCard(c)));
+    const grid = showcase?.cloneNode(true) || el('div', 'cards');
+    if (showcase) {
+      // 作品就是正在浏览的站点时，回到眼前的海景，无需再下载和初始化一遍。
+      for (const a of grid.querySelectorAll('.work-open')) {
+        if (a.getAttribute('href') === import.meta.env.BASE_URL) a.href = '#/';
+      }
+    } else node.children.forEach((c) => grid.append(renderCard(c)));
 
     // 分类筛选
     const categories = [...new Set(node.children.map((c) => c.category).filter(Boolean))];
@@ -108,7 +116,7 @@ export function createPanel(root, { onClose }) {
         const b = el('button', `chip chip-filter${i === 0 ? ' is-active' : ''}`, cat);
         b.addEventListener('click', () => {
           bar.querySelectorAll('.chip-filter').forEach((x) => x.classList.toggle('is-active', x === b));
-          grid.querySelectorAll('.card').forEach((card) => { card.hidden = i !== 0 && card.dataset.category !== cat; });
+          grid.querySelectorAll('[data-category]').forEach((card) => { card.hidden = i !== 0 && card.dataset.category !== cat; });
         });
         bar.append(b);
       });
@@ -124,7 +132,7 @@ export function createPanel(root, { onClose }) {
     const title = el('h1', 'panel-title', node.title);
     title.id = 'panel-title';
     body.append(title);
-    if (node.subtitle) body.append(el('p', 'panel-subtitle', node.subtitle));
+    if (node.parent && node.subtitle) body.append(el('p', 'panel-subtitle', node.subtitle));
     const meta = renderMeta(node);
     if (meta) body.append(meta);
     if (node.cover) {
@@ -134,20 +142,21 @@ export function createPanel(root, { onClose }) {
       body.append(img);
     }
     // 正文由构建时的阅读页生成。复用同一份排版，无需在浏览器再次解析 Markdown。
-    const md = bodies.get(node.route);
+    const article = articles.get(node.route);
+    const md = article?.querySelector('.markdown');
     if (md) body.append(md.cloneNode(true));
     if (node.skills) body.append(renderSkills(node.skills));
     if (node.links?.length) {
       const links = el('div', 'panel-links');
       node.links.forEach((l) => {
         const a = el('a', 'btn', l.label);
-        a.href = l.url;
-        if (!l.url.startsWith('#')) { a.target = '_blank'; a.rel = 'noopener'; }
+        a.href = l.url === import.meta.env.BASE_URL ? '#/' : l.url;
+        if (!a.getAttribute('href').startsWith('#')) { a.target = '_blank'; a.rel = 'noopener'; }
         links.append(a);
       });
       body.append(links);
     }
-    if (node.children.length) body.append(renderChildren(node));
+    if (node.children.length) body.append(renderChildren(node, article?.querySelector('.work-grid')));
     scroller.scrollTop = 0;
   }
 

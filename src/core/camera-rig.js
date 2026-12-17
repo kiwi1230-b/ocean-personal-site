@@ -24,8 +24,10 @@ const PANEL_WIDTH = 560; // 内容面板宽度（像素）：聚焦时把物件�
 // —— 结尾：快到终点时镜头慢慢仰起，看向那道通往水面的光柱 ——
 const END_RANGE = 26; // 离终点多远开始仰头
 const END_LOOK_UP = 0.36; // 到终点时仰起的角度（弧度）
+const VORTEX_PITCH = 0.19; // 从近海床的观察点看向螺旋中段
+const VORTEX_FOV = 62;
 
-export function createCameraRig(camera, travel, pointer, quality) {
+export function createCameraRig(camera, travel, pointer, quality, vortex) {
   const calm = quality.reducedMotion ? 0.25 : 1;
   let stroke = 0; // 划水节奏相位，随游过的距离推进
   let swim = 0; // 平滑后的游动强度 0~1
@@ -60,10 +62,13 @@ export function createCameraRig(camera, travel, pointer, quality) {
       const slope = (baseHeight(z - 6) - baseHeight(z + 6)) / 12;
       const pitch = -0.06 + Math.atan(slope) * 0.9 - (1 - dive) * 0.18 + CINE.pitch * cine * dive;
       const parallax = quality.reducedMotion ? 0.3 : 1;
-let yaw = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
+      let yaw = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 0.21) * 0.03 * calm + Math.sin(stroke) * 0.015 * swim;
       let tilt = pitch + pointer.smooth.y * 0.08 * parallax + Math.sin(t * 0.27 + 0.7) * 0.022 * calm - Math.cos(stroke * 2) * 0.012 * swim;
 
       tilt += smoothstep(world.length - END_RANGE, world.length, travel.distance) * END_LOOK_UP;
+      const lift = (vortex?.framing(travel.distance) ?? 0) * (1 - focusW);
+      tilt += (VORTEX_PITCH - pitch) * lift;
+      yaw += lean * LOOK_LEAN * lift;
 
       // 聚焦：位置朝物件靠近并下降，视线转向物件；宽屏时再偏一点，让物件落在面板左边的空处
       if (focus) { focusX = focus.x; focusY = focus.y; focusZ = focus.z; }
@@ -83,7 +88,8 @@ let yaw = -lean * LOOK_LEAN - pointer.smooth.x * 0.13 * parallax + Math.sin(t * 
       camera.rotation.z = (Math.sin(t * 0.19) * 0.014 + Math.sin(stroke) * 0.025 * swim) * calm;
 
       // 速度感：游得越快视野越宽
-      const fov = baseFov(camera.aspect) + (CINE.fov - BASE_FOV) * cine + swim * 9 * calm;
+      const normalFov = baseFov(camera.aspect) + (CINE.fov - BASE_FOV) * cine;
+      const fov = normalFov + Math.max(0, VORTEX_FOV - normalFov) * lift + swim * 9 * calm;
       if (Math.abs(camera.fov - fov) > 0.01) {
         camera.fov = fov;
         camera.updateProjectionMatrix();

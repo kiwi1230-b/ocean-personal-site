@@ -2,9 +2,7 @@
 // 鱼头朝 +x；uv.x 从头(0)到尾(1)，uv.y 绕身体一周（0.25=背，0.75=腹）
 import * as THREE from 'three';
 
-export function buildFishGeometry({ length = 1, height = 0.4, width = 0.14, tail = 0.3, tailH = 0.3, dorsal = 0.12, profile = 0.6 }) {
-  const NX = 20;
-  const NR = 14;
+export function buildFishGeometry({ length = 1, height = 0.4, width = 0.14, tail = 0.3, tailH = 0.3, dorsal = 0.12, profile = 0.6 }, NX = 20, NR = 14) {
   const half = length / 2;
   const positions = [];
   const uvs = [];

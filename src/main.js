@@ -137,10 +137,13 @@ loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
 
 // —— 输入 ——
 const travel = new Travel(window);
+if (fishSchools.vortex && new URLSearchParams(location.search).get('view') === 'vortex') {
+  travel.jumpTo(fishSchools.vortex.view);
+}
 restoreDistance(travel);
 const modelsReady = loadModels(quality.tier, warmup, content.sections, travel.distance);
 const pointer = new Pointer(renderer.domElement, quality.lens);
-const rig = createCameraRig(camera, travel, pointer, quality);
+const rig = createCameraRig(camera, travel, pointer, quality, fishSchools.vortex);
 const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion, time: 0 };
 
 // —— 导航：网址决定打开哪个内容；近处游过去，远处转场瞬移 ——
@@ -184,6 +187,7 @@ pointer.onClick((p) => {
   else if (turtles.click(p)) { progress.add('friends', 'turtle'); sound.bubbles(2); } // 点中海龟：陪游一段
   else {
     const point = p.ray.at(7, new THREE.Vector3());
+    fishSchools.vortex?.tap(p.ray);
     bubbles.burst(point);
     fishSchools.lure(point); // 附近的鱼群好奇地游过来
     sound.bubbles(4);
@@ -310,7 +314,9 @@ function frame(dt, now = performance.now()) {
   ending.update(travel, panel.isOpen);
   panel.restoreFocus();
   sound.update(shared.uLight.value, t);
-  postfx?.update(dt, shared.uCine.value, lookFocus(stations.spotDistance, camera.position.y - baseHeight(travel.z)), quality.reducedMotion); // 试验画面（core/look.js）的景深与调色
+  const focus = lookFocus(stations.spotDistance, camera.position.y - baseHeight(travel.z));
+  const vortexFocus = panel.isOpen ? 0 : (fishSchools.vortex?.framing(travel.distance) ?? 0);
+  postfx?.update(dt, shared.uCine.value, THREE.MathUtils.lerp(focus, 31, vortexFocus), quality.reducedMotion);
   if (postfx) postfx.render();
   else {
     renderer.render(scene, camera);

@@ -1,5 +1,5 @@
 // 热带鱼群：每种鱼一个 InstancedMesh，按鱼群（school）组织
-// - 平时缓慢巡游；滚动越快，鱼群游得越快、摆尾越急
+// - 平时按各自的节奏缓慢巡游，珊瑚花园的一部分海金鱼汇成漩涡
 // - 鼠标靠近时受惊散开
 // - 被镜头甩在身后的鱼群会在前方重新出现
 // - 向导：访客开始潜水后，一小群小丑鱼从旁边游过来，一路跟在画面边上（见 GUIDE 常量与 updateGuide）
@@ -13,6 +13,7 @@ import { buildFishGeometry } from './fish-geometry.js';
 import { variantInstances } from '../core/variant-instances.js';
 import { createFishTexture } from './fish-textures.js';
 import { residentPlan, household, residentScale, updateHousehold, steerResident, homeFloor } from './anemone-homes.js';
+import { createVortex } from './vortex.js';
 
 const SPECIES = [
   // share：占总数比例；size：整体放大倍数；school：每群条数；yOff：离海底高度；near：在镜头附近出现的概率；forward：顺着前进方向游的概率
@@ -66,6 +67,29 @@ const GUIDE = {
 const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大小）
 const PITCH_SPEED = 0.3; // 游得比这慢时鱼身逐渐放平（悬停时不会一直仰头或低头）
 
+function swimmingMaterial(m, key, length) {
+  m.side = THREE.DoubleSide;
+  return patchMaterial(m, {
+    key: `fish-${key}`, selfLit: 0.14, shade: 0.6, vertexTransform: SWIM,
+    vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;',
+    uniforms: { uHalfLen: { value: length / 2 } },
+  });
+}
+
+// 远处的鱼群用同种鱼的低面数鱼身，一次绘制整群，不增加模型请求和投影。
+function createSmallFish(def, count) {
+  const rand = createRandom(183);
+  const geometry = buildFishGeometry(def.body, 6, 6);
+  const material = new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.48 });
+  const mesh = new THREE.InstancedMesh(geometry, swimmingMaterial(material, 'vortex', def.body.length), count);
+  geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, () => rand() * 6.28), 1));
+  geometry.setAttribute('aRate', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, () => rand.range(0.9, 1.5)), 1));
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  return mesh;
+}
+
 class Species {
   constructor(def, count, rand, homes, castShadow) {
     this.def = def;
@@ -80,10 +104,7 @@ class Species {
       castShadow,
       geometry: () => buildFishGeometry(def.body),
       material: () => new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05 }),
-      patch: (m, key) => {
-        m.side = THREE.DoubleSide;
-        return patchMaterial(m, { key: `fish-${key}`, selfLit: 0.14, shade: 0.6, vertexHead: 'uniform float uHalfLen; attribute float aPhase; attribute float aRate;', vertexTransform: SWIM, uniforms: { uHalfLen: { value: def.body.length / 2 } } });
-      },
+      patch: (m, key) => swimmingMaterial(m, key, def.body.length),
     });
     const phase = new Float32Array(count);
     const rate = new Float32Array(count);
@@ -119,7 +140,7 @@ class Species {
     }
   }
 
-  respawn(s, camZ, initial) {
+  respawn(s, camZ, initial, vortex) {
     const { def, rand } = this;
     const z = initial ? camZ + 8 - rand() * 150 : camZ - rand.range(45, 140);
     // 一部分鱼群出现在镜头附近（近景），其余分布在两侧礁区
@@ -128,6 +149,7 @@ class Species {
     s.hidden = rand() >= (zoneAt(-z).fish[def.name] || 0);
     s.yOff = rand.range(def.yOff[0], def.yOff[1]);
     s.center.set(x, groundHeight(x, z) + s.yOff, z);
+    vortex?.passAround(s.center, def.radius, 1);
     // 多数鱼群大致朝前方（-z）游，少数随机方向
     const angle = rand() < def.forward ? -Math.PI / 2 + rand.range(-0.9, 0.9) : rand() * Math.PI * 2;
     s.dir.set(Math.cos(angle), 0, Math.sin(angle));
@@ -179,17 +201,18 @@ class Species {
     return true;
   }
 
-  update(dt, ctx, initial) {
+  update(dt, ctx, initial, vortex) {
     const { def, pos, vel, off } = this;
     const density = ctx.quality?.density ?? 1;
     const camZ = ctx.camera.position.z;
+    const normalScale = this.vortex?.normalScale(camZ) ?? 1;
     const cam = ctx.camera.position;
     const t = shared.uTime.value;
 
     for (const s of this.schools) {
       if (s.guide && this.updateGuide(s, dt, ctx, initial)) continue;
       if (s.home) { updateHousehold(s, dt, ctx, initial, this.rand, pos, vel); continue; }
-      if (initial || s.center.z > camZ + 25 || s.center.z < camZ - 190) this.respawn(s, camZ, initial);
+      if (initial || s.center.z > camZ + 25 || s.center.z < camZ - 190) this.respawn(s, camZ, initial, vortex);
       // 缓慢转向，靠近边界时折返
       const turn = Math.sin(t * 0.25 + s.seed) * 0.25 * dt;
       s.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
@@ -202,6 +225,7 @@ class Species {
       }
       s.speed = def.speed * s.speedMul * (s.lureT > 0 ? 1.6 : 1); // 生物按自己的节奏游，不随访客滚动加速
       s.center.addScaledVector(s.dir, s.speed * dt);
+      if (!(s.lureT > 0)) vortex?.passAround(s.center, def.radius, dt);
       const gy = s.lureT > 0 ? s.lure.y : groundHeight(s.center.x, s.center.z) + s.yOff;
       s.center.y += (gy - s.center.y) * Math.min(1, dt * 0.6);
     }
@@ -278,10 +302,11 @@ class Species {
       _e.set(0, this.yaw[i], pitch);
       _q.setFromEuler(_e);
       _v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]);
-      _s.setScalar(this.scale[i]);
+      _s.setScalar(this.scale[i] * (this.vortex && i < this.vortex.count ? normalScale : 1));
       _m.compose(_v, _q, _s);
       this.mesh.setMatrixAt(i, _m);
     }
+    this.vortex?.draw(dt, ctx, initial, this);
     this.mesh.sync();
   }
 }
@@ -290,6 +315,7 @@ class Species {
 export function createFishSchools(quality, anemones = []) {
   const rand = createRandom(31);
   const group = new THREE.Group();
+  let vortex;
   const species = SPECIES.map((def) => {
     let count = Math.max(def.school[0], Math.round(quality.fish * def.share));
     let homes = [];
@@ -299,12 +325,19 @@ export function createFishSchools(quality, anemones = []) {
       count = guide + homes.reduce((n, p) => n + p.size, 0);
     }
     const sp = new Species(def, count, rand, homes, quality.tier === 'high');
+    if (def.name === 'anthias') {
+      vortex = createVortex(quality, count);
+      sp.vortex = vortex;
+      if (vortex) sp.small = createSmallFish(def, vortex.smallCount);
+    }
     group.add(sp.mesh);
     return sp;
   });
+  for (const sp of species) if (sp.small) group.add(sp.small);
   let seenJump = -1;
   return {
     object: group,
+    vortex,
     /** 在 point 冒了气泡：附近的鱼群好奇地游过来（海葵住户不离开海葵） */
     lure(point) {
       for (const sp of species) for (const s of sp.schools) {
@@ -316,7 +349,7 @@ export function createFishSchools(quality, anemones = []) {
     update(dt, ctx) {
       const initial = seenJump !== ctx.travel.jumps; // 首帧或瞬移后：在镜头周围重新布置
       seenJump = ctx.travel.jumps;
-      species.forEach((sp) => sp.update(dt, ctx, initial));
+      species.forEach((sp) => sp.update(dt, ctx, initial, vortex));
     },
   };
 }

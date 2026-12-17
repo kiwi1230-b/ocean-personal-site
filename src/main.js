@@ -43,6 +43,10 @@ import { createJellyfish } from './creatures/jellyfish.js';
 
 const quality = detectQuality();
 const SHADOW_INTERVAL = 2; // 阴影隔帧更新，瞬移时立即重画
+const MOBILE_INTERVAL = 1000 / 30;
+const FRAME_TOLERANCE = 2; // 浏览器时间戳的抖动余量（毫秒）
+const PANEL_TRANSITION = 500; // 与全屏内容面板的展开时长一致
+const fullPanel = matchMedia('(max-width: 720px)');
 patchSettings.chroma = quality.chroma;
 patchSettings.fastCaustics = quality.tier !== 'high';
 const container = document.getElementById('app');
@@ -179,6 +183,7 @@ debugEl.hidden = !quality.debug;
 const fpsGuard = createFpsGuard(quality);
 
 function resize() {
+  panelSince = null; // 旋转手机或改窗口后，重新画出面板背后的海
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setDrawingBufferSize(innerWidth, innerHeight, quality.pixelRatio);
@@ -195,6 +200,8 @@ router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
 
 // —— 主循环 ——
 let last = performance.now();
+let nextFrame = 0;
+let panelSince = null;
 let shadowsActive = !!quality.shadows;
 let shadowFrame = 0;
 let lastJump = -1;
@@ -209,13 +216,30 @@ if (frozen) {
   modelsReady.finally(() => cancelAnimationFrame(task));
 }
 if (quality.debug) window.__ocean = { travel, camera, scene, renderer, pointer, postfx, shared, quality, modelsReady, frame, fpsGuard };
-if (!frozen) renderer.setAnimationLoop(() => {
+if (!frozen) renderer.setAnimationLoop((stamp) => {
   const now = performance.now();
   // 编译未完成时直接绘制会迫使显卡同步等待。先准备模型，仍沿用加载页的超时保护。
   if (!loader.canRender) {
     warmup.tick();
     last = now;
     return;
+  }
+  // 用累计时间限帧，兼顾 60 / 90 / 120 Hz 和非整数倍刷新率。动画仍按实际经过时间推进。
+  if (quality.mobile) {
+    if (stamp < nextFrame - FRAME_TOLERANCE) return;
+    nextFrame = (stamp - nextFrame > MOBILE_INTERVAL ? stamp : nextFrame) + MOBILE_INTERVAL;
+  }
+  if (panel.isOpen && fullPanel.matches && loader.isDone) {
+    panelSince ??= now;
+    if (now - panelSince >= PANEL_TRANSITION && travel.flyTarget === null && travel.jumps === lastJump) {
+      if (warmup.tick()) shadowFrame = 0;
+      last = now;
+      return;
+    }
+  } else if (panelSince !== null) {
+    panelSince = null;
+    fpsGuard.pause(now);
+    last = now;
   }
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
@@ -228,7 +252,7 @@ function frame(dt, now = performance.now()) {
     lastJump = travel.jumps;
     fpsGuard.pause(now);
   }
-  if (!frozen && loader.isDone) fpsGuard.update(now);
+  if (!frozen && loader.isDone && panelSince === null) fpsGuard.update(now);
   if (postfx?.dof) postfx.dof.enabled = fpsGuard.enabled('dof');
   if (postfx?.bloom) postfx.bloom.enabled = fpsGuard.enabled('bloom');
   if (shared.uPixelRatio.value !== quality.pixelRatio) resize();

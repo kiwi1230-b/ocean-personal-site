@@ -1,6 +1,6 @@
 // 右侧滑出的内容面板：面包屑、标题、信息、正文、技能条、链接、下一级卡片（可按分类筛选）
 import { el } from './dom.js';
-import { bindComparison } from './comparison.js';
+import { bindArticle } from './article.js';
 
 export function createPanel(root, { onClose }) {
   // 三维启动成功后阅读页会移出文档，只保留面板要复用的正文。
@@ -149,7 +149,6 @@ export function createPanel(root, { onClose }) {
     const article = articles.get(node.route);
     const md = article?.querySelector('.comparison, .markdown');
     if (md) body.append(md.cloneNode(true));
-    bindComparison(body, articleEvents.signal);
     if (node.skills) body.append(renderSkills(node.skills));
     if (node.links?.length) {
       const links = el('div', 'panel-links');
@@ -162,6 +161,7 @@ export function createPanel(root, { onClose }) {
       body.append(links);
     }
     if (node.children.length) body.append(renderChildren(node, article?.querySelector('.work-grid')));
+    bindArticle(body, articleEvents.signal);
     scroller.scrollTop = 0;
   }
 

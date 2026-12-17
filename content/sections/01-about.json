@@ -8,6 +8,7 @@
     {
       "id": "resume",
       "title": "简历",
+      "layout": "resume",
       "summary": "完整经历与技能",
       "file": "posts/resume.md"
     },

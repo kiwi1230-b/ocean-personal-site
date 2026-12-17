@@ -1,5 +1,5 @@
 /* 成品封面和过程链接在阅读版、三维面板中使用同一份排版。 */
-.panel:has(.work-grid, .comparison) {
+.panel:has(.work-grid, .comparison, .resume) {
   background: linear-gradient(145deg, rgba(5, 48, 73, .92), rgba(4, 25, 45, .96));
 }
 .panel:has(.work-grid) .panel-children { margin-top: 20px; }
@@ -25,6 +25,42 @@
 .work-open:is(:hover, :focus-visible) strong { color: var(--accent-warm); }
 .work-grid .work-open:hover { text-decoration: none; }
 .work-detail:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+
+/* 简历摘要紧凑，长段经历留出行间距。跳读栏到顶后跟随正文。 */
+@media (min-width: 721px) {
+  .panel:has(.resume) { width: min(720px, 94vw); }
+}
+/* 把顶部留白放在滚动区域外面，避免上一段的文字从吸顶栏上方透出来。 */
+.panel:has(.resume) .panel-crumbs { padding-bottom: 14px; }
+.panel:has(.resume) .panel-scroll { padding-top: 0; }
+.markdown.resume { max-width: none; font-size: 16px; color: #e2f1f8; line-height: 1.85; }
+.resume > p:first-child { margin-bottom: 0; color: #ceebf5; }
+.resume > p:first-child strong { font-size: 21px; }
+.resume > ul:first-of-type { margin-bottom: 4px; }
+.resume > ul:first-of-type + p a {
+  display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-warm);
+}
+.ui .resume a { color: #a7f1ff; text-decoration: underline; text-underline-offset: 4px; }
+.resume li + li { margin-top: 9px; }
+.resume li::marker { color: #90e7fa; }
+.resume > ul:first-of-type li { margin-top: 4px; }
+.resume h2 { font-size: 22px; color: var(--accent-warm); }
+.resume h3 { font-size: 18px; }
+.resume h2 + h3 { margin-top: 16px; }
+.resume h3 + p { color: #b6dcea; }
+.resume-jumps {
+  display: flex; flex-wrap: wrap; align-items: center; position: sticky; top: 0; z-index: 1;
+  background: #092e46; border-block: 1px solid #78bad066;
+}
+.resume-jumps button {
+  flex: 1 0 auto; padding: 0 4px; min-height: 46px; cursor: pointer;
+  color: #c8effc; font: inherit; font-size: clamp(13px, 3.6vw, 15px); border: none; background: none;
+}
+.resume-jumps .resume-top { flex: 0 0 44px; font-size: 19px; }
+.resume-jumps button:is(:hover, [aria-current]) {
+  color: var(--accent-warm); box-shadow: inset 0 -2px currentColor;
+}
+.resume :is(h2, h3):focus, .panel:has(.resume) h1:focus { outline: none; }
 
 /* 两组画面放在同一条片子里，共享播放、暂停和进度。 */
 .panel:has(.comparison) .panel-title { font-size: clamp(20px, 5.5vw, 29px); letter-spacing: .04em; }

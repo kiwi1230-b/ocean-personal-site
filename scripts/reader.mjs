@@ -20,7 +20,8 @@ function renderMarkdown(node, dir) {
       md = `> 找不到文件：content/${node.file}`;
     }
   }
-  return md ? `<div class="markdown">${marked.parse(md)}</div>` : '';
+  const layout = node.layout === 'resume' ? ' resume' : '';
+  return md ? `<div class="markdown${layout}">${marked.parse(md)}</div>` : '';
 }
 
 function list(nodes) {

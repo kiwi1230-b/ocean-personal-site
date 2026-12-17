@@ -15,7 +15,7 @@ test('阅读版从内容树生成多级锚点和正文，跳过空站点，并�
   writeFileSync(join(dir, 'sections/02-group.json'), JSON.stringify({
     id: 'group', title: '列表', body: '简介',
     children: [{ id: 'sub', title: '分类', children: [{
-      id: 'page', title: '详情', file: 'page.md', cover: '/img.jpg',
+      id: 'page', title: '详情', file: 'page.md', layout: 'resume', cover: '/img.jpg',
       links: [{ label: '站内', url: '/demo/' }, { label: '站外', url: 'https://example.org/' }],
     }] }],
   }));
@@ -27,6 +27,7 @@ test('阅读版从内容树生成多级锚点和正文，跳过空站点，并�
     assert.ok(html.includes(`href="#/${route}"`));
   }
   assert.ok(html.includes('<p>简介</p>'));
+  assert.ok(html.includes('<div class="markdown resume"><h2>标题</h2>'));
   assert.ok(html.includes('<strong>正文</strong>'));
   assert.ok(html.includes('src="/nested/img.jpg"'));
   assert.ok(html.includes('href="/nested/demo/"'));

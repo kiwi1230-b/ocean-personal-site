@@ -1,6 +1,6 @@
 // 阅读版不加载 Three.js。即使图形模块无法下载或显卡无法建立上下文，正文仍在当前页面。
 import { modeUrl, restartInReader } from './ui/loader.js';
-import { bindComparison } from './ui/comparison.js';
+import { bindArticle } from './ui/article.js';
 
 const reader = document.getElementById('reader');
 const enter = document.getElementById('enter-ocean');
@@ -14,7 +14,7 @@ function syncReader() {
   const current = reader.querySelector('article:target') || reader.querySelector('.reader-home');
   articleEvents?.abort();
   articleEvents = new AbortController();
-  bindComparison(current, articleEvents.signal);
+  bindArticle(current, articleEvents.signal);
   const title = current.querySelector('h1');
   document.title = title.textContent;
   title.tabIndex = -1;

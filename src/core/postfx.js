@@ -1,12 +1,22 @@
 // 后期：景深（高画质）、环境遮蔽（高画质）、泛光（高/中画质）、统一调色（有后期时都开）
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { LOOK_ON, CINE } from './look.js';
+
+const SCENE_SAMPLES = 4;
+// 泛光会把单个无效像素放大成一条白线。Windows 经 Direct3D 运行时 isnan() 可能漏判，按位检查全部通道。
+const SANITIZE_GLSL = /* glsl */ `
+  bool invalid(vec4 c) {
+    return any(greaterThanEqual(floatBitsToUint(c) & 0x7fffffffu, uvec4(0x7f800000u)));
+  }
+  vec4 cleanColor(vec4 c) {
+    if (invalid(c)) c = textureLod(tDiffuse, vUv + vec2(0.002, 0.0), 0.0);
+    if (invalid(c)) c = vec4(0.0, 0.0, 0.0, 1.0);
+    return clamp(c, 0.0, 16.0);
+  }`;
 
 const DofShader = {
   defines: { DOF_TAPS: LOOK_ON ? CINE.dofTaps : 16 }, // 模糊采样数
@@ -29,6 +39,7 @@ const DofShader = {
     uniform vec2 uResolution; uniform float uNear; uniform float uFar;
     uniform float uFocus; uniform float uRange; uniform float uMaxBlur; uniform float uJitter;
     varying vec2 vUv;
+    ${SANITIZE_GLSL}
     float linDepth(vec2 uv) {
       float z = textureLod(tDepth, uv, 0.0).x * 2.0 - 1.0;
       return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
@@ -41,7 +52,7 @@ const DofShader = {
     void main() {
       float c = coc(linDepth(vUv));
       vec4 col = texture2D(tDiffuse, vUv);
-      if (c < 0.02) { gl_FragColor = col; return; }
+      if (c < 0.02) { gl_FragColor = cleanColor(col); return; }
       float total = 1.0;
       float r = c * uMaxBlur;
       float rot = uJitter * 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -53,7 +64,7 @@ const DofShader = {
         col += textureLod(tDiffuse, uv, 0.0) * w;
         total += w;
       }
-      gl_FragColor = col / total;
+      gl_FragColor = cleanColor(col / total);
     }`,
 };
 
@@ -84,17 +95,9 @@ const SanitizeShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     varying vec2 vUv;
-    // 按二进制位判断 NaN / 无穷大：Windows 上经 Direct3D 运行时（实测 NVIDIA 显卡）isnan() 认不出 NaN。
-    // 原来用 isnan() 判断，漏掉的 NaN 经 min(c, 16.0) 变成最亮的白色，被泛光放大成海底一条发光的白线
-    bool invalid(vec4 c) {
-      return any(greaterThanEqual(floatBitsToUint(c) & 0x7fffffffu, uvec4(0x7f800000u)));
-    }
+    ${SANITIZE_GLSL}
     void main() {
-      vec4 c = texture2D(tDiffuse, vUv);
-      // 无效像素用相邻像素代替，避免出现黑点
-      if (invalid(c)) c = texture2D(tDiffuse, vUv + vec2(0.002, 0.0));
-      if (invalid(c)) c = vec4(0.0, 0.0, 0.0, 1.0);
-      gl_FragColor = clamp(c, 0.0, 16.0); // 压住过亮的值；负值也清零（色调映射会把负值算成白色）
+      gl_FragColor = cleanColor(texture2D(tDiffuse, vUv));
     }`,
 };
 
@@ -121,13 +124,23 @@ const GradeShader = {
     uniform vec3 uShadowTint; uniform vec3 uHighlightTint;
     uniform float uChroma; uniform float uGrain; uniform float uGrainSize; uniform float uSeed;
     varying vec2 vUv;
+    vec3 screenColor(vec2 uv) {
+      vec4 c = texture2D(tDiffuse, uv);
+      #ifdef COMBINE_OUTPUT
+        #ifdef TONE_MAPPING
+          c.rgb = toneMapping(c.rgb);
+        #endif
+        c = linearToOutputTexel(c);
+      #endif
+      return c.rgb;
+    }
     void main() {
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec3 c = screenColor(vUv);
       #ifdef CINE_LOOK
         // 色散：越靠画面边缘，红蓝两色错开越多（像老镜头）
         vec2 off = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * 4.0 * uChroma;
-        c.r = texture2D(tDiffuse, vUv + off).r;
-        c.b = texture2D(tDiffuse, vUv - off).b;
+        c.r = screenColor(vUv + off).r;
+        c.b = screenColor(vUv - off).b;
       #endif
       float lum = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(lum), c, uSaturation);
@@ -163,13 +176,15 @@ const BLOOM = { strength: 0.35, radius: 0.5, threshold: 0.88 }; // 泛光：亮�
 export function createPostFX(renderer, scene, camera, quality) {
   if (!quality.dof && !quality.ao && !quality.bloom) return null;
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
-  target.depthTexture = new THREE.DepthTexture(size.x, size.y);
-
-  const composer = new EffectComposer(renderer, target);
-  // 自定义目标已是物理像素，添加 pass 前恢复 CSS 尺寸，避免首次泛光再乘一次像素比
-  composer.setSize(window.innerWidth, window.innerHeight);
-  composer.addPass(new RenderPass(scene, camera));
+  // 只有场景需要多重采样和深度。泛光会回写输入，不能直接让它往多采样目标上画。
+  const sceneTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
+    type: THREE.HalfFloatType, samples: SCENE_SAMPLES, resolveDepthBuffer: quality.dof,
+    depthTexture: quality.dof ? new THREE.DepthTexture(size.x, size.y) : null,
+  });
+  const first = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
+  // 高档色散要在已映射到 sRGB 的邻近像素间插值，换成先插值再映射会改变轮廓颜色。
+  const output = quality.tier === 'high' && LOOK_ON ? new OutputPass() : null;
+  const second = output || quality.ao ? first.clone() : null;
 
   let dof = null;
   if (quality.dof) { // 景深要读取场景深度，必须紧跟在场景渲染之后
@@ -178,32 +193,37 @@ export function createPostFX(renderer, scene, camera, quality) {
     dof.uniforms.uFar.value = camera.far;
     dof.uniforms.uFocus.value = DOF.focus;
     dof.uniforms.uRange.value = DOF.range;
-    composer.addPass(dof);
   }
+  let gtao = null;
   if (quality.ao) {
-    const gtao = new SolidOnlyGTAOPass(scene, camera, size.x, size.y);
+    gtao = new SolidOnlyGTAOPass(scene, camera, size.x, size.y);
     gtao.updateGtaoMaterial({ radius: AO.radius, thickness: AO.thickness });
     gtao.blendIntensity = AO.intensity;
-    composer.addPass(gtao);
   }
-  // 保护：泛光会把单个无效像素（NaN/无穷大）扩散成整屏纯色，所以先把这类像素清掉、过亮的值压住
-  if (quality.bloom) composer.addPass(new ShaderPass(SanitizeShader));
-  if (quality.bloom) composer.addPass(new UnrealBloomPass(size.clone(), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
-  composer.addPass(new OutputPass());
+  const sanitize = new ShaderPass(SanitizeShader);
+  const bloom = quality.bloom ? new UnrealBloomPass(size, BLOOM.strength, BLOOM.radius, BLOOM.threshold) : null;
   const grade = new ShaderPass(GradeShader);
+  if (!output) grade.material.defines.COMBINE_OUTPUT = '';
+  grade.renderToScreen = true;
   grade.uniforms.uSaturation.value = GRADE.saturation;
   grade.uniforms.uContrast.value = GRADE.contrast;
   grade.uniforms.uShadowTint.value.set(GRADE.shadowTint);
   grade.uniforms.uHighlightTint.value.set(GRADE.highlightTint);
   grade.uniforms.uTintAmount.value = GRADE.tintAmount;
   grade.uniforms.uVignette.value = GRADE.vignette;
-  composer.addPass(grade);
 
   let blur = DOF.blur; // 当前的最大模糊半径（试验画面里会加大）
   const sync = () => {
+    // 直接使用绘制缓冲的整数尺寸，初次绘制和窗口缩放时都只计算一次像素比。
+    const { x, y } = renderer.getDrawingBufferSize(size);
+    sceneTarget.setSize(x, y);
+    first.setSize(x, y);
+    second?.setSize(x, y);
+    bloom?.setSize(x, y);
+    gtao?.setSize(x, y);
     grade.uniforms.uGrainSize.value = Math.max(1, renderer.getPixelRatio() * 0.75);
     if (!dof) return;
-    renderer.getDrawingBufferSize(dof.uniforms.uResolution.value);
+    dof.uniforms.uResolution.value.copy(size);
     dof.uniforms.uMaxBlur.value = blur * renderer.getPixelRatio();
   };
   sync();
@@ -214,8 +234,29 @@ export function createPostFX(renderer, scene, camera, quality) {
   let grainTime = 0; // 颗粒图案的计时
 
   return {
-    render() { composer.render(); },
-    setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); sync(); },
+    sceneTarget, dof, bloom,
+    render() {
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(sceneTarget);
+      renderer.render(scene, camera);
+      let input = sceneTarget;
+      const apply = (pass) => {
+        const destination = input === first ? second : first;
+        pass.render(renderer, destination, input);
+        input = destination;
+      };
+      if (dof?.enabled) apply(dof);
+      if (gtao) apply(gtao);
+      if (bloom?.enabled) {
+        // 景深已在写入时清理颜色。没有景深或中间又叠了环境遮蔽才需要单独处理。
+        if (!dof?.enabled || gtao) apply(sanitize);
+        bloom.render(renderer, null, input);
+      }
+      if (output) apply(output);
+      grade.render(renderer, null, input);
+      renderer.setRenderTarget(previous);
+    },
+    setSize: sync,
     /**
      * 试验画面（core/look.js）：按电影感程度 k（0~1）调整景深、调色、色散和颗粒；k 一直为 0 时什么都不做
      * @param focusDist 景深对准多远的地方

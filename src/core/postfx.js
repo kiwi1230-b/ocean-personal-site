@@ -167,6 +167,8 @@ export function createPostFX(renderer, scene, camera, quality) {
   target.depthTexture = new THREE.DepthTexture(size.x, size.y);
 
   const composer = new EffectComposer(renderer, target);
+  // 自定义目标已是物理像素，添加 pass 前恢复 CSS 尺寸，避免首次泛光再乘一次像素比
+  composer.setSize(window.innerWidth, window.innerHeight);
   composer.addPass(new RenderPass(scene, camera));
 
   let dof = null;

@@ -50,8 +50,7 @@ const container = document.getElementById('app');
 // —— 渲染器 / 场景 / 相机 ——
 // 有后期时由后期的多重采样负责抗锯齿，渲染器本身不再开
 const renderer = new THREE.WebGLRenderer({ antialias: !(quality.dof || quality.ao || quality.bloom), powerPreference: 'high-performance' });
-renderer.setPixelRatio(quality.pixelRatio);
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setDrawingBufferSize(innerWidth, innerHeight, quality.pixelRatio);
 renderer.toneMapping = THREE.NeutralToneMapping; // 保留高饱和色彩
 renderer.toneMappingExposure = 1.05;
 container.appendChild(renderer.domElement);
@@ -177,26 +176,26 @@ pointer.onClick((p) => {
 // —— 调试信息（网址加 ?debug）——
 const debugEl = document.getElementById('debug');
 debugEl.hidden = !quality.debug;
-const fpsGuard = createFpsGuard(renderer, quality);
+const fpsGuard = createFpsGuard(quality);
 
 function resize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, quality.pixelRatio);
+  shared.uPixelRatio.value = quality.pixelRatio;
   postfx?.setSize(window.innerWidth, window.innerHeight);
 }
 window.addEventListener('resize', () => {
-  quality.pixelRatio = pixelLimit(quality.tier);
-  renderer.setPixelRatio(quality.pixelRatio);
-  lastPixelRatio = quality.pixelRatio;
-  shared.uPixelRatio.value = lastPixelRatio;
+  fpsGuard.setLimit(pixelLimit(quality.tier));
+  fpsGuard.pause();
   resize();
 });
+document.addEventListener('visibilitychange', () => fpsGuard.pause());
 router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
 
 // —— 主循环 ——
 let last = performance.now();
-let lastPixelRatio = renderer.getPixelRatio();
+let shadowsActive = !!quality.shadows;
 let shadowFrame = 0;
 let lastJump = -1;
 const sunTarget = new THREE.Vector3();
@@ -209,7 +208,7 @@ if (frozen) {
   tick();
   modelsReady.finally(() => cancelAnimationFrame(task));
 }
-if (quality.debug) window.__ocean = { travel, camera, scene, renderer, pointer, postfx, shared, quality, modelsReady, frame };
+if (quality.debug) window.__ocean = { travel, camera, scene, renderer, pointer, postfx, shared, quality, modelsReady, frame, fpsGuard };
 if (!frozen) renderer.setAnimationLoop(() => {
   const now = performance.now();
   // 编译未完成时直接绘制会迫使显卡同步等待。先准备模型，仍沿用加载页的超时保护。
@@ -220,11 +219,19 @@ if (!frozen) renderer.setAnimationLoop(() => {
   }
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  frame(dt);
+  frame(dt, now);
 });
 
-function frame(dt) {
-  if (warmup.tick()) shadowFrame = 0;
+function frame(dt, now = performance.now()) {
+  if (warmup.tick() || lastJump !== travel.jumps) {
+    shadowFrame = 0;
+    lastJump = travel.jumps;
+    fpsGuard.pause(now);
+  }
+  if (!frozen && loader.isDone) fpsGuard.update(now);
+  if (postfx?.dof) postfx.dof.enabled = fpsGuard.enabled('dof');
+  if (postfx?.bloom) postfx.bloom.enabled = fpsGuard.enabled('bloom');
+  if (shared.uPixelRatio.value !== quality.pixelRatio) resize();
   shared.uTime.value += dt;
   const t = shared.uTime.value;
   ctx.time = t;
@@ -240,9 +247,19 @@ function frame(dt) {
   lights.sun.target.position.copy(sunTarget);
   lights.sun.position.copy(sunTarget).addScaledVector(water.sunDir, 80);
   if (quality.shadows) {
-    if (lastJump !== travel.jumps) shadowFrame = 0;
-    renderer.shadowMap.needsUpdate = shadowFrame++ % SHADOW_INTERVAL === 0;
-    lastJump = travel.jumps;
+    const active = fpsGuard.enabled('shadows');
+    if (shadowsActive !== active) {
+      // PCF 读取深度图，清成远平面即无遮挡。保持阴影材质与灯光不变，避免全场重编译。
+      if (!active && lights.sun.shadow.map) {
+        const target = renderer.getRenderTarget();
+        renderer.setRenderTarget(lights.sun.shadow.map);
+        renderer.clearDepth();
+        renderer.setRenderTarget(target);
+      }
+      shadowsActive = active;
+      shadowFrame = 0;
+    }
+    renderer.shadowMap.needsUpdate = active && shadowFrame++ % SHADOW_INTERVAL === 0;
   }
 
   ctx.panelOpen = panel.isOpen;
@@ -258,13 +275,7 @@ function frame(dt) {
   if (postfx) postfx.render();
   else renderer.render(scene, camera);
 
-  if (!frozen) fpsGuard.update(dt);
-  if (renderer.getPixelRatio() !== lastPixelRatio) {
-    lastPixelRatio = renderer.getPixelRatio();
-    resize();
-  }
-  shared.uPixelRatio.value = lastPixelRatio;
   if (quality.debug) {
-    debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${lastPixelRatio}  景深 ${postfx ? '开' : '关'}  阴影 ${quality.shadows || '关'}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
+    debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${quality.pixelRatio.toFixed(2)}  景深 ${postfx?.dof?.enabled ? '开' : '关'}  泛光 ${postfx?.bloom?.enabled ? '开' : '关'}  阴影 ${shadowsActive ? quality.shadows : '关'}  密度 ${quality.density}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
   }
 }

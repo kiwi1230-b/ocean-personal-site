@@ -60,25 +60,65 @@ export function detectQuality() {
   };
 }
 
-// 运行时监测帧率，持续偏低就降低分辨率（手机上卡顿时会自动从 1.5 倍降下来）
-export function createFpsGuard(renderer, quality) {
-  let frames = 0;
-  let elapsed = 0;
-  let checks = 0;
+// 用真实帧间隔评估负载，独立于动画的 dt 上限。切换时不重建场景。
+const WINDOW_MS = 2000;
+const START_MS = 3000;
+const RECOVER_MS = 10000;
+const FPS = { desktop: [38, 48], mobile: [24, 28] };
+const CAP_TOLERANCE_MS = 2;
+const CAP_SHARE = 0.8;
+const REDUCED_DENSITY = 0.6;
+const PIXEL_STEP = 0.25;
+
+export function createFpsGuard(quality) {
+  const effects = ['dof', 'bloom', 'shadows', 'density'].filter((key) => key === 'density' || quality[key]);
+  const [slow, fast] = quality.mobile ? FPS.mobile : FPS.desktop;
+  let ceiling = quality.pixelRatio;
+  let level = 0, healthy = 0, resume = 0, previous = null;
+  let frames = 0, elapsed = 0, capped = 0;
+  let started = false;
+
+  function apply() {
+    // 屏幕本身超出像素预算时沿用选档上限，运行时不再把像素比压到 1 以下。
+    const steps = Math.ceil(Math.max(0, ceiling - 1) / PIXEL_STEP);
+    level = Math.min(level, effects.length + steps);
+    quality.pixelRatio = Math.max(Math.min(1, ceiling), ceiling - Math.max(0, level - effects.length) * PIXEL_STEP);
+    quality.density = level >= effects.length ? REDUCED_DENSITY : 1;
+  }
+  apply();
+
   return {
-    fps: 60,
-    update(dt) {
+    fps: 0,
+    enabled(key) { return !!quality[key] && effects.indexOf(key) >= level; },
+    setLimit(value) { ceiling = value; apply(); },
+    pause(now = performance.now(), ms = WINDOW_MS) {
+      resume = Math.max(resume, now + ms);
+      previous = null;
+      healthy = frames = elapsed = capped = 0;
+    },
+    update(now) {
+      if (!started) { started = true; this.pause(now, START_MS); }
+      if (now < resume) return;
+      const interval = previous === null ? 0 : now - previous;
+      previous = now;
+      if (interval <= 0) return;
+      elapsed += interval;
       frames++;
-      elapsed += dt;
-      if (elapsed < 2) return;
-      this.fps = frames / elapsed;
-      frames = 0;
-      elapsed = 0;
-      checks++;
-      if (checks > 1 && this.fps < 38 && renderer.getPixelRatio() > 0.75) {
-        renderer.setPixelRatio(Math.max(0.75, renderer.getPixelRatio() - 0.25));
-        quality.pixelRatio = renderer.getPixelRatio();
+      if (Math.abs(interval - 1000 / 30) <= CAP_TOLERANCE_MS) capped++;
+      if (elapsed < WINDOW_MS) return;
+
+      this.fps = frames * 1000 / elapsed;
+      const limited = capped / frames >= CAP_SHARE && this.fps >= FPS.mobile[0];
+      healthy = this.fps >= fast ? healthy + elapsed : 0;
+      if (this.fps < slow && !limited) {
+        level++;
+        apply();
+      } else if (healthy >= RECOVER_MS && level > 0) {
+        level--;
+        healthy = 0;
+        apply();
       }
+      frames = elapsed = capped = 0;
     },
   };
 }

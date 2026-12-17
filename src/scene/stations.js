@@ -86,7 +86,9 @@ export function createStations(sections, labelLayer, onOpen) {
     });
     root.add(group);
 
-    const label = document.createElement('div');
+    const label = document.createElement('button');
+    label.type = 'button';
+    label.inert = true;
     label.className = 'station-label';
     label.innerHTML = `<span class="station-title"></span><span class="station-sub"></span><span class="station-hint"></span>`;
     label.querySelector('.station-hint').textContent = HINT_TEXT;
@@ -162,14 +164,17 @@ export function createStations(sections, labelLayer, onOpen) {
         const dist = item.group.position.z - cam.position.z;
         const visible = (on === 1 || here === 1) && !ctx.panelOpen && dist < -2 && dist > -LABEL_RANGE;
         item.label.classList.toggle('is-visible', visible);
-        item.label.classList.toggle('is-arrived', visible && here === 1);
+        const clickable = visible && here === 1;
+        item.label.classList.toggle('is-arrived', clickable);
+        if (item.label.inert === clickable) item.label.inert = !clickable;
         if (!visible) return;
         _v.copy(item.group.position);
         _v.y += LABEL_LIFT + Math.sin(t * 1.2 + i) * 0.15;
         _v.project(cam);
         const sx = (_v.x * 0.5 + 0.5) * window.innerWidth;
         const sy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
-        item.label.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+        item.label.style.setProperty('--station-x', `${sx.toFixed(1)}px`);
+        item.label.style.setProperty('--station-y', `${sy.toFixed(1)}px`);
       });
     },
   };

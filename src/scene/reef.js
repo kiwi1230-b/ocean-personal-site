@@ -83,6 +83,9 @@ const TYPES = [
   { name: 'anemone', radius: 0.63, give: 0.15, colors: PALETTE.anemone, scale: [0.8, 1.4], geo: () => anemone(21), sway: true },
 ];
 const TYPE_BY_NAME = Object.fromEntries(TYPES.map((t) => [t.name, t]));
+// 海葵的尺寸（缩放为 1 时），交给 creatures/anemone-homes.js 让小丑鱼住在上面；换模型后要重新量
+const ANEMONE_HEIGHT = 0.65; // 高度：模型约 0.61，代码生成的约 0.8
+const ANEMONE_DISK = 0.33; // 口盘（触手中间那块平面）的高度：模型约 0.32，代码生成的约 0.22；小丑鱼躲藏时贴着它上方
 
 // 布局的随机种子：换一个数字就是另一种摆法（海草、海星的位置也跟着变）。
 // 257 是 2026-12-16 加了防穿插后从 300 个里挑的。先筛：三档画质的空沙地段都不比原来密；路线附近至少 78% 的珊瑚在那一段的主侧；
@@ -241,6 +244,8 @@ export function createReef(quality, sections = [], obstacles = []) {
     }
   });
 
+  const anemones = []; // 海葵的底部位置、顶部半径、高度、口盘高度与中轴方向（海葵略歪），交给鱼群让小丑鱼住在上面
+  const axis = new THREE.Vector3();
   for (const type of TYPES) {
     const list = placements.get(type.name);
     if (!list.length) continue;
@@ -261,10 +266,15 @@ export function createReef(quality, sections = [], obstacles = []) {
       const s = p.s;
       dummy.position.set(p.x, groundHeight(p.x, p.z) - 0.08, p.z);
       dummy.rotation.set(rand.range(-0.12, 0.12), rand() * Math.PI * 2, rand.range(-0.12, 0.12));
-      dummy.scale.set(s, s * rand.range(0.85, 1.2), s);
+      const sy = s * rand.range(0.85, 1.2);
+      dummy.scale.set(s, sy, s);
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
       inst.setColorAt(i, color.set(rand.pick(type.colors)).offsetHSL(rand.range(-0.025, 0.025), rand.range(-0.1, 0), rand.range(-0.06, 0.04)));
+      if (type.name === 'anemone') {
+        axis.setFromMatrixColumn(dummy.matrix, 1).normalize();
+        anemones.push({ x: p.x, y: dummy.position.y, z: p.z, r: type.radius * s, h: ANEMONE_HEIGHT * sy, disk: ANEMONE_DISK * sy, ux: axis.x, uy: axis.y, uz: axis.z });
+      }
     });
     inst.sync();
     group.add(inst);
@@ -294,5 +304,5 @@ export function createReef(quality, sections = [], obstacles = []) {
 
   // 海草、海星、螃蟹、发光海笔用：半径 r 的东西放在 (x, z) 会不会插进珊瑚、礁石、地标或站点物件（站点周围的空地不算）
   const blocked = (x, z, r = 0) => !spacing.fits(x, z, r, { ignore: ['station'] });
-  return { object: group, corals, blocked };
+  return { object: group, corals, blocked, anemones };
 }

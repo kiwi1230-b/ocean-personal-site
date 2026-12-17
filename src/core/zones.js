@@ -12,13 +12,13 @@ const BLEND = 12; // 相邻区域之间渐变过渡的半宽
  * 区域预设。字段说明：
  * water 水色 / density 雾浓度 / light 阳光 0~1 / floor 海床下沉深度 / dunes 沙丘起伏 / wallL、wallR 两侧礁壁陡峭度 / sand 沙色
  * coral 珊瑚密度倍数 / coralTypes 珊瑚种类权重 / rocks 礁石 / grass 海草 / kelp 海带 / starfish 海星 / crabs 是否有螃蟹
- * fish 各鱼种出现权重 / wanderers 大型生物 / jelly 水母密度 / prop 地标物件
+ * fish 各鱼种出现权重（小丑鱼住在海葵上，哪里有海葵由 coralTypes 的 anemone 决定；这里再配 clownfish 只会让不领路时的向导鱼群在该区域闲逛） / wanderers 大型生物 / jelly 水母密度 / prop 地标物件
  */
 export const ZONE_PRESETS = {
   sandbar: {
     name: '阳光沙洲', water: '#16b6e8', density: 0.011, light: 1, floor: 0, dunes: 0.35, wallL: 0.5, wallR: 0.5, sand: '#f4ede0',
     coral: 0.35, coralTypes: { brain: 1, tube: 0.6, anemone: 0.8 }, rocks: 0.4, grass: 1.0, kelp: 0, starfish: 1.8, crabs: true,
-    fish: { clownfish: 1, yellowTang: 1, butterfly: 1, chromis: 0.6 }, wanderers: [], jelly: 0, prop: null,
+    fish: { yellowTang: 1, butterfly: 1, chromis: 0.6 }, wanderers: [], jelly: 0, prop: null,
   },
   meadow: {
     name: '海草草甸', water: '#13a9c4', density: 0.013, light: 0.95, floor: 3, dunes: 0.6, wallL: 0.7, wallR: 0.7, sand: '#e6dfc6',
@@ -28,7 +28,7 @@ export const ZONE_PRESETS = {
   garden: {
     name: '珊瑚花园', water: '#0d96d8', density: 0.013, light: 0.9, floor: 6, dunes: 0.9, wallL: 1, wallR: 1, sand: '#efe6d4',
     coral: 2.4, coralTypes: { branchA: 1, branchB: 1, brain: 1, tube: 1, vase: 0.8, table: 0.8, anemone: 1 }, rocks: 0.8, grass: 0.8, kelp: 0, starfish: 0.5, crabs: false,
-    fish: { clownfish: 1, blueTang: 1, butterfly: 1, anthias: 1, chromis: 1 }, wanderers: [], jelly: 0, prop: null,
+    fish: { blueTang: 1, butterfly: 1, anthias: 1, chromis: 1 }, wanderers: [], jelly: 0, prop: null,
   },
   wall: {
     name: '礁壁洞穴', water: '#0a80c9', density: 0.015, light: 0.75, floor: 12, dunes: 0.8, wallL: 5, wallR: 1, sand: '#d9d6cc',

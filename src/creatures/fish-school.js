@@ -3,6 +3,7 @@
 // - 鼠标靠近时受惊散开
 // - 被镜头甩在身后的鱼群会在前方重新出现
 // - 向导：访客开始潜水后，一小群小丑鱼从旁边游过来，一路跟在画面边上（见 GUIDE 常量与 updateGuide）
+// - 海葵住户：其余小丑鱼住在路线附近的海葵上，在海葵顶上绕来绕去，受惊就躲进海葵（见 anemone-homes.js）
 import * as THREE from 'three';
 import { groundHeight, shared } from '../core/env.js';
 import { zoneAt } from '../core/zones.js';
@@ -11,10 +12,12 @@ import { createRandom } from '../core/random.js';
 import { buildFishGeometry } from './fish-geometry.js';
 import { variantInstances } from '../core/variant-instances.js';
 import { createFishTexture } from './fish-textures.js';
+import { residentPlan, household, residentScale, updateHousehold, steerResident, homeFloor } from './anemone-homes.js';
 
 const SPECIES = [
   // share：占总数比例；size：整体放大倍数；school：每群条数；yOff：离海底高度；near：在镜头附近出现的概率；forward：顺着前进方向游的概率
-  { name: 'clownfish', guide: true, share: 0.1, size: 1.15, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
+  // anemone：住在海葵上（除了向导，其余分到路线附近的海葵上，总条数上限仍按 share 算，见 anemone-homes.js）
+  { name: 'clownfish', guide: true, anemone: true, share: 0.1, size: 1.15, body: { length: 0.55, height: 0.26, width: 0.15, tail: 0.16, tailH: 0.22, dorsal: 0.08, profile: 0.55 }, school: [3, 5], speed: 0.45, radius: 1.1, yOff: [0.8, 2.2], forward: 0.2, near: 0.5 },
   { name: 'blueTang', share: 0.12, size: 1.05, body: { length: 0.9, height: 0.5, width: 0.14, tail: 0.24, tailH: 0.4, dorsal: 0.1, profile: 0.5 }, school: [6, 12], speed: 1.2, radius: 3, yOff: [2, 7], forward: 0.7, near: 0.4 },
   { name: 'yellowTang', share: 0.1, size: 1.05, body: { length: 0.7, height: 0.62, width: 0.12, tail: 0.18, tailH: 0.36, dorsal: 0.16, profile: 0.45 }, school: [5, 10], speed: 1, radius: 2.5, yOff: [1.5, 6], forward: 0.6, near: 0.4 },
   { name: 'butterfly', share: 0.06, size: 1.0, body: { length: 0.6, height: 0.56, width: 0.1, tail: 0.14, tailH: 0.26, dorsal: 0.14, profile: 0.42 }, school: [2, 4], speed: 0.7, radius: 1.2, yOff: [1.2, 4], forward: 0.4, near: 0.5 },
@@ -39,6 +42,7 @@ const _s = new THREE.Vector3(1, 1, 1);
 const _m = new THREE.Matrix4();
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const _away = new THREE.Vector3();
+const _want = [0, 0, 0]; // 海葵住户想要的速度（steerResident 写进来）
 const FLEE_RADIUS = 2; // 鼠标离鱼多近时鱼会躲
 const FLEE_FORCE = 16; // 躲开的力度
 const CAM_CLEAR = 4.5; // 鱼与镜头保持的距离：再近就绕开，不贴脸挡画面
@@ -60,9 +64,10 @@ const GUIDE = {
   orbit: 1.2, // 访客停下时在原地兜圈的半径
 };
 const MIN_CLEARANCE = 0.3; // 鱼离海底的最小高度（再乘以鱼的大小）
+const PITCH_SPEED = 0.3; // 游得比这慢时鱼身逐渐放平（悬停时不会一直仰头或低头）
 
 class Species {
-  constructor(def, count, rand) {
+  constructor(def, count, rand, homes = []) {
     this.def = def;
     this.rand = rand;
     this.count = count;
@@ -93,19 +98,21 @@ class Species {
     this.scale = new Float32Array(count);
     this.schoolOf = new Uint16Array(count);
 
-    // 分配鱼群
+    // 分配鱼群：第一群当向导（guide）；住海葵的鱼种其余按 homes 一株海葵一群
     this.schools = [];
     let i = 0;
     while (i < count) {
       const guide = !!def.guide && !this.schools.length; // 第一群当向导
-      const size = Math.min(count - i, guide ? GUIDE.size : rand.int(def.school[0], def.school[1]));
-      const s = { first: i, size, center: new THREE.Vector3(), dir: new THREE.Vector3(), yOff: 0, seed: rand() * 100, speedMul: rand.range(0.8, 1.2), guide };
+      const plan = def.anemone && !guide ? homes[this.schools.length - (def.guide ? 1 : 0)] : null;
+      const size = Math.min(count - i, guide ? GUIDE.size : plan ? plan.size : rand.int(def.school[0], def.school[1]));
+      const s = { first: i, size, center: new THREE.Vector3(), dir: new THREE.Vector3(), yOff: 0, seed: rand() * 100, speedMul: rand.range(0.8, 1.2), guide, ...(plan && household(plan.anemone, size)) };
       for (let k = 0; k < size; k++, i++) {
         this.schoolOf[i] = this.schools.length;
         const r = def.radius * Math.cbrt(rand());
         _v.set(rand.range(-1, 1), rand.range(-0.4, 0.4), rand.range(-1, 1)).normalize().multiplyScalar(r);
         this.off.set([_v.x, _v.y, _v.z], i * 3);
-        this.scale[i] = def.size * rand.range(0.85, 1.2);
+        // 海葵住户一户里第一条最大，往后依次变小；其余鱼在 size 上下随机
+        this.scale[i] = plan ? residentScale(k, size, rand) : def.size * rand.range(0.85, 1.2);
       }
       this.schools.push(s);
     }
@@ -179,6 +186,7 @@ class Species {
 
     for (const s of this.schools) {
       if (s.guide && this.updateGuide(s, dt, ctx, initial)) continue;
+      if (s.home) { updateHousehold(s, dt, ctx, initial, this.rand, pos, vel); continue; }
       if (initial || s.center.z > camZ + 25 || s.center.z < camZ - 190) this.respawn(s, camZ, initial);
       // 缓慢转向，靠近边界时折返
       const turn = Math.sin(t * 0.25 + s.seed) * 0.25 * dt;
@@ -205,25 +213,32 @@ class Species {
         continue;
       }
       const i3 = i * 3;
-      const wob = Math.sin(t * 0.6 + i) * 0.35;
-      // 朝鱼群内的目标点游
-      let dx = (s.center.x + off[i3] + wob - pos[i3]) * 1.1 + s.dir.x * s.speed;
-      let dy = (s.center.y + off[i3 + 1] + wob * 0.4 - pos[i3 + 1]) * 1.1;
-      let dz = (s.center.z + off[i3 + 2] - pos[i3 + 2]) * 1.1 + s.dir.z * s.speed;
-
-      // 躲避鼠标
       const near = ctx.pointer.proximity(_v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]), FLEE_RADIUS, _away);
-      if (near > 0) {
-        dx += _away.x * near * FLEE_FORCE; dy += _away.y * near * FLEE_FORCE; dz += _away.z * near * FLEE_FORCE;
-      }
+      let dx, dy, dz;
+      if (s.home) {
+        // 海葵住户：在自家海葵上停停游游，鼠标碰到就一起钻进触手中间（见 anemone-homes.js）
+        steerResident(s, i, t, dt, near, ctx, this.rand, pos, _want);
+        dx = _want[0]; dy = _want[1]; dz = _want[2];
+      } else {
+        // 朝鱼群内的目标点游
+        const wob = Math.sin(t * 0.6 + i) * 0.35;
+        dx = (s.center.x + off[i3] + wob - pos[i3]) * 1.1 + s.dir.x * s.speed;
+        dy = (s.center.y + off[i3 + 1] + wob * 0.4 - pos[i3 + 1]) * 1.1;
+        dz = (s.center.z + off[i3 + 2] - pos[i3 + 2]) * 1.1 + s.dir.z * s.speed;
 
-      // 绕开镜头：离得太近时被推开
-      const cx = pos[i3] - cam.x, cy = pos[i3 + 1] - cam.y, cz = pos[i3 + 2] - cam.z;
-      const cd = Math.hypot(cx, cy, cz);
-      const clear = CAM_CLEAR + def.body.length * this.scale[i] * CAM_CLEAR_PER_LENGTH;
-      if (cd < clear && cd > 0.001) {
-        const push = ((clear - cd) / cd) * CAM_FORCE;
-        dx += cx * push; dy += cy * push; dz += cz * push;
+        // 躲避鼠标
+        if (near > 0) {
+          dx += _away.x * near * FLEE_FORCE; dy += _away.y * near * FLEE_FORCE; dz += _away.z * near * FLEE_FORCE;
+        }
+
+        // 绕开镜头：离得太近时被推开
+        const cx = pos[i3] - cam.x, cy = pos[i3 + 1] - cam.y, cz = pos[i3 + 2] - cam.z;
+        const cd = Math.hypot(cx, cy, cz);
+        const clear = CAM_CLEAR + def.body.length * this.scale[i] * CAM_CLEAR_PER_LENGTH;
+        if (cd < clear && cd > 0.001) {
+          const push = ((clear - cd) / cd) * CAM_FORCE;
+          dx += cx * push; dy += cy * push; dz += cz * push;
+        }
       }
 
       vel[i3] += (dx - vel[i3]) * steer;
@@ -233,8 +248,9 @@ class Species {
       pos[i3 + 1] += vel[i3 + 1] * dt;
       pos[i3 + 2] += vel[i3 + 2] * dt;
 
-      // 不钻进海底：低于离地最小高度就托住，并去掉向下的速度
-      const floor = groundHeight(pos[i3], pos[i3 + 2]) + MIN_CLEARANCE * this.scale[i];
+      // 不钻进海底（住户也不陷进自家海葵的口盘）：低于最小高度就托住，并去掉向下的速度
+      let floor = groundHeight(pos[i3], pos[i3 + 2]) + MIN_CLEARANCE * this.scale[i];
+      if (s.home) floor = Math.max(floor, homeFloor(s, pos[i3], pos[i3 + 2]));
       if (pos[i3 + 1] < floor) {
         pos[i3 + 1] = floor;
         if (vel[i3 + 1] < 0) vel[i3 + 1] = 0;
@@ -248,7 +264,8 @@ class Species {
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         this.yaw[i] += diff * turnRate;
       }
-      const pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(vel[i3 + 1], hs + 0.001)));
+      const level = Math.min(1, Math.hypot(hs, vel[i3 + 1]) / PITCH_SPEED);
+      const pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(vel[i3 + 1], hs + 0.001))) * level;
       _e.set(0, this.yaw[i], pitch);
       _q.setFromEuler(_e);
       _v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]);
@@ -260,21 +277,29 @@ class Species {
   }
 }
 
-export function createFishSchools(quality) {
+/** @param {Array<{x,y,z,r,h,disk,ux,uy,uz}>} anemones 海葵（来自 reef.js：底部位置、顶部半径、高度、口盘高度、中轴方向），小丑鱼住在上面 */
+export function createFishSchools(quality, anemones = []) {
   const rand = createRandom(31);
   const group = new THREE.Group();
   const species = SPECIES.map((def) => {
-    const sp = new Species(def, Math.max(def.school[0], Math.round(quality.fish * def.share)), rand);
+    let count = Math.max(def.school[0], Math.round(quality.fish * def.share));
+    let homes = [];
+    if (def.anemone) { // 住海葵的鱼种：条数 = 向导 + 分到海葵上的住户
+      const guide = def.guide ? GUIDE.size : 0;
+      homes = residentPlan(anemones, count - guide, rand);
+      count = guide + homes.reduce((n, p) => n + p.size, 0);
+    }
+    const sp = new Species(def, count, rand, homes);
     group.add(sp.mesh);
     return sp;
   });
   let seenJump = -1;
   return {
     object: group,
-    /** 在 point 冒了气泡：附近的鱼群好奇地游过来 */
+    /** 在 point 冒了气泡：附近的鱼群好奇地游过来（海葵住户不离开海葵） */
     lure(point) {
       for (const sp of species) for (const s of sp.schools) {
-        if (s.hidden || s.center.distanceTo(point) > LURE_RANGE) continue;
+        if (s.hidden || s.home || s.center.distanceTo(point) > LURE_RANGE) continue;
         s.lure = (s.lure || new THREE.Vector3()).copy(point);
         s.lureT = LURE_TIME;
       }

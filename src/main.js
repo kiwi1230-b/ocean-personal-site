@@ -93,7 +93,7 @@ const reef = createReef(quality, content.sections, propFootprints()); // 珊瑚�
 const progress = createProgress();
 const pearlTexts = content.site.pearls || [];
 const pearls = createPearls(pearlTexts.length, haloTexture(), progress, (i, pos) => { bubbles.burst(pos, 10); sound.bubbles(5); diveLog.announce(i); });
-const fishSchools = createFishSchools(quality);
+const fishSchools = createFishSchools(quality, reef.anemones); // 小丑鱼住在路线附近的海葵上
 const turtles = createTurtles(2);
 const modules = [
   water,

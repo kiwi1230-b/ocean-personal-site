@@ -1,6 +1,6 @@
 // 切换要重建画布、场景和模型，只在本标签页恢复一次进度。
 import { QUALITY_KEY } from '../core/quality.js';
-import { el } from './dom.js';
+import { bindDisclosure, el } from './dom.js';
 
 const DISTANCE_KEY = 'ocean-quality-distance';
 const LABELS = { auto: '自动', low: '流畅', high: '高清' };
@@ -33,41 +33,18 @@ export function createQualityMenu(root, quality, travel) {
   const current = quality.preference;
   const button = el('button', 'sound-button quality-button', '画质 · ' + (LABELS[current] || '中档'));
   const menu = el('div', 'toc quality-options');
-  menu.id = 'quality-options';
   menu.dataset.uiScroll = '';
   menu.setAttribute('role', 'group');
   menu.setAttribute('aria-label', '画质');
-  button.setAttribute('aria-controls', menu.id);
-  const setOpen = (open) => {
-    menu.classList.toggle('is-open', open);
-    button.setAttribute('aria-expanded', String(open));
-  };
-  setOpen(false);
+  const close = bindDisclosure(button, menu, 'quality-options');
   for (const [value, label] of Object.entries(LABELS)) {
     const option = el('button', 'quality-option', label);
     option.setAttribute('aria-pressed', String(current === value));
     option.addEventListener('click', () => {
-      setOpen(false);
-      if (value === current) button.focus();
-      else switchTo(value, travel.distance);
+      close();
+      if (value !== current) switchTo(value, travel.distance);
     });
     menu.append(option);
   }
   root.append(button, menu);
-  button.addEventListener('click', () => setOpen(!menu.classList.contains('is-open')));
-  const dismiss = (e) => {
-    if (!menu.contains(e.target) && e.target !== button) setOpen(false);
-  };
-  window.addEventListener('pointerdown', dismiss);
-  window.addEventListener('focusin', dismiss);
-  // 避免键盘确认画质时同时触发到站导航或向前游。
-  for (const node of [button, menu]) node.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
-  });
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menu.classList.contains('is-open')) {
-      setOpen(false);
-      button.focus();
-    }
-  });
 }

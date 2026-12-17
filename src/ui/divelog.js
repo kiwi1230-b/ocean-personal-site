@@ -1,12 +1,11 @@
 // 潜水日志：左下角一行计数（珍珠几颗 / 到过几站），点开是日志——收过的珍珠显示对应的话，没收的留空；
 // 收下珍珠时，画面下方浮现那句话几秒钟。内容来自 content/site.json 的 pearls
-import { el } from './dom.js';
+import { bindDisclosure, el } from './dom.js';
 
 const TOAST_MS = 5200; // 收下珍珠后那句话显示多久
 
 export function createDiveLog(root, { pearls, sections, progress, onReset }) {
   const button = el('button', 'log-button');
-  button.setAttribute('aria-expanded', 'false');
   const sheet = el('div', 'toc log');
   sheet.dataset.uiScroll = '';
   const toast = el('div', 'log-toast');
@@ -34,13 +33,7 @@ export function createDiveLog(root, { pearls, sections, progress, onReset }) {
   progress.onChange(render);
   render();
 
-  const setOpen = (open) => {
-    sheet.classList.toggle('is-open', open);
-    button.setAttribute('aria-expanded', String(open));
-  };
-  button.addEventListener('click', () => setOpen(!sheet.classList.contains('is-open')));
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
-  window.addEventListener('pointerdown', (e) => { if (!sheet.contains(e.target) && e.target !== button) setOpen(false); });
+  bindDisclosure(button, sheet, 'dive-log');
 
   let timer = 0;
   return {

@@ -10,6 +10,13 @@ const STOP_RANGE = 4; // 离站点多近开始吸附
 const STOP_SPEED = 4; // 速度低于这个值才吸附（快速划过时不打扰）
 const STOP_PULL = 1.4; // 吸附力度
 
+// 焦点在网页控件上时，让浏览器处理回车、空格和翻页，不再同时操作海景。
+export function isSceneKey(e) {
+  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+  if (e.target !== document.body && e.target !== document.documentElement && !(e.target instanceof HTMLCanvasElement)) return false;
+  return !document.querySelector('body.is-loading, body.is-reading, .panel.is-open, .toc.is-open');
+}
+
 export class Travel {
   constructor(target = window) {
     this.distance = 0; // 已游距离 0 ~ world.length（总长由区域数量决定）
@@ -43,9 +50,8 @@ export class Travel {
     }, { passive: true });
     target.addEventListener('touchend', () => { lastY = null; });
 
-    window.addEventListener('keydown', (e) => {
-      // 内容面板打开时保留原生翻页，暂停期间也不能积攒向前游的冲量。
-      if (inUi(e) || document.querySelector('.panel.is-open')) return;
+    target.addEventListener('keydown', (e) => {
+      if (!isSceneKey(e)) return;
       if (['ArrowDown', 'PageDown', ' '].includes(e.key)) this.push(e.key === 'PageDown' ? 12 : 5);
       if (['ArrowUp', 'PageUp'].includes(e.key)) this.push(e.key === 'PageUp' ? -12 : -5);
     });

@@ -1,0 +1,15 @@
+/* 固定顶栏下保留键盘焦点的可见空间。 */
+.masonry-item { scroll-margin-block: 96px 16px; }
+.masonry-item:focus-visible, .modal-close:focus-visible, nav :focus-visible, .back-link:focus-visible {
+  outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 4px #391c65;
+}
+.masonry-item:focus-visible .play { opacity: 1; }
+
+dialog.modal {
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  color: inherit; border: 0;
+}
+.modal::backdrop { background: transparent; }
+.modal:not([open]) { visibility: hidden; }
+.modal[open] { opacity: 1; pointer-events: auto; }
+body:has(.modal[open]) { overflow: hidden; }

@@ -11,6 +11,9 @@
 .ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .ui > * { pointer-events: auto; }
 .ui a { color: inherit; text-decoration: none; }
+.ui :where(a, button):focus-visible, .station-label:focus-visible, #read-now:focus-visible {
+  outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 4px #13304d;
+}
 .labels { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
 
 /* —— 大屏标题跟随物件，靠近边缘时给工具栏和深度计留出空间 —— */
@@ -28,7 +31,8 @@
   opacity: 0; visibility: hidden;
   transition: opacity 0.3s, visibility 0.3s;
 }
-.station-label.is-visible { opacity: 1; visibility: visible; }
+/* 出现时首帧即可获得焦点，消失时等透明度过渡结束再隐藏。 */
+.station-label.is-visible { opacity: 1; visibility: visible; transition-property: opacity; }
 .hero-on .station-label.is-visible { opacity: 0; visibility: hidden; }
 .station-title { font-size: var(--fs-lg); font-weight: var(--fw-medium); letter-spacing: var(--track-title); margin-right: calc(-1 * var(--track-title)); }
 .station-sub { font-size: var(--fs-xs); letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.92); }
@@ -86,7 +90,7 @@
 .gauge-stop.is-active .gauge-name, .gauge-link:hover .gauge-name, .gauge-link:focus-visible .gauge-name { opacity: 1; visibility: visible; transform: translate(0, -50%); }
 .gauge-link:hover .gauge-name { color: var(--accent-warm); }
 .hero-on .gauge-stop.is-active .gauge-name { opacity: 0; } /* 首屏还没出发，不显示当前板块 */
-.hero-on .gauge-link:hover .gauge-name { opacity: 1; }
+.hero-on .gauge-link:is(:hover, :focus-visible) .gauge-name { opacity: 1; }
 .gauge-dot {
   display: block; width: 8px; height: 8px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.85);
@@ -128,7 +132,7 @@
   opacity: 0; visibility: hidden; transform: translateY(-8px);
   transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
 }
-.toc.is-open { opacity: 1; visibility: visible; transform: none; }
+.toc.is-open { opacity: 1; visibility: visible; transform: none; transition-property: opacity, transform; }
 .quality-button, .quality-options { right: 190px; }
 .quality-button::after {
   content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 2px 3px 8px;
@@ -147,8 +151,11 @@
 .toc-tagline { font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--text-soft); }
 
 /* —— 内容面板 —— */
+/* 隐藏已不可用的导航，避免不支持背景模糊的设备把两层文字叠在一起。 */
+.ui:has(> .panel[open]) > :is(.gauge, .toc-button, .sound-button, .log-button) { display: none; }
 .panel {
-  position: fixed; right: 0; top: 0; bottom: 0; width: min(560px, 94vw);
+  position: fixed; inset: 0 0 0 auto; width: min(560px, 94vw); height: 100%;
+  max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: inherit;
   display: flex; flex-direction: column;
   /* 模糊调轻，打开面板时仍能看到后面的海；左侧更透，向右逐渐加深以保证文字清楚 */
   background: linear-gradient(90deg, rgba(6, 34, 70, 0.42), rgba(6, 34, 70, 0.6) 30%);
@@ -157,6 +164,7 @@
   transform: translateX(105%); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   z-index: 20;
 }
+.panel::backdrop { background: transparent; }
 .panel.is-open { transform: none; }
 .panel-close {
   position: absolute; right: 16px; top: 14px; width: 36px; height: 36px; border-radius: 50%;
@@ -168,7 +176,8 @@
 .panel-crumbs a:hover { color: var(--accent-warm); }
 .crumb-sep { margin: 0 6px; opacity: 0.5; }
 .crumb-current { color: #fff; }
-.panel-scroll { flex: 1; overflow-y: auto; padding: 18px 40px 56px; }
+.panel-scroll { flex: 1; overflow-y: auto; padding: 18px 40px 56px; overscroll-behavior: contain; }
+.panel-scroll:focus-visible { outline: none; box-shadow: inset 3px 0 var(--accent); }
 .panel-title { font-size: var(--fs-xl); font-weight: var(--fw-light); letter-spacing: var(--track-title); line-height: 1.3; margin: 0 0 8px; }
 .panel-subtitle { font-size: var(--fs-sm); letter-spacing: 0.1em; color: var(--text-soft); margin-bottom: 22px; padding-bottom: 22px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
 .panel-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 18px; font-size: var(--fs-xs); }
@@ -203,7 +212,6 @@
   background: var(--accent-warm); color: #13304d; font-weight: var(--fw-medium);
 }
 .ui a.btn:hover { background: #ffe2a8; }
-.ui a.btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 4px #13304d; }
 .ui a.btn:active { background: #ffc259; }
 
 .panel-children { margin-top: 30px; }
@@ -283,7 +291,7 @@
 
 /* —— 加载期间：首屏只留名字和介绍，按钮、提示、导航先藏起来，加载完再淡入 —— */
 .hero-actions, .hero-scroll, .gauge, .toc-button, .sound-button, .log-button { transition: opacity 1s ease 0.4s; }
-.is-loading .hero-actions, .is-loading .hero-scroll, .is-loading .gauge, .is-loading .toc-button, .is-loading .sound-button, .is-loading .log-button { opacity: 0; pointer-events: none; transition: none; }
+.is-loading .hero-actions, .is-loading .hero-scroll, .is-loading .gauge, .is-loading .toc-button, .is-loading .sound-button, .is-loading .log-button { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
 
 /* —— 结尾：游到终点时浮现在画面下方，按钮沿用首屏的样式 —— */
 .ending {
@@ -337,7 +345,10 @@
 @media (max-width: 720px) {
   .gauge { right: 8px; width: 40px; height: 50vh; transition: opacity 0.4s; }
   .hero-on .gauge { opacity: 0; visibility: hidden; } /* 首屏时让出空间 */
-  .panel { width: 100vw; border-left: 0; }
+  .panel {
+    width: 100vw; border-left: 0;
+    background: linear-gradient(160deg, rgba(6, 43, 74, 0.83), rgba(4, 28, 54, 0.92));
+  }
   .log-button { left: 12px; bottom: 10px; }
   .toc.log { left: 12px; bottom: 48px; }
   .sound-button { right: 76px; top: 12px; }
@@ -345,6 +356,7 @@
   .quality-options { top: 56px; }
   .hero-actions { gap: 22px; margin-top: 34px; }
   .gauge-name { display: none; }
+  .gauge-link:focus-visible .gauge-name { display: block; }
   .toc-button { right: 12px; top: 12px; }
   .panel-scroll { padding: 14px 22px 40px; }
   .panel-crumbs { padding-left: 22px; }

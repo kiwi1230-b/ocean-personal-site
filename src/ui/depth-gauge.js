@@ -26,6 +26,7 @@ export function createDepthGauge(root, sections, { onSurface } = {}) {
     } else {
       const link = el('a', 'gauge-link');
       link.href = `#/${s.route}`;
+      link.setAttribute('aria-label', s.title);
       link.append(el('span', 'gauge-name', s.title), el('span', 'gauge-dot'));
       stop.append(link);
     }

@@ -4,7 +4,7 @@ import { shared, updateEnvironment, depthFactor, baseHeight } from './core/env.j
 import { lookFocus } from './core/look.js';
 import { detectQuality, createFpsGuard, pixelLimit } from './core/quality.js';
 import { patchSettings } from './core/material-patch.js';
-import { Travel } from './core/travel.js';
+import { Travel, isSceneKey } from './core/travel.js';
 import { Pointer } from './core/pointer.js';
 import { createCameraRig } from './core/camera-rig.js';
 import { createPostFX, applyDirectGrade } from './core/postfx.js';
@@ -169,7 +169,7 @@ const panel = createPanel(uiRoot, { onClose: () => router.go(null) });
 travel.stops = content.sections.map((s) => s.distance);
 // 到站后按回车也能打开内容
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && stations.arrived && !panel.isOpen) router.go(stations.arrived);
+  if (e.key === 'Enter' && !e.repeat && stations.arrived && isSceneKey(e)) router.go(stations.arrived);
 });
 
 pointer.onClick((p) => {
@@ -304,6 +304,7 @@ function frame(dt, now = performance.now()) {
   loader.tick();
   hero.update(travel, panel.isOpen);
   ending.update(travel, panel.isOpen);
+  panel.restoreFocus();
   sound.update(shared.uLight.value, t);
   postfx?.update(dt, shared.uCine.value, lookFocus(stations.spotDistance, camera.position.y - baseHeight(travel.z)), quality.reducedMotion); // 试验画面（core/look.js）的景深与调色
   if (postfx) postfx.render();

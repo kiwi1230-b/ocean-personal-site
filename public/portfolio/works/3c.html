@@ -30,7 +30,6 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:cen
 .section-title{font-family:var(--sans);font-weight:800;font-size:clamp(2.2rem,5vw,4.2rem);letter-spacing:-.03em;margin-bottom:3.5rem;}
 .section-title em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--accent-glow)}
 .modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(10,10,12,.95);backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .35s;}
-.modal.show{opacity:1;pointer-events:auto}
 .modal-close{position:absolute;top:1.5rem;right:1.5rem;background:none;border:none;color:var(--text);cursor:pointer;z-index:2;}
 .modal-close svg{width:32px;height:32px}
 .modal-video-wrap{width:min(92vw,1200px);max-height:85vh;position:relative;}
@@ -63,12 +62,13 @@ footer{text-align:center;padding:2rem 4vw;background:var(--bg-soft);font-family:
 .video-meta{position:absolute;bottom:0;left:0;right:0;padding:.6rem .9rem;background:linear-gradient(to top,rgba(10,10,12,.9),transparent);font-family:var(--mono);font-size:.62rem;letter-spacing:.06em;color:var(--text-dim);}
 @media(max-width:640px){{.masonry{{columns:160px;column-gap:.8rem}}}}
 </style>
+<link rel="stylesheet" href="./gallery.css">
 </head>
 <body>
   <nav>
     <a class="nav-logo" href="../index.html#top">柯权</a>
-    <button class="nav-toggle" aria-label="menu" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
-    <div class="nav-links">
+    <button class="nav-toggle" aria-label="导航菜单" aria-controls="work-nav" aria-expanded="false">☰</button>
+    <div class="nav-links" id="work-nav">
       <a href="../index.html#top">主页</a>
       <a href="../index.html#about">工作经历</a>
       <a href="../index.html#cases">精选作品</a>
@@ -1215,48 +1215,24 @@ footer{text-align:center;padding:2rem 4vw;background:var(--bg-soft);font-family:
   <footer>© 2026 KEQUAN PORTFOLIO · BUILT WITH VIBECODING</footer>
 
   
-<div class="modal" id="videoModal">
-  <button class="modal-close" onclick="closeModal()" aria-label="close">
+<dialog class="modal" id="videoModal" aria-label="视频预览">
+  <button class="modal-close" aria-label="关闭视频">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
   </button>
   <div class="modal-video-wrap">
-    <div class="modal-loading" id="modalLoading">加载中…</div>
-    <video id="modalVideo" controls playsinline webkit-playsinline preload="metadata"></video>
+    <div class="modal-loading" role="status" id="modalLoading">加载中…</div>
+    <video id="modalVideo" aria-label="作品视频" controls playsinline webkit-playsinline preload="metadata"></video>
   </div>
-</div>
-<div class="modal" id="lightboxModal">
-  <button class="modal-close" onclick="closeLightbox()" aria-label="close">
+</dialog>
+<dialog class="modal" id="lightboxModal" aria-label="作品大图">
+  <button class="modal-close" aria-label="关闭大图">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
   </button>
-  <img id="lightboxImg" class="lightbox-img" src="" alt="" decoding="async">
-</div>
+  <img id="lightboxImg" class="lightbox-img" alt="" decoding="async">
+</dialog>
 
-
+  <script src="./gallery.js"></script>
   <script>
-    
-const modal=document.getElementById('videoModal');
-const video=document.getElementById('modalVideo');
-const loading=document.getElementById('modalLoading');
-const lbModal=document.getElementById('lightboxModal');
-const lbImg=document.getElementById('lightboxImg');
-function openVideo(src){
-  loading.style.display='flex'; loading.textContent='加载中…';
-  video.removeAttribute('src'); video.load();
-  modal.classList.add('show'); document.body.style.overflow='hidden';
-  video.src=src; video.load();
-  const canplay=()=>{loading.style.display='none'; video.play().catch(()=>{});};
-  video.addEventListener('canplay',canplay,{once:true});
-  video.addEventListener('error',()=>{loading.textContent='播放失败，请稍后再试';},{once:true});
-}
-function closeModal(){
-  modal.classList.remove('show'); video.pause(); video.removeAttribute('src'); video.load();
-  document.body.style.overflow=''; loading.style.display='flex'; loading.textContent='加载中…';
-}
-function openLightbox(src){lbImg.src=src; lbModal.classList.add('show'); document.body.style.overflow='hidden';}
-function closeLightbox(){lbModal.classList.remove('show'); lbImg.src=''; document.body.style.overflow='';}
-modal.addEventListener('click',(e)=>{if(e.target===modal)closeModal()});
-lbModal.addEventListener('click',(e)=>{if(e.target===lbModal)closeLightbox()});
-document.addEventListener('keydown',(e)=>{if(e.key==='Escape'){closeModal();closeLightbox();}});
 function initTextReveal(){
   const selectors='h1,h2,h3,.hero-pretitle,.hero-subtitle,.hero-role,.exp-greeting,.exp-bio,.stat-num,.stat-label,.tl-date,.tl-company,.tl-position,.tl-desc,.cap-num,.cap-title,.cap-desc,.contact-title,.contact-sub,.work-card-title,.work-card-desc,.work-card-tag,.work-card-company,.project-label,.page-header p,.back-link,.profile-name,.profile-title,.profile-btn,.strip-label,.strip-hint,.strip-meta,.video-meta';
   const wrapOnce=(el)=>{

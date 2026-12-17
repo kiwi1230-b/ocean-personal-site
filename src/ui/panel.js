@@ -2,18 +2,41 @@
 import { el } from './dom.js';
 
 export function createPanel(root, { onClose }) {
-  const panel = el('aside', 'panel');
+  // 三维启动成功后阅读页会移出文档，只保留面板要复用的正文。
+  const bodies = new Map();
+  for (const article of document.querySelectorAll('#reader article[id]')) {
+    const md = article.querySelector('.markdown');
+    if (md) bodies.set(article.id.slice(1), md);
+  }
+  const panel = el('dialog', 'panel');
+  panel.inert = true;
+  panel.setAttribute('aria-labelledby', 'panel-title');
   panel.dataset.uiScroll = '';
   panel.innerHTML = `
     <button class="panel-close" aria-label="关闭">×</button>
-    <nav class="panel-crumbs"></nav>
-    <div class="panel-scroll"><article class="panel-body"></article></div>`;
+    <nav class="panel-crumbs" aria-label="当前位置"></nav>
+    <div class="panel-scroll" tabindex="0" autofocus aria-labelledby="panel-title"><article class="panel-body"></article></div>`;
   root.appendChild(panel);
   const crumbs = panel.querySelector('.panel-crumbs');
   const body = panel.querySelector('.panel-body');
   const scroller = panel.querySelector('.panel-scroll');
+  let restorePending = false;
   panel.querySelector('.panel-close').addEventListener('click', onClose);
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel.classList.contains('is-open')) onClose(); });
+  // Esc 和关闭按钮都经过路由，保留前进、后退时的面板状态。
+  panel.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    onClose();
+  });
+  // 原生对话框隔离背景，另外让首尾控件相接，避免连续 Tab 跳到浏览器地址栏。
+  panel.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const items = [...panel.querySelectorAll('a[href], button, [tabindex]')]
+      .filter((item) => item.tabIndex >= 0 && !item.disabled && item.getClientRects().length);
+    const first = items[0], last = items.at(-1);
+    if (e.target !== (e.shiftKey ? first : last)) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  });
 
   const link = (node) => {
     const a = el('a', '', node.title);
@@ -98,7 +121,9 @@ export function createPanel(root, { onClose }) {
   function render(node) {
     renderCrumbs(node);
     body.replaceChildren();
-    body.append(el('h1', 'panel-title', node.title));
+    const title = el('h1', 'panel-title', node.title);
+    title.id = 'panel-title';
+    body.append(title);
     if (node.subtitle) body.append(el('p', 'panel-subtitle', node.subtitle));
     const meta = renderMeta(node);
     if (meta) body.append(meta);
@@ -109,7 +134,7 @@ export function createPanel(root, { onClose }) {
       body.append(img);
     }
     // 正文由构建时的阅读页生成。复用同一份排版，无需在浏览器再次解析 Markdown。
-    const md = document.getElementById('/' + node.route)?.querySelector('.markdown');
+    const md = bodies.get(node.route);
     if (md) body.append(md.cloneNode(true));
     if (node.skills) body.append(renderSkills(node.skills));
     if (node.links?.length) {
@@ -128,10 +153,29 @@ export function createPanel(root, { onClose }) {
 
   return {
     open(node) {
+      restorePending = false;
       render(node);
+      panel.inert = false;
+      if (!panel.open) panel.showModal();
       panel.classList.add('is-open');
+      scroller.focus({ preventScroll: true });
     },
-    close() { panel.classList.remove('is-open'); },
-    get isOpen() { return panel.classList.contains('is-open'); },
+    close() {
+      if (!panel.open) return;
+      panel.classList.remove('is-open');
+      panel.close();
+      panel.inert = true;
+      restorePending = true;
+    },
+    // 浏览器会归还焦点。若原入口已隐藏或是从链接直接进站，在站点更新后补上落点。
+    restoreFocus() {
+      if (!restorePending) return;
+      restorePending = false;
+      // 关闭按钮有时要等下一次布局才会失焦，不能把它当作已恢复的入口。
+      if (document.activeElement !== document.body && !panel.contains(document.activeElement)) return;
+      const target = document.querySelector('.station-label.is-arrived') || root.querySelector('.toc-button');
+      target?.focus({ preventScroll: true });
+    },
+    get isOpen() { return panel.open; },
   };
 }

@@ -88,6 +88,7 @@ export function createStations(sections, labelLayer, onOpen) {
 
     const label = document.createElement('button');
     label.type = 'button';
+    label.setAttribute('aria-label', section.title + '，查看详情');
     label.inert = true;
     label.className = 'station-label';
     label.innerHTML = `<span class="station-title"></span><span class="station-sub"></span><span class="station-hint"></span>`;

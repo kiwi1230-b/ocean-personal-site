@@ -37,7 +37,8 @@ if (document.body.classList.contains('is-reading')) {
 } else {
   skip.href = modeUrl(true);
   document.getElementById('app').addEventListener('webglcontextlost', restartInReader, { capture: true, once: true });
-  import('./main.js').catch((error) => {
+  // 保留原链接的纯 HTML 入口，但在三维模式下移除重复锚点，避免浏览器把键盘焦点交给隐藏正文。
+  import('./main.js').then(() => reader.remove(), (error) => {
     console.warn('无法启动三维场景', error);
     read(true);
   });

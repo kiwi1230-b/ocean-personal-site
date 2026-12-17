@@ -9,6 +9,7 @@ const SHOW_WITHIN = 5; // 离终点多远以内显示
 export function createEnding(root, ending, { onSurface, progress, pearlCount = 0 }) {
   if (!ending) return { update() {} };
   const box = el('footer', 'ending is-hidden');
+  box.inert = true;
   if (ending.title) box.append(el('h2', 'ending-title', ending.title));
   if (ending.text) box.append(el('p', 'ending-text', ending.text));
   const actions = el('div', 'hero-actions');
@@ -41,7 +42,9 @@ export function createEnding(root, ending, { onSurface, progress, pearlCount = 0
 
   return {
     update(travel, panelOpen) {
-      box.classList.toggle('is-hidden', panelOpen || travel.distance < world.length - SHOW_WITHIN);
+      const hidden = panelOpen || travel.distance < world.length - SHOW_WITHIN;
+      if (box.inert !== hidden) box.inert = hidden;
+      box.classList.toggle('is-hidden', hidden);
     },
   };
 }

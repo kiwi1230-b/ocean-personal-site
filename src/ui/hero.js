@@ -33,6 +33,7 @@ export function createHero(root, site, { onDive }) {
   return {
     update(travel, panelOpen) {
       const hidden = panelOpen || travel.distance > SHOW_WITHIN;
+      if (hero.inert !== hidden) hero.inert = hidden;
       hero.classList.toggle('is-hidden', hidden);
       document.body.classList.toggle('hero-on', !hidden); // 首屏显示时隐藏站点标签，避免重叠
     },

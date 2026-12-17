@@ -44,6 +44,8 @@ export class Travel {
     target.addEventListener('touchend', () => { lastY = null; });
 
     window.addEventListener('keydown', (e) => {
+      // 内容面板打开时保留原生翻页，暂停期间也不能积攒向前游的冲量。
+      if (inUi(e) || document.querySelector('.panel.is-open')) return;
       if (['ArrowDown', 'PageDown', ' '].includes(e.key)) this.push(e.key === 'PageDown' ? 12 : 5);
       if (['ArrowUp', 'PageUp'].includes(e.key)) this.push(e.key === 'PageUp' ? -12 : -5);
     });

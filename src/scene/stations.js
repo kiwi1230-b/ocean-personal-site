@@ -33,6 +33,7 @@ const BREATH_SPEED = 1.3; // 一亮一暗的快慢
 const BREATH_GLOW = [0.2, 1.2]; // 物件自发光强度：最暗 ~ 最亮
 const HOVER_GLOW = 1.6; // 鼠标指向时的发光强度
 const HALO_SIZE = 4.2; // 物件周围光晕的大小
+const PICK_DISTANCE = 45;
 const HALO_OPACITY = [0.1, 0.5]; // 光晕透明度：最暗 ~ 最亮（指向时再加亮）
 const HALO_COLOR = '#8fe6f0';
 // —— 试验画面（core/look.js）用：前方最近的站点被一圈阳光照亮，景深对准它 ——
@@ -103,11 +104,15 @@ export function createStations(sections, labelLayer, onOpen) {
   let spot = -1; // 前方最近的站点序号
   let spotFade = 0; // 它那圈光的亮起程度 0~1
   let spotDistance = Infinity; // 它离镜头多远
+  const pickIndex = (pointer) => {
+    const hit = pointer.raycaster.intersectObject(root, true)[0];
+    return hit && hit.distance < PICK_DISTANCE ? hit.object.userData.station : -1;
+  };
 
   return {
     object: root,
     items,
-    get hovered() { return hovered >= 0 ? items[hovered].section : null; },
+    pick(pointer) { return items[pickIndex(pointer)]?.section; },
     get arrived() { return arrived >= 0 ? items[arrived].section : null; },
     /** 板块对应物件的位置（镜头聚焦用） */
     spotOf(section) { return items.find((it) => it.section === section)?.group.position ?? null; },
@@ -116,11 +121,7 @@ export function createStations(sections, labelLayer, onOpen) {
 
     update(dt, ctx) {
       // 鼠标指向的物件
-      hovered = -1;
-      if (ctx.pointer.active) {
-        const hit = ctx.pointer.raycaster.intersectObject(root, true)[0];
-        if (hit && hit.distance < 45) hovered = hit.object.userData.station;
-      }
+      hovered = ctx.pointer.active ? pickIndex(ctx.pointer) : -1;
       document.body.classList.toggle('is-hovering', hovered >= 0);
 
       const t = shared.uTime.value;

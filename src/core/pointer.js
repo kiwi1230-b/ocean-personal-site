@@ -1,6 +1,8 @@
 // 鼠标：屏幕坐标、平滑后的视差偏移、指向场景的射线、点击回调
 import * as THREE from 'three';
 
+const TAP_DISTANCE = 10; // 手指滑动超过这个距离当作游动，不打开沿途站点
+
 export class Pointer {
   constructor(dom) {
     this.ndc = new THREE.Vector2(0, 0); // -1 ~ 1
@@ -17,9 +19,12 @@ export class Pointer {
     dom.addEventListener('pointerleave', () => { this.active = false; });
     dom.addEventListener('pointerdown', (e) => {
       this.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      this.downX = e.clientX;
+      this.downY = e.clientY;
       this.downAt = performance.now();
     });
-    dom.addEventListener('pointerup', () => {
+    dom.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch' && Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > TAP_DISTANCE) return;
       if (performance.now() - (this.downAt || 0) < 350) this.clickHandlers.forEach((fn) => fn(this));
     });
   }

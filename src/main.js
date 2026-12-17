@@ -169,7 +169,10 @@ window.addEventListener('keydown', (e) => {
 });
 
 pointer.onClick((p) => {
-  if (stations.hovered) router.go(stations.hovered);
+  // 触屏没有悬停，快速点按还可能落在两帧之间，按本次位置立即命中检测。
+  p.raycaster.setFromCamera(p.ndc, camera);
+  const station = stations.pick(p);
+  if (station) router.go(station);
   else if (pearls.click(p)) return; // 点中珍珠：收下
   else if (turtles.click(p)) { progress.add('friends', 'turtle'); sound.bubbles(2); } // 点中海龟：陪游一段
   else {

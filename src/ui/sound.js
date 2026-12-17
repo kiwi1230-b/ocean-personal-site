@@ -44,7 +44,8 @@ function buildGraph(ctx) {
 export function createSound(root) {
   let ctx = null;
   let graph = null;
-  let on = localStorage.getItem(STORAGE_KEY) === 'on';
+  let on = false;
+  try { on = localStorage.getItem(STORAGE_KEY) === 'on'; } catch { /* 禁止存储时默认静音 */ }
   let nextBlip = 0;
 
   const button = el('button', 'sound-button');
@@ -69,7 +70,7 @@ export function createSound(root) {
 
   button.addEventListener('click', () => {
     on = !on;
-    localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off');
+    try { localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off'); } catch { /* 只在本次访问生效 */ }
     if (on) ensure();
     apply();
     render();

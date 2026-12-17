@@ -88,7 +88,11 @@ if (quality.shadows) {
 }
 
 // —— 场景模块：每个模块返回 { object, update? } ——
-const content = loadContent();
+const content = loadContent(
+  import.meta.glob('/content/site.json', { eager: true, import: 'default' })['/content/site.json'] || {},
+  import.meta.glob('/content/sections/*.json', { eager: true, import: 'default' }),
+  import.meta.env.BASE_URL,
+);
 buildZoneLayout(content.allSections); // 先算出各区域位置（空站点也占一段场景），地形和生物都依赖它
 document.title = content.site.title || document.title;
 const loader = createLoader();

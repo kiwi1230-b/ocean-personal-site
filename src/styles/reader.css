@@ -1,0 +1,49 @@
+/* 加载时可直接进入阅读版，正文不依赖画布。 */
+#read-now {
+  color: #fff; background: rgba(3, 43, 74, 0.8); border-radius: 999px;
+  padding: 11px 20px; font-size: 14px; letter-spacing: 0.06em; text-decoration: none;
+  white-space: nowrap;
+}
+#read-now:hover, #read-now:focus-visible { background: #063e5b; }
+.is-loading .hero { pointer-events: none; }
+#reader, .is-reading > :not(#reader), #reader [hidden] { display: none; }
+.is-reading #reader {
+  display: block; position: fixed; inset: 0; overflow-y: auto;
+  background: radial-gradient(ellipse at 18% 0, #10536a 0%, transparent 58%), linear-gradient(#062c42, #031929);
+  padding: env(safe-area-inset-top) max(22px, (100% - 680px) / 2) calc(64px + env(safe-area-inset-bottom));
+  font-size: 16px; overflow-wrap: anywhere;
+}
+#reader header {
+  display: flex; justify-content: space-between; align-items: center;
+  min-height: 78px; border-bottom: 1px solid var(--glass-border);
+}
+#reader header span, .reader-meta { color: #bde8ed; }
+#reader a { color: #c0f7ff; text-underline-offset: 4px; }
+#reader header a, .reader-links a, #reader h2 a, .reader-back {
+  display: inline-block; padding: 12px 0; text-decoration: none;
+}
+#reader header a:first-child, #reader h2 a { color: #fff; letter-spacing: 0.1em; }
+#reader a:hover { text-decoration: underline; }
+#reader-status { color: #ffe3a7; margin-top: 20px; font-size: 14px; }
+#reader article, #reader article:target ~ .reader-home { display: none; }
+#reader article:target { display: block; scroll-margin-top: 160px; }
+#reader h1 { margin: 20px 0 16px; font-size: clamp(24px, 5vw, 36px); font-weight: 500; line-height: 1.4; }
+#reader h1:focus, #reader article:focus { outline: none; }
+.reader-back { margin-top: 14px; font-size: 14px; }
+#reader .reader-back + h1 { margin-top: 4px; }
+.reader-meta, .reader-cover { margin-bottom: 24px; }
+.reader-cover { display: block; width: 100%; border-radius: 14px; }
+.reader-home section { border-top: 1px solid var(--glass-border); padding: 16px 0; }
+.reader-home h2 { font-size: 21px; font-weight: 500; }
+.reader-links { display: flex; flex-wrap: wrap; column-gap: 22px; }
+.reader-links a::after { content: '　›'; }
+#reader .markdown { max-width: none; font-size: 1em; color: #eef9fc; }
+#reader .reader-link {
+  display: inline-block; margin: 16px 12px 0 0; padding: 11px 22px;
+  background: var(--accent-warm); color: #13304d; text-decoration: none; border-radius: 999px;
+}
+#reader :focus-visible { outline: 3px solid #ffdc94; outline-offset: 3px; }
+@media (max-width: 560px) {
+  .reader-links { flex-direction: column; }
+  .reader-links a { display: flex; justify-content: space-between; }
+}

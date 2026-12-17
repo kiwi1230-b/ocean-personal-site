@@ -1,0 +1,44 @@
+// 阅读版不加载 Three.js。即使图形模块无法下载或显卡无法建立上下文，正文仍在当前页面。
+import { modeUrl, restartInReader } from './ui/loader.js';
+
+const reader = document.getElementById('reader');
+const enter = document.getElementById('enter-ocean');
+const skip = document.getElementById('read-now');
+
+function syncReader() {
+  enter.href = modeUrl(false);
+  reader.scrollTop = 0;
+  const current = reader.querySelector('article:target') || reader.querySelector('.reader-home');
+  const title = current.querySelector('h1');
+  document.title = title.textContent;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+}
+
+function read(failed) {
+  document.body.className = 'is-reading';
+  document.getElementById('loader')?.remove();
+  if (failed) {
+    const status = document.getElementById('reader-status');
+    status.textContent = '当前无法启动 3D，已为你打开阅读版。';
+    status.hidden = false;
+    enter.textContent = '重试 3D';
+    // 保持锚点，让重试按钮能真正重新加载三维场景。
+    history.replaceState(history.state, '', modeUrl(true));
+  }
+  enter.hidden = false;
+  // 初次打开深链接时，浏览器要到首轮布局才会设置 :target。
+  requestAnimationFrame(syncReader);
+  window.addEventListener('hashchange', syncReader);
+}
+
+if (document.body.classList.contains('is-reading')) {
+  read(false);
+} else {
+  skip.href = modeUrl(true);
+  document.getElementById('app').addEventListener('webglcontextlost', restartInReader, { capture: true, once: true });
+  import('./main.js').catch((error) => {
+    console.warn('无法启动三维场景', error);
+    read(true);
+  });
+}

@@ -1,5 +1,4 @@
 // 右侧滑出的内容面板：面包屑、标题、信息、正文、技能条、链接、下一级卡片（可按分类筛选）
-import { renderBody } from '../content/loader.js';
 import { el } from './dom.js';
 
 export function createPanel(root, { onClose }) {
@@ -109,12 +108,9 @@ export function createPanel(root, { onClose }) {
       img.alt = '';
       body.append(img);
     }
-    const html = renderBody(node);
-    if (html) {
-      const md = el('div', 'markdown');
-      md.innerHTML = html;
-      body.append(md);
-    }
+    // 正文由构建时的阅读页生成。复用同一份排版，无需在浏览器再次解析 Markdown。
+    const md = document.getElementById('/' + node.route)?.querySelector('.markdown');
+    if (md) body.append(md.cloneNode(true));
     if (node.skills) body.append(renderSkills(node.skills));
     if (node.links?.length) {
       const links = el('div', 'panel-links');

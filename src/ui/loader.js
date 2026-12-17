@@ -3,12 +3,25 @@
 const MAX_WAIT_MS = 10000; // 最长等待，超时也会淡出
 const FRAMES_BEFORE_HIDE = 3; // 编译完成后再渲染几帧，让画面稳定
 
+export function modeUrl(read) {
+  const url = new URL(location.href);
+  if (read) url.searchParams.set('read', '1');
+  else url.searchParams.delete('read');
+  return url.href;
+}
+
+// 已经启动的场景遇到显卡故障时，重新进入无渲染循环的阅读版，保留当前文章。
+export function restartInReader() {
+  location.replace(modeUrl(true));
+}
+
 export function createLoader() {
   const loader = document.getElementById('loader');
 
   let ready = false;
   let frames = 0;
   const hide = () => {
+    loader.inert = true;
     loader.classList.add('is-done');
     document.body.classList.remove('is-loading');
     setTimeout(() => loader.remove(), 1600);
@@ -20,7 +33,10 @@ export function createLoader() {
     get canRender() { return ready || this.isDone; },
     // 传入编译 Promise；完成后开始计帧
     waitFor(promise) {
-      promise.catch(() => {}).finally(() => { ready = true; });
+      promise.then(() => { ready = true; }, (error) => {
+        console.warn('无法编译三维场景', error);
+        restartInReader();
+      });
     },
     // 每帧调用
     tick() {

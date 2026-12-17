@@ -6,20 +6,31 @@
     <title>浅海</title>
     <link rel="stylesheet" href="/src/styles/main.css" />
     <link rel="stylesheet" href="/src/styles/ui.css" />
+    <link rel="stylesheet" href="/src/styles/reader.css" />
   </head>
-  <body class="is-loading">
+  <body class="is-reading">
+    <!-- 没有脚本时直接展示正文，浏览器仍能按原来的 #/路径定位。 -->
     <!-- 加载画面：写在 HTML 里，脚本还没下载完时就能显示。它只是一层水色底 + 一条进度细线；
          名字和介绍用的就是首屏本身（盖在这层上面），加载完这层淡出，露出后面的海，文字原地不动 -->
     <div id="loader" class="loader" role="status">
       <div class="loader-progress">
         <div class="loader-bar"><span></span></div>
         <p class="loader-text">正在潜入</p>
+        <a id="read-now" href="?read=1">直接阅读 →</a>
       </div>
     </div>
+    <script>
+      if (!new URLSearchParams(location.search).has('read')) {
+        document.body.className = 'is-loading';
+        // 入口模块还没下载时，也能直接跳到原链接指向的正文。
+        document.getElementById('read-now').hash = location.hash;
+      }
+    </script>
     <div id="app"></div>
     <div id="labels" class="labels"></div>
     <div id="ui" class="ui"></div>
     <div id="debug" class="debug" hidden></div>
-    <script type="module" src="/src/main.js"></script>
+    <main id="reader" data-ui-scroll><!-- reader-content --></main>
+    <script type="module" src="/src/boot.js"></script>
   </body>
 </html>

@@ -1,7 +1,7 @@
 // 给 Three.js 标准材质注入：顶点动画（鱼尾、海草）、海底焦散光斑（受阴影遮挡）、表面细节、自发光保色
 import * as THREE from 'three';
 import { shared } from './env.js';
-import { CAUSTICS_GLSL, CAUSTICS_WAVE_GLSL, NOISE_GLSL } from '../scene/caustics.js';
+import { CAUSTICS_GLSL, CAUSTICS_WAVE_GLSL, CAUSTICS_FAST_GLSL, NOISE_GLSL } from '../scene/caustics.js';
 import { LOOK_ON, POOL_GLSL, poolApplyGlsl, causticLookGlsl } from './look.js';
 
 // —— 焦散光斑参数 ——
@@ -15,7 +15,7 @@ const CAUSTIC_PATCH = 0.65; // 斑驳程度 0~1：越大，光斑越成片出现
 const ABSORB = [0.022, 0.006, 0.003]; // 每个世界单位吸收多少红 / 绿 / 蓝（越大，该颜色在远处消失得越快）
 
 // 全局设置：由 main.js 根据画质设定
-export const patchSettings = { chroma: true };
+export const patchSettings = { chroma: true, fastCaustics: false };
 
 // 把方向光的阴影值记下来，让焦散在阴影里也变暗
 const SHADOW_LINE = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/;
@@ -36,7 +36,8 @@ const SHADOW_LINE = /directLight\.color \*= (\( directLight\.visible && receiveS
 export function patchMaterial(material, opts) {
   const { key, vertexHead = '', vertexTransform = '', fragmentHead = '', fragmentColor = '', uniforms = {}, selfLit = 0, caustics = 1, shade = 1 } = opts;
   const uSelfLit = { value: selfLit };
-  if (patchSettings.chroma) material.defines = { ...material.defines, CAUSTIC_CHROMA: '' };
+  const { chroma, fastCaustics } = patchSettings;
+  if (chroma && !fastCaustics) material.defines = { ...material.defines, CAUSTIC_CHROMA: '' };
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {
@@ -80,9 +81,9 @@ uniform float uCaustic;
 uniform float uSelfLit;
 varying vec3 vCWorldPos;
 varying vec3 vCWorldNormal;
-${CAUSTICS_GLSL}
+${fastCaustics ? CAUSTICS_FAST_GLSL : CAUSTICS_GLSL}
 ${NOISE_GLSL}
-${LOOK_ON ? CAUSTICS_WAVE_GLSL : ''}
+${LOOK_ON && !fastCaustics ? CAUSTICS_WAVE_GLSL : ''}
 ${POOL_GLSL}
 ${fragmentHead}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -106,6 +107,6 @@ ${caustics ? `{
 #endif
 #include <fog_fragment>`);
   };
-  material.customProgramCacheKey = () => `patched-${key}-${patchSettings.chroma ? 1 : 0}`;
+  material.customProgramCacheKey = () => `patched-${key}-${fastCaustics ? 'fast' : Number(chroma)}`;
   return material;
 }

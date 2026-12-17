@@ -1,11 +1,11 @@
 // 水体背景（抬头越亮）+ 从水下看到的、波光粼粼的海面
 import * as THREE from 'three';
 import { shared, SURFACE_Y } from '../core/env.js';
-import { CAUSTICS_GLSL } from './caustics.js';
+import { CAUSTICS_GLSL, CAUSTICS_FAST_GLSL } from './caustics.js';
 
 const SUN_DIR = new THREE.Vector3(0.25, 1, -0.35).normalize();
 
-export function createWaterVolume() {
+export function createWaterVolume(quality) {
   const group = new THREE.Group();
 
   // 1) 水体穹顶：替代纯色背景，向上看时逐渐变亮
@@ -69,7 +69,7 @@ export function createWaterVolume() {
       fragmentShader: /* glsl */ `
         uniform float uTime; uniform float uLight; uniform vec3 uFogColor; uniform vec3 uSunDir;
         varying vec3 vWorld;
-        ${CAUSTICS_GLSL}
+        ${quality.tier === 'high' ? CAUSTICS_GLSL : CAUSTICS_FAST_GLSL}
         void main() {
           vec3 toFrag = vWorld - cameraPosition;
           float dist = length(toFrag);

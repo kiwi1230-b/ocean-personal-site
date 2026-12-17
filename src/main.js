@@ -7,7 +7,7 @@ import { patchSettings } from './core/material-patch.js';
 import { Travel } from './core/travel.js';
 import { Pointer } from './core/pointer.js';
 import { createCameraRig } from './core/camera-rig.js';
-import { createPostFX } from './core/postfx.js';
+import { createPostFX, applyDirectGrade } from './core/postfx.js';
 import { createWaterVolume } from './scene/surface.js';
 import { createSeabed } from './scene/seabed.js';
 import { createReef } from './scene/reef.js';
@@ -43,11 +43,12 @@ import { createJellyfish } from './creatures/jellyfish.js';
 const quality = detectQuality();
 const SHADOW_INTERVAL = 2; // 阴影隔帧更新，瞬移时立即重画
 patchSettings.chroma = quality.chroma;
+patchSettings.fastCaustics = quality.tier !== 'high';
 const container = document.getElementById('app');
 
 // —— 渲染器 / 场景 / 相机 ——
 // 有后期时由后期的多重采样负责抗锯齿，渲染器本身不再开
-const renderer = new THREE.WebGLRenderer({ antialias: quality.tier !== 'low' && !(quality.dof || quality.ao || quality.bloom), powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !(quality.dof || quality.ao || quality.bloom), powerPreference: 'high-performance' });
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NeutralToneMapping; // 保留高饱和色彩
@@ -87,7 +88,7 @@ buildZoneLayout(content.allSections); // 先算出各区域位置（空站点也
 document.title = content.site.title || document.title;
 const loader = createLoader();
 const modelsReady = loadModels(); // 先显示占位，模型到了自动替换
-const water = createWaterVolume();
+const water = createWaterVolume(quality);
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'), (section) => router.go(section));
 const reef = createReef(quality, content.sections, propFootprints()); // 珊瑚、海草、小生物避开沉船和岩拱脚
@@ -119,6 +120,7 @@ const modules = [
 modules.forEach((m) => scene.add(m.object));
 
 const postfx = createPostFX(renderer, scene, camera, quality);
+if (!postfx && quality.tier === 'low') modelsReady.then(() => applyDirectGrade(scene));
 loader.waitFor(renderer.compileAsync(scene, camera)); // 预先编译所有着色器，编译完再撤掉加载画面
 
 // —— 输入 ——

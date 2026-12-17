@@ -2,6 +2,10 @@
 // 原理：两层动态 Voronoi 网格的"边缘"叠加，再用正弦扭曲让线条弯曲
 // 尺寸、强度、斑驳程度在 core/material-patch.js 顶部的 CAUSTIC_* 常量里调
 
+const FAST_FOCUS = 1.12; // 减少波组后补足曲率，维持光斑的平均亮度
+const FAST_SURFACE_FOCUS = 3.55; // 水面和下潜前的亮纹比深处宽
+const FAST_SURFACE_SCALE = 1.35;
+
 export const CAUSTICS_GLSL = /* glsl */ `
 vec2 cHash(vec2 p) {
   p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
@@ -54,7 +58,9 @@ export const CAUSTICS_WAVE_GLSL = /* glsl */ `
 vec3 causticsWave(vec2 p, float t, float focus, float spread) {
   // 先把坐标揉一揉，波峰线才不是笔直的
   p += 0.35 * vec2(sin(p.y * 0.9 + t * 0.31), cos(p.x * 0.8 - t * 0.27));
+  #ifndef FAST_CAUSTICS
   p += 0.12 * vec2(sin(p.y * 2.3 - t * 0.5), cos(p.x * 2.1 + t * 0.45));
+  #endif
   // 波面弯曲程度（二阶导数）的三个分量，逐组波累加。每组波：方向 (dx, dy)、疏密 k、强弱 a、快慢 w、起始相位 ph
   float hxx = 0.0, hxy = 0.0, hyy = 0.0;
   #define C_WAVE(dx, dy, k, a, w, ph) { float s = (a) * sin(((dx) * p.x + (dy) * p.y) * (k) + t * (w) + (ph)); hxx -= s * (dx) * (dx); hxy -= s * (dx) * (dy); hyy -= s * (dy) * (dy); }
@@ -62,9 +68,14 @@ vec3 causticsWave(vec2 p, float t, float focus, float spread) {
   C_WAVE(-0.342, 0.940, 2.7, 0.30, -0.9, 1.7)
   C_WAVE(0.707, 0.707, 3.6, 0.28, 1.3, 4.1)
   C_WAVE(-0.809, 0.588, 4.4, 0.27, 1.7, 2.6)
+  #ifndef FAST_CAUSTICS
   C_WAVE(0.259, -0.966, 5.3, 0.25, -1.5, 5.3)
   C_WAVE(0.921, -0.391, 6.4, 0.23, 2.1, 0.9)
   C_WAVE(0.174, 0.985, 7.7, 0.20, -1.9, 3.3)
+  #else
+  focus *= ${FAST_FOCUS};
+  spread = 0.0;
+  #endif
   // 一小束光落到海底后面积变成原来的 det 倍：det 越接近 0，光越集中、越亮
   vec3 d = focus * vec3(1.0 + spread, 1.0, 1.0 - spread);
   vec3 det = 1.0 + d * (hxx + hyy) + d * d * (hxx * hyy - hxy * hxy);
@@ -73,6 +84,16 @@ vec3 causticsWave(vec2 p, float t, float focus, float spread) {
   float w = max(fwidth(det.g) * 1.2, 0.07);
   return 1.3 * exp(-a / w) * (0.07 / w) + 0.2 * exp(-a * 3.5);
 }
+`;
+
+// 中低档共用四组波，省掉双层 Voronoi 的邻格查找和红蓝两次额外采样。
+export const CAUSTICS_FAST_GLSL = /* glsl */ `
+#define FAST_CAUSTICS
+${CAUSTICS_WAVE_GLSL}
+float caustics(vec2 p, float t) {
+  return causticsWave(p * ${FAST_SURFACE_SCALE}, t, ${FAST_SURFACE_FOCUS}, 0.0).g;
+}
+vec3 causticsRGB(vec2 p, float t) { return vec3(caustics(p, t)); }
 `;
 
 // 三维值噪声：用于沙粒、珊瑚孔洞等细节

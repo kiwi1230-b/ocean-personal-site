@@ -5,6 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { LOOK_ON, CINE } from './look.js';
+import { shared } from './env.js';
 
 const SCENE_SAMPLES = 4;
 // 泛光会把单个无效像素放大成一条白线。Windows 经 Direct3D 运行时 isnan() 可能漏判，按位检查全部通道。
@@ -101,7 +102,18 @@ const SanitizeShader = {
     }`,
 };
 
-// 统一调色：放在最后一步，对整幅画面做同一套处理，让模型、代码物件、贴图的颜色落在同一个色调里
+// 全屏后期与直接绘制共用同一段 sRGB 调色，色散和颗粒只在全屏后期中计算。
+const GRADE_GLSL = /* glsl */ `
+  float lum = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(lum), c, uSaturation);
+  c = (c - 0.5) * uContrast + 0.5;
+  // 冷暖分离：暗部偏青蓝、亮部偏暖白
+  c += uShadowTint * (1.0 - lum) * (1.0 - lum) * uTintAmount;
+  c += uHighlightTint * lum * lum * uTintAmount;
+  // 暗角：四周略暗，把视线收向画面中心
+  float d = distance(vUv, vec2(0.5));
+  c *= 1.0 - uVignette * smoothstep(0.35, 0.85, d);`;
+
 const GradeShader = {
   defines: LOOK_ON ? { CINE_LOOK: '' } : {}, // 色散和胶片颗粒只在试验画面（core/look.js）里编译进去
   uniforms: {
@@ -142,15 +154,7 @@ const GradeShader = {
         c.r = screenColor(vUv + off).r;
         c.b = screenColor(vUv - off).b;
       #endif
-      float lum = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(lum), c, uSaturation);
-      c = (c - 0.5) * uContrast + 0.5;
-      // 冷暖分离：暗部偏青蓝、亮部偏暖白
-      c += uShadowTint * (1.0 - lum) * (1.0 - lum) * uTintAmount;
-      c += uHighlightTint * lum * lum * uTintAmount;
-      // 暗角：四周略暗，把视线收向画面中心
-      float d = distance(vUv, vec2(0.5));
-      c *= 1.0 - uVignette * smoothstep(0.35, 0.85, d);
+      ${GRADE_GLSL}
       #ifdef CINE_LOOK
         // 胶片颗粒：暗部明显、亮部轻
         float n = fract(sin(dot(floor(gl_FragCoord.xy / uGrainSize) + uSeed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
@@ -173,8 +177,62 @@ const DOF = { focus: 14, range: 50, blur: 6 }; // 景深：清晰距离 / 超过
 const AO = { radius: 0.8, thickness: 1.5, intensity: 0.9 }; // 环境遮蔽：物体交接处、缝隙变暗，增加体积感
 const BLOOM = { strength: 0.35, radius: 0.5, threshold: 0.88 }; // 泛光：亮处（光斑、阳光、发光水母）微微溢出
 
+const directSize = { value: new THREE.Vector2() };
+const graded = new WeakSet();
+const tint = (hex) => new THREE.Color(hex).toArray().map((c) => c.toFixed(7)).join(', ');
+const DIRECT_OUTPUT = /* glsl */ `
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  {
+    vec3 c = gl_FragColor.rgb;
+    vec2 vUv = gl_FragCoord.xy / uDirectSize;
+    float uSaturation = mix(${GRADE.saturation}, ${CINE.saturation}, uDirectCine);
+    float uContrast = mix(${GRADE.contrast}, ${CINE.contrast}, uDirectCine);
+    float uVignette = mix(${GRADE.vignette}, ${CINE.vignette}, uDirectCine);
+    const vec3 uShadowTint = vec3(${tint(GRADE.shadowTint)});
+    const vec3 uHighlightTint = vec3(${tint(GRADE.highlightTint)});
+    const float uTintAmount = ${GRADE.tintAmount};
+    ${GRADE_GLSL}
+    gl_FragColor.rgb = clamp(c, 0.0, 1.0);
+  }`;
+
+// 只给低档直出的材质添加调色，保留原来的摆尾、焦散等材质补丁。共享材质只处理一次。
+export function applyDirectGrade(object) {
+  object.traverse(({ material }) => {
+    if (!material) return;
+    for (const mat of Array.isArray(material) ? material : [material]) {
+      if (graded.has(mat)) continue;
+      graded.add(mat);
+      const patch = mat.onBeforeCompile;
+      const key = mat.customProgramCacheKey();
+      mat.customProgramCacheKey = () => `direct-${key}`;
+      mat.onBeforeCompile = (shader, renderer) => {
+        patch.call(mat, shader, renderer);
+        shader.uniforms.uDirectSize = directSize;
+        shader.uniforms.uDirectCine = shared.uCine;
+        shader.uniforms.uDirectFog = shared.uFogColor;
+        // 直出时 three 默认最后叠 sRGB 雾。改用线性水色，先吸收和混雾，再统一映射到屏幕。
+        const fog = '#include <fog_fragment>';
+        const hasFog = shader.fragmentShader.includes(fog);
+        const linearFog = THREE.ShaderChunk.fog_fragment.replace(/\bfogColor\b/g, 'uDirectFog');
+        shader.fragmentShader = 'uniform vec2 uDirectSize; uniform float uDirectCine; uniform vec3 uDirectFog;\n' +
+          shader.fragmentShader.replace('#include <tonemapping_fragment>', '')
+            .replace('#include <colorspace_fragment>', hasFog ? '' : DIRECT_OUTPUT)
+            .replace(fog, linearFog + DIRECT_OUTPUT);
+      };
+      mat.needsUpdate = true;
+    }
+  });
+}
+
 export function createPostFX(renderer, scene, camera, quality) {
-  if (!quality.dof && !quality.ao && !quality.bloom) return null;
+  if (!quality.dof && !quality.ao && !quality.bloom) {
+    if (quality.tier === 'low') {
+      scene.onBeforeRender = () => renderer.getDrawingBufferSize(directSize.value);
+      applyDirectGrade(scene);
+    }
+    return null;
+  }
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   // 只有场景需要多重采样和深度。泛光会回写输入，不能直接让它往多采样目标上画。
   const sceneTarget = new THREE.WebGLRenderTarget(size.x, size.y, {

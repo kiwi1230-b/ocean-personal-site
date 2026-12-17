@@ -1,5 +1,6 @@
 // 右侧滑出的内容面板：面包屑、标题、信息、正文、技能条、链接、下一级卡片（可按分类筛选）
 import { el } from './dom.js';
+import { bindComparison } from './comparison.js';
 
 export function createPanel(root, { onClose }) {
   // 三维启动成功后阅读页会移出文档，只保留面板要复用的正文。
@@ -20,6 +21,7 @@ export function createPanel(root, { onClose }) {
   const body = panel.querySelector('.panel-body');
   const scroller = panel.querySelector('.panel-scroll');
   let restorePending = false;
+  let articleEvents;
   panel.querySelector('.panel-close').addEventListener('click', onClose);
   // Esc 和关闭按钮都经过路由，保留前进、后退时的面板状态。
   panel.addEventListener('cancel', (e) => {
@@ -29,7 +31,7 @@ export function createPanel(root, { onClose }) {
   // 原生对话框隔离背景，另外让首尾控件相接，避免连续 Tab 跳到浏览器地址栏。
   panel.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
-    const items = [...panel.querySelectorAll('a[href], button, [tabindex]')]
+    const items = [...panel.querySelectorAll('a[href], button, [tabindex], video[controls], summary')]
       .filter((item) => item.tabIndex >= 0 && !item.disabled && item.getClientRects().length);
     const first = items[0], last = items.at(-1);
     if (e.target !== (e.shiftKey ? first : last)) return;
@@ -127,6 +129,8 @@ export function createPanel(root, { onClose }) {
   }
 
   function render(node) {
+    articleEvents?.abort();
+    articleEvents = new AbortController();
     renderCrumbs(node);
     body.replaceChildren();
     const title = el('h1', 'panel-title', node.title);
@@ -135,7 +139,7 @@ export function createPanel(root, { onClose }) {
     if (node.parent && node.subtitle) body.append(el('p', 'panel-subtitle', node.subtitle));
     const meta = renderMeta(node);
     if (meta) body.append(meta);
-    if (node.cover) {
+    if (node.cover && !node.comparison) {
       const img = el('img', 'panel-cover');
       img.src = node.cover;
       img.alt = '';
@@ -143,8 +147,9 @@ export function createPanel(root, { onClose }) {
     }
     // 正文由构建时的阅读页生成。复用同一份排版，无需在浏览器再次解析 Markdown。
     const article = articles.get(node.route);
-    const md = article?.querySelector('.markdown');
+    const md = article?.querySelector('.comparison, .markdown');
     if (md) body.append(md.cloneNode(true));
+    bindComparison(body, articleEvents.signal);
     if (node.skills) body.append(renderSkills(node.skills));
     if (node.links?.length) {
       const links = el('div', 'panel-links');
@@ -171,6 +176,7 @@ export function createPanel(root, { onClose }) {
     },
     close() {
       if (!panel.open) return;
+      articleEvents?.abort();
       panel.classList.remove('is-open');
       panel.close();
       panel.inert = true;

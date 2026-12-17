@@ -42,7 +42,10 @@ test('作品封面可以直接打开成品，过程链接和站内案例仍可�
     id: 'works', title: '项目', layout: 'showcase',
     children: [
       { id: 'demo', title: '样例', cover: '/img.webp', links: [{ label: '体验', url: '/demo/' }] },
-      { id: 'study', title: '练习', actionLabel: '试一试' },
+      {
+        id: 'study', title: '练习', actionLabel: '试一试', cover: '/cover.webp', body: '判断依据',
+        comparison: { video: '/test.mp4', first: '/a.webp', last: '/b.webp', question: '选哪一项？', answer: 'B' },
+      },
     ],
   }));
   const html = renderReader(dir, '/nested/');
@@ -51,5 +54,11 @@ test('作品封面可以直接打开成品，过程链接和站内案例仍可�
   assert.match(html, /class="work-detail" href="#\/works\/demo"/);
   assert.match(html, /class="work-open" href="#\/works\/study"/);
   assert.equal((html.match(/class="work-detail"/g) || []).length, 1);
+  assert.ok(html.includes('href="/nested/test.mp4"'));
+  assert.ok(html.includes('src="/nested/a.webp"'));
+  assert.ok(html.includes('href="/nested/b.webp"'));
+  assert.doesNotMatch(html, /<video\b|<source\b|\ssrc="[^"]+\.mp4"/);
+  assert.equal((html.match(/src="\/nested\/cover.webp"/g) || []).length, 1);
+  assert.ok(html.includes('<p>判断依据</p>'));
   assert.match(html, /class="reader-home"><h1>浅海<\/h1>/);
 });

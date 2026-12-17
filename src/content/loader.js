@@ -23,6 +23,10 @@ function withLinks(links, base) {
 function normalize(raw, base, parent, section) {
   const node = { ...raw };
   node.cover = publicUrl(raw.cover, base);
+  if (raw.comparison) {
+    node.comparison = { ...raw.comparison };
+    for (const key of ['video', 'first', 'last']) node.comparison[key] = publicUrl(raw.comparison[key], base);
+  }
   node.links = withLinks(raw.links, base);
   node.level = parent ? parent.level + 1 : 1;
   node.parent = parent;
@@ -35,7 +39,7 @@ function normalize(raw, base, parent, section) {
 // 板块有没有内容。只写了 id、title 的是"空站点"：照样占一段海底场景、在深度计上留一个点，
 // 但不放站点物件、不显示标题、不进目录；以后填了内容就自动变成正常站点
 function hasContent(s) {
-  return Boolean(s.body || s.file || s.links?.length || s.skills?.length || s.children.length);
+  return Boolean(s.body || s.file || s.comparison || s.links?.length || s.skills?.length || s.children.length);
 }
 
 export function loadContent(rawSite, sectionFiles, base = '/') {

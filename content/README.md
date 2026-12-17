@@ -47,6 +47,7 @@ content/
 | `category` | | 分类（项目用：`AI` / `设计` / `交叉`） |
 | `tags` | | 标签列表，如 `["Python", "Figma"]` |
 | `cover` | | 封面图路径，如 `/images/cover.jpg`（图片放在 `public/images/`） |
+| `comparison` | | 上下对照片的互动题，参照项目里的 `motion`。准备一条上下同步、总宽高比 10∶9 的视频 `video` 和首尾静帧 `first`、`last`，都填站内路径。用 `description` 写画面说明，`intro` 写引导，`question` 写题目，`answer` 选上方 `A` 或下方 `B`。判断依据写在 `body` 或 `file` 中。 |
 | `body` | | 正文，Markdown 格式（换行写 `\n`） |
 | `file` | | 正文太长时，写在 `posts/xxx.md` 里，这里填 `posts/xxx.md` |
 | `links` | | 按钮链接：`[{ "label": "GitHub", "url": "https://..." }]` |

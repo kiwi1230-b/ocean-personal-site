@@ -27,6 +27,32 @@ function list(nodes) {
   return nodes.map((node) => `<a href="#/${escape(node.route)}">${escape(node.title)}</a>`).join('');
 }
 
+function renderComparison(item, explanation) {
+  return `<section class="comparison">
+    <p class="clip-intro">${escape(item.intro)}</p>
+    <figure>
+      <div class="clip-frame">
+        <img loading="lazy" src="${escape(item.first)}" alt="${escape(item.description)}">
+        <span aria-hidden="true">A</span><span aria-hidden="true">B</span>
+      </div>
+      <figcaption class="clip-tools">
+        <a class="clip-play" href="${escape(item.video)}">播放对比</a>
+        <a class="clip-still" aria-current="true" href="${escape(item.first)}">首帧</a>
+        <a class="clip-still" href="${escape(item.last)}">尾帧</a>
+      </figcaption>
+    </figure>
+    <p class="clip-status" role="status"></p>
+    <fieldset hidden data-answer="${escape(item.answer)}">
+      <legend>${escape(item.question)}</legend>
+      ${['A', 'B'].map((key) => `<button type="button" value="${key}" aria-pressed="false">${key} · ${key === 'A' ? '上方' : '下方'}</button>`).join('')}
+    </fieldset>
+    <details>
+      <summary><span class="clip-result" role="status"></span>查看判断依据</summary>
+      ${explanation}
+    </details>
+  </section>`;
+}
+
 // 作品封面直达成品，「看过程」进入站内详情。两个链接互为同级，键盘可分别访问。
 function childrenOf(node, base) {
   if (!node.children.length) return '';
@@ -50,6 +76,7 @@ function childrenOf(node, base) {
 }
 
 function article(node, dir, base) {
+  const md = renderMarkdown(node, dir);
   const links = node.links?.map(({ url, label }) =>
     `<a class="reader-link" href="${escape(url)}">${escape(label)}</a>`).join('') || '';
   const skills = node.skills?.map((s) => `<li>${escape(s.name)} · ${escape(s.level)}/5</li>`).join('') || '';
@@ -58,8 +85,8 @@ function article(node, dir, base) {
     <a class="reader-back" href="#/${escape(node.parent?.route)}">‹　${escape(node.parent?.title || '全部内容')}</a>
     <h1>${escape(node.title)}</h1>
     ${meta.length ? `<p class="reader-meta">${meta.join('　·　')}</p>` : ''}
-    ${node.cover ? `<img class="reader-cover" loading="lazy" src="${escape(node.cover)}" alt="">` : ''}
-    ${renderMarkdown(node, dir)}
+    ${node.cover && !node.comparison ? `<img class="reader-cover" loading="lazy" src="${escape(node.cover)}" alt="">` : ''}
+    ${node.comparison ? renderComparison(node.comparison, md) : md}
     ${skills ? `<ul>${skills}</ul>` : ''}
     ${links}
     ${childrenOf(node, base)}

@@ -64,10 +64,11 @@ export function variantCount(slot) {
  * 所有画质都加载模型（压缩后很小，是画面质感的关键）。清单不存在或某个模型失败都不影响网站运行
  * 清单格式：{ "槽位名": { "file": "x.glb", "rotateY": 90 } } 或 { "槽位名": [ {...}, {...} ] }（多个变体）
  */
-export async function loadModels() {
+export async function loadModels(tier = 'high') {
+  const directory = `${import.meta.env.BASE_URL}models/`;
   let manifest = {};
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}models/models.json`);
+    const res = await fetch(directory + 'models.json');
     if (res.ok) manifest = await res.json();
   } catch { /* 没有清单就全部用代码生成的版本 */ }
 
@@ -77,7 +78,10 @@ export async function loadModels() {
     const entries = (Array.isArray(value) ? value : [value]).filter((e) => e?.file);
     const variants = (await Promise.all(entries.map(async (entry) => {
       try {
-        const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${entry.file}`);
+        // 两套文件共用清单。更新途中轻量版还没到时，回退到同名原版。
+        const url = directory + entry.file;
+        const gltf = tier === 'high' ? await loader.loadAsync(url)
+          : await loader.loadAsync(directory + 'lite/' + entry.file).catch(() => loader.loadAsync(url));
         normalize(gltf.scene, MODEL_SLOTS[slot], entry);
         return { scene: gltf.scene, animations: gltf.animations };
       } catch (err) {

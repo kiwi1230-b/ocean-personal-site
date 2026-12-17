@@ -66,6 +66,36 @@ test('作品封面可以直接打开成品，过程链接和站内案例仍可�
   assert.doesNotMatch(html, /class="contact-link"/);
 });
 
+test('双角色共用封面和详情图，静态可读，台词转义并校验格式', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ocean-duo-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'sections'));
+  writeFileSync(join(dir, 'site.json'), JSON.stringify({ name: 'K' }));
+  const duo = {
+    scene: '/garden.svg', caption: '短句预览',
+    characters: [
+      { name: '甲', image: '/one.webp', lines: ['你 & 我', '一张 "纸"'] },
+      { name: '乙', image: '/two.webp', lines: ['<你好>'] },
+    ],
+  };
+  const render = () => {
+    writeFileSync(join(dir, 'sections/01-works.json'), JSON.stringify({
+      id: 'works', title: '项目', layout: 'showcase', children: [{ id: 'pair', title: '作品', duo }],
+    }));
+    return renderReader(dir, '/nested/');
+  };
+  const html = render();
+  for (const asset of ['garden.svg', 'one.webp', 'two.webp']) {
+    assert.equal(html.split(`src="/nested/${asset}"`).length - 1, 2);
+  }
+  assert.ok(html.includes('<strong>甲</strong><span>你 &amp; 我</span>'));
+  assert.ok(html.includes('data-lines="[&quot;&lt;你好&gt;&quot;]"'));
+  assert.ok(html.includes('短句预览'));
+  assert.equal(html.match(/data-lines=/g).length, 2);
+  duo.characters[1].lines = '格式错误';
+  assert.throws(render, /需要背景和两个角色/);
+});
+
 test('页尾根据内容树查找作品和联系入口，单个项目不循环到自身', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ocean-links-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

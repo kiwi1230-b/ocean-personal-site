@@ -1,5 +1,6 @@
 // 两种阅读方式共用同一套交互。换页时用面板传入的信号撤掉监听和临时控件。
 import { el } from './dom.js';
+import { bindCompanions } from './companions.js';
 
 const COPY_FEEDBACK_MS = 2400;
 
@@ -111,6 +112,7 @@ function bindResume(root, signal) {
 }
 
 export function bindArticle(root, signal) {
+  bindCompanions(root, signal);
   bindResume(root, signal);
   bindMail(root, signal);
 }

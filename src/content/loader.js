@@ -23,6 +23,19 @@ function withLinks(links, base) {
 function normalize(raw, base, parent, section) {
   const node = { ...raw };
   node.cover = publicUrl(raw.cover, base);
+  if (raw.duo) {
+    const { characters, scene } = raw.duo;
+    const text = (value) => typeof value === 'string' && value.trim().length > 0;
+    if (!Array.isArray(characters) || characters.length !== 2 || !text(scene)
+        || characters.some((p) => !text(p?.name) || !text(p.image)
+          || !Array.isArray(p.lines) || !p.lines.length || !p.lines.every(text))) {
+      throw new Error(`${raw.title} 的 duo 需要背景和两个角色，角色需填写姓名、图片和台词`);
+    }
+    node.duo = {
+      ...raw.duo, scene: publicUrl(scene, base),
+      characters: characters.map((p) => ({ ...p, image: publicUrl(p.image, base) })),
+    };
+  }
   node.links = withLinks(raw.links, base);
   node.level = parent ? parent.level + 1 : 1;
   node.parent = parent;
@@ -35,7 +48,7 @@ function normalize(raw, base, parent, section) {
 // 板块有没有内容。只写了 id、title 的是"空站点"：照样占一段海底场景、在深度计上留一个点，
 // 但不放站点物件、不显示标题、不进目录；以后填了内容就自动变成正常站点
 function hasContent(s) {
-  return Boolean(s.body || s.file || s.links?.length || s.skills?.length || s.children.length);
+  return Boolean(s.body || s.file || s.duo || s.links?.length || s.skills?.length || s.children.length);
 }
 
 export function loadContent(rawSite, sectionFiles, base = '/') {

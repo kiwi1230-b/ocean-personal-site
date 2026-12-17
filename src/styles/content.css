@@ -8,7 +8,7 @@
 .work-open {
   height: 100%; display: flex; flex-direction: column; text-decoration: none; border-radius: 9px;
 }
-.work-open img {
+.work-open > img, .work-open .pet-cover {
   display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0a4053;
   border-radius: 9px; margin-bottom: 12px;
 }
@@ -36,7 +36,6 @@
 .markdown.resume { max-width: none; font-size: 16px; color: #e2f1f8; line-height: 1.85; }
 .resume > p:first-child { margin-bottom: 0; color: #ceebf5; }
 .resume > p:first-child strong { font-size: 21px; }
-.resume > ul:first-of-type { margin-bottom: 4px; }
 .ui .resume a { color: #a7f1ff; text-decoration: underline; text-underline-offset: 4px; }
 .resume li + li { margin-top: 9px; }
 .resume li::marker { color: #90e7fa; }
@@ -95,7 +94,52 @@
 
 @media (max-width: 520px) {
   .work-grid { grid-template-columns: 1fr; }
-  .work-open img { aspect-ratio: 2 / 1; object-position: center 32%; }
+  .work-open > img, .work-open .pet-cover { aspect-ratio: 2 / 1; object-position: center 32%; }
   .work-open strong { font-size: 18px; }
   .work-summary { font-size: 14px; }
+}
+
+/* 桌宠的封面和互动场景共用原来的透明立绘，舞台随面板等比缩放。 */
+.pet-stage {
+  position: relative; display: block; isolation: isolate; overflow: hidden;
+  background: #faebd5; border-radius: 12px;
+}
+.pet-landscape {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1;
+}
+.pet-pair {
+  display: grid; grid-template-columns: 42% 54%; grid-template-rows: 100%; justify-content: center;
+  position: relative; width: min(100%, 500px); aspect-ratio: 1.91; margin: 0 auto;
+}
+.pet-cover .pet-pair { position: absolute; inset: auto 0 4%; width: 89%; }
+.pet-pair > :is(img, button) { width: 100%; height: 100%; min-width: 0; min-height: 0; }
+/* 两张原画共用等高画框，补偿左图裙边多出的透明留白。 */
+.pet-pair > :first-child { position: relative; top: 2.5%; }
+.pet-pair img { object-fit: contain; object-position: center bottom; }
+.pet-person { cursor: pointer; border: 0; background: transparent; }
+.pet-person img { width: 100%; height: 100%; display: block; transform-origin: center bottom; }
+.pet-person:hover img { filter: drop-shadow(0 3px 4px #46251745); }
+.ui .pet-person:focus-visible, #reader .pet-person:focus-visible {
+  outline: 3px solid #6d3e2e; outline-offset: -4px; border-radius: 15px; box-shadow: none;
+}
+.panel:has(.pet-preview) .panel-title { font-size: clamp(21px, 5.3vw, 28px); letter-spacing: .04em; }
+.pet-preview .pet-stage { --ink: #913530; padding: 18px 5% 10px; container-type: inline-size; }
+.pet-preview .pet-stage.is-right { --ink: #276455; }
+.pet-voice {
+  display: flex; align-items: baseline; gap: .75em; position: relative;
+  background: #fffcf3f5; color: #472e24; border: 1px solid var(--ink);
+  border-radius: 12px; margin: 0 auto 20px; max-width: 500px; padding: 12px 16px;
+  font: 16px/1.6 "STKaiti", "KaiTi", "Songti SC", serif;
+}
+.pet-voice strong { white-space: nowrap; color: var(--ink); }
+.pet-voice::after {
+  content: ''; width: 12px; height: 12px; position: absolute; left: 22%; bottom: -7px;
+  transform: rotate(45deg); background: #fffcf3; border: 1px solid var(--ink);
+  border-width: 0 1px 1px 0;
+}
+.is-right .pet-voice::after { left: 70%; }
+.pet-preview figcaption { margin-top: 10px; font-size: 13px; color: #c1e0e9; line-height: 1.8; }
+.pet-preview figcaption span { color: var(--accent-warm); }
+@container (max-width: 370px) {
+  .pet-voice { padding: 10px; font-size: 15px; min-height: 70px; }
 }

@@ -28,6 +28,29 @@ function list(nodes) {
   return nodes.map((node) => `<a href="#/${escape(node.route)}">${escape(node.title)}</a>`).join('');
 }
 
+// 封面和详情使用同一对立绘。无脚本时也能看到人物、第一句台词和说明。
+function duoScene(duo, cover) {
+  const first = duo.characters[0];
+  const images = duo.characters.map((p) => `<img loading="lazy" src="${escape(p.image)}"
+    alt="${cover ? '' : escape(p.name)}"${cover ? '' : ` data-lines="${escape(JSON.stringify(p.lines))}"`}>`);
+  const scene = `<span class="pet-stage${cover ? ' pet-cover' : ''}">
+    <img class="pet-landscape" loading="lazy" src="${escape(duo.scene)}" alt="">
+    ${cover ? '' : `<span class="pet-voice" role="status" aria-atomic="true">
+      <strong>${escape(first.name)}</strong><span>${escape(first.lines[0])}</span>
+    </span>`}
+    <span class="pet-pair">${images.join('')}</span>
+  </span>`;
+  if (cover) return scene;
+  return `<figure class="pet-preview">${scene}
+    <figcaption><span hidden>点击人物换一句。</span>${escape(duo.caption)}</figcaption>
+  </figure>`;
+}
+
+function coverOf(node) {
+  if (node.duo) return duoScene(node.duo, true);
+  return node.cover ? `<img loading="lazy" src="${escape(node.cover)}" alt="">` : '';
+}
+
 // 作品封面直达成品，「看过程」进入站内详情。两个链接互为同级，键盘可分别访问。
 function childrenOf(node, base) {
   if (!node.children.length) return '';
@@ -39,7 +62,7 @@ function childrenOf(node, base) {
     const target = url && url !== base && !url.startsWith('#') ? ' target="_blank" rel="noopener"' : '';
     return `<div class="work" data-category="${escape(item.category)}">
       <a class="work-open" href="${url ? escape(url) : detail}"${target}>
-        ${item.cover ? `<img loading="lazy" src="${escape(item.cover)}" alt="">` : ''}
+        ${coverOf(item)}
         <strong>${escape(item.title)}</strong>
         ${item.summary ? `<span class="work-summary">${escape(item.summary)}</span>` : ''}
         <span class="work-action">${escape(entry?.label || item.actionLabel || '查看案例 →')}</span>
@@ -84,7 +107,7 @@ function article(node, dir, base, content) {
     ${node.parent ? `<a class="reader-back" href="#/${escape(node.parent.route)}">‹　${escape(node.parent.title)}</a>` : ''}
     <h1>${escape(node.title)}</h1>
     ${meta.length ? `<p class="reader-meta">${meta.join('　·　')}</p>` : ''}
-    ${node.cover ? `<img class="reader-cover" loading="lazy" src="${escape(node.cover)}" alt="">` : ''}
+    ${node.duo ? duoScene(node.duo, false) : node.cover ? `<img class="reader-cover" loading="lazy" src="${escape(node.cover)}" alt="">` : ''}
     ${md}
     ${skills ? `<ul>${skills}</ul>` : ''}
     ${links}

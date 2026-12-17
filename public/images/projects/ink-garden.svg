@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2="0.28" y2="1">
+      <stop stop-color="#f8e6d4"/><stop offset=".58" stop-color="#fff5df"/><stop offset="1" stop-color="#c5dac9"/>
+    </linearGradient>
+    <linearGradient id="rock" x2="0.1" y2="1">
+      <stop stop-color="#54847b"/><stop offset=".7" stop-color="#b2c7af"/><stop offset="1" stop-color="#f5e7cc"/>
+    </linearGradient>
+    <linearGradient id="pond" x2="0.12" y2="1">
+      <stop stop-color="#e4e6d3"/><stop offset=".68" stop-color="#bfdbd3"/><stop offset="1" stop-color="#84b6af"/>
+    </linearGradient>
+    <g id="flower">
+      <path d="M0 0C-17-1-14-14-4-7Q-9-22 2-17Q9-16 5-7Q17-17 18-6Q19 2 7 1Q18 7 10 13Q3 16 1 4Q-4 18-12 11Q-17 5 0 0" fill="#e69a9a"/>
+      <circle r="4" fill="#c15f60"/><circle cx="1" cy="-1" r="2" fill="#f3ce88"/>
+    </g>
+    <g id="leaves" fill="#34645b">
+      <path d="M0 0Q-26 6-84 70Q-69 27 0 0M-6 2Q-53 34-51 93Q-25 34-6 2M0 0Q-17 34 3 62Q2 28 0 0M-12 2Q-35-9-116 10Q-72-16-12 2"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H900V560H0Z"/>
+  <circle cx="632" cy="156" r="77" fill="#ec9577" opacity=".54"/>
+  <g fill="none" stroke="#fff9e6" stroke-width="5" stroke-linecap="round" opacity=".67">
+    <path d="M615 128h170m-231 13h101m28 0h103M156 175h210m-245 16h90m-21 7h102"/>
+  </g>
+  <path fill="url(#rock)" opacity=".37" d="M0 252l98-74 26 6 55 38 40-24 18 2 68 51 24-22 57-22 16 7 44-40 23 5 11 23 74 35 42 13 76-61 40 14 99-26 89 32V436H0Z"/>
+  <path fill="url(#rock)" opacity=".64" d="M0 249l82-2 32 21 51 14 115 56 160-40 125 36 80-74 28 4 136-101 33 4 17 26 41-11V433H0Z"/>
+  <path fill="url(#rock)" d="M0 171q38-19 60 17l48 16 31 50 42 27 98 97H0Zm900 38-42 26-61 25-42 65-42 18-126 43h313Z"/>
+  <path fill="url(#pond)" d="M0 373Q130 342 341 378T900 352V560H0Z"/>
+  <g fill="none" stroke="#fff7db" opacity=".65" stroke-width="3">
+    <path d="M25 391h127m31 8h117m375-27h72m20 12h114M0 443h121m-83 8h65m627-24h170m-115 12h65M0 506h245m420-21h171"/>
+  </g>
+  <path fill="#f2e7d0" d="M-50 528Q243 457 434 472T950 521V570H-50Z"/>
+  <path fill="#476962" d="M0 18q88 22 143 84l80 4-77 4 56 29-72-30Q79 55 0 49Zm58 34Q82 22 168 39Q121 11 58 45Zm48 24 74-15 80 22-82-16-63 14Zm-47-10q14 58 67 96l-46-48-5-45Z"/>
+  <g>
+    <use href="#flower" transform="translate(57 41) scale(1.3)"/>
+    <use href="#flower" transform="translate(81 34) scale(.8)"/>
+    <use href="#flower" transform="translate(80 86) rotate(26) scale(1.15)"/>
+    <use href="#flower" transform="translate(103 127) scale(.7)"/>
+    <use href="#flower" transform="translate(141 107) scale(.9)"/>
+    <use href="#flower" transform="translate(169 98) scale(.66)"/>
+    <use href="#flower" transform="translate(190 63) scale(.92)"/>
+    <use href="#flower" transform="translate(216 79) scale(.56)"/>
+    <use href="#flower" transform="translate(108 206) scale(.4)"/>
+    <use href="#flower" transform="translate(145 492) scale(.9)"/>
+    <use href="#flower" transform="translate(758 504) scale(.48)"/>
+  </g>
+  <g opacity=".8">
+    <path fill="none" stroke="#34645b" stroke-width="4" d="M910 7Q849 89 747 95M898 15q-41 140-27 259M906 14q-60 131-159 161"/>
+    <use href="#leaves" transform="translate(878 77) scale(.95)"/>
+    <use href="#leaves" transform="translate(801 79) scale(.7)"/>
+    <use href="#leaves" transform="translate(871 165) rotate(-23) scale(.83)"/>
+    <use href="#leaves" transform="translate(791 145) rotate(14) scale(.65)"/>
+    <use href="#leaves" transform="translate(886 213) scale(.73)"/>
+  </g>
+  <g fill="#e9938f">
+    <path d="M145 172q7-15 16-9-2 10-16 9M200 205q-5-10-13-7 1 9 13 7M75 310q8-11 17-6-4 8-17 6M167 411q2-10 14-13 3 14-14 13M91 522q10-16 22-8-4 10-22 8M172 511q9-10 19-4-3 6-19 4M683 521q13-9 24-4-14 9-24 4"/>
+  </g>
+</svg>

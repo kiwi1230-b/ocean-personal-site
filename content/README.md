@@ -47,6 +47,7 @@ content/
 | `category` | | 分类（项目用：`AI` / `设计` / `交叉`） |
 | `tags` | | 标签列表，如 `["Python", "Figma"]` |
 | `cover` | | 封面图路径，如 `/images/cover.jpg`（图片放在 `public/images/`） |
+| `duo` | | 双角色预览，用法见 `desktop-pet`。填写背景图 `scene`、说明 `caption` 和两位角色 `characters`，每人填写名字 `name`、透明立绘 `image` 和短句数组 `lines`。第一句默认展示，点击人物轮换。自动组合成项目封面，无需另填 `cover`。 |
 | `body` | | 正文，Markdown 格式（换行写 `\n`） |
 | `file` | | 正文太长时，写在 `posts/xxx.md` 里，这里填 `posts/xxx.md` |
 | `layout` | | 简历文章可填 `"resume"`。把姓名、联系方式和要点写在正文开头。每个 `## 二级标题` 自动成为一个跳读按钮，建议用 4 个字左右的短标题，具体岗位用 `### 三级标题`。文内可用 `[案例](#/projects/miao-label)` 链接到其他内容。 |

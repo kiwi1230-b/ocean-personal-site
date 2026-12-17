@@ -28,7 +28,7 @@
 
 /* 简历摘要紧凑，长段经历留出行间距。跳读栏到顶后跟随正文。 */
 @media (min-width: 721px) {
-  .panel:has(.resume) { width: min(720px, 94vw); }
+  .panel:has(.resume) { width: clamp(500px, 65vw, 720px); }
 }
 /* 把顶部留白放在滚动区域外面，避免上一段的文字从吸顶栏上方透出来。 */
 .panel:has(.resume) .panel-crumbs { padding-bottom: 14px; }

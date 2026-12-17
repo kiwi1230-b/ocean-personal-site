@@ -2,6 +2,7 @@
 import { rhythmAt, world } from './zones.js';
 import { baseHeight, cameraHeight, diveAt, CAMERA_HEIGHT, SURFACE_Y, smoothstep, shared } from './env.js';
 import { CINE } from './look.js';
+import { sampleLens } from './lens.js';
 
 const BASE_FOV = 60; // 横屏的竖直视野角
 const MAX_FOV = 85; // 竖屏时最多放宽到多少
@@ -20,11 +21,11 @@ const FOCUS_SPEED = 2.2; // 转过去 / 转回来的快慢
 const FOCUS_DOLLY = 0.4; // 朝物件靠近的比例（0 不动，1 贴到物件上）
 const FOCUS_DROP = 1.6; // 聚焦时镜头下降多少
 const FOCUS_LIFT = 1.2; // 视线对准物件上方多高
-const PANEL_WIDTH = 560; // 内容面板宽度（像素）：聚焦时把物件让到面板左边的空处
+const FOCUS_ASPECT = [0.16, 0.6]; // 左侧海景从竖窄到宽敞，逐渐恢复完整的推镜幅度
 // —— 结尾：快到终点时镜头慢慢仰起，看向那道通往水面的光柱 ——
 const END_RANGE = 26; // 离终点多远开始仰头
 const END_LOOK_UP = 0.36; // 到终点时仰起的角度（弧度）
-const VORTEX_PITCH = 0.19; // 从近海床的观察点看向螺旋中段
+const VORTEX_PITCH = 0.19; // 从近海床的观察点看向鱼群中段
 const VORTEX_FOV = 62;
 
 export function createCameraRig(camera, travel, pointer, quality, vortex) {
@@ -33,11 +34,24 @@ export function createCameraRig(camera, travel, pointer, quality, vortex) {
   let swim = 0; // 平滑后的游动强度 0~1
   let focus = null; // 聚焦目标位置（Vector3）或 null
   let focusW = 0; // 平滑后的聚焦程度 0~1
+  let shift = 0, targetShift = 0; // 面板左侧可见区域的中心偏移量
+  let approach = 1, targetApproach = 1;
   let focusX = 0, focusY = 0, focusZ = 0; // 记住最后的目标，转回来时仍朝它过渡
 
   return {
     /** 聚焦到某个位置；传 null 取消 */
     setFocus(target) { focus = target; },
+    setPanelWidth(width) {
+      // 把屏幕上的空白区中心换算到面镜变形前的相机坐标，手机全屏阅读时不偏转。
+      const share = width / window.innerWidth;
+      targetShift = share < 1 ? sampleLens({ x: share, y: 0 }, quality.lens).x : 0;
+      const aspect = (window.innerWidth - width) / window.innerHeight;
+      targetApproach = share < 1 ? smoothstep(FOCUS_ASPECT[0], FOCUS_ASPECT[1], aspect) : 1;
+      if (focusW < 0.001 || quality.reducedMotion) {
+        shift = targetShift;
+        approach = targetApproach;
+      }
+    },
     update(dt, t) {
       const z = travel.z;
       swim += (travel.speed01 - swim) * Math.min(1, dt * 2.5);
@@ -74,14 +88,18 @@ export function createCameraRig(camera, travel, pointer, quality, vortex) {
       if (focus) { focusX = focus.x; focusY = focus.y; focusZ = focus.z; }
       focusW += ((focus ? 1 : 0) - focusW) * Math.min(1, dt * FOCUS_SPEED);
       if (focusW > 0.001) {
+        const adjust = Math.min(1, dt * FOCUS_SPEED * 2);
+        shift += (targetShift - shift) * adjust;
+        approach += (targetApproach - approach) * adjust;
         const p = camera.position;
-        const k = focusW * (FOCUS_DOLLY + (CINE.focusDolly - FOCUS_DOLLY) * cine);
+        const k = focusW * approach * (FOCUS_DOLLY + (CINE.focusDolly - FOCUS_DOLLY) * cine);
         p.set(p.x + (focusX - p.x) * k, p.y - focusW * FOCUS_DROP * (height / CAMERA_HEIGHT), p.z + (focusZ - p.z) * k); // 镜头本来就低时少降一些，免得钻进沙里
         const dx = focusX - p.x, dy = focusY + FOCUS_LIFT - p.y, dz = focusZ - p.z;
-        const panelShare = Math.min(PANEL_WIDTH, window.innerWidth * 0.94) / window.innerWidth;
-        const side = panelShare < 0.7 ? Math.atan(panelShare * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) : 0;
+        // 低头时视线比水平距离长，按俯角修正侧向取景。
+        const lookPitch = Math.atan2(dy, Math.hypot(dx, dz));
+        const side = Math.atan2(shift * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect, Math.cos(lookPitch));
         yaw += (Math.atan2(-dx, -dz) - side - yaw) * focusW;
-        tilt += (Math.atan2(dy, Math.hypot(dx, dz)) - tilt) * focusW;
+        tilt += (lookPitch - tilt) * focusW;
       }
       camera.rotation.y = yaw;
       camera.rotation.x = tilt;

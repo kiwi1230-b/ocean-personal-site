@@ -197,5 +197,6 @@ export function createPanel(root, { onClose }) {
       target?.focus({ preventScroll: true });
     },
     get isOpen() { return panel.open; },
+    get width() { return panel.offsetWidth; },
   };
 }

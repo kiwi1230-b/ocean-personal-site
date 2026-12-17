@@ -170,6 +170,7 @@ const router = createRouter(content.byRoute, (node) => {
   if (Math.abs(target - travel.distance) < SWIM_RANGE) travel.flyTo(target);
   else veil.cover(() => travel.jumpTo(target));
   panel.open(node);
+  rig.setPanelWidth(panel.width);
 });
 const panel = createPanel(uiRoot, { onClose: () => router.go(null) });
 travel.stops = content.sections.map((s) => s.distance);
@@ -208,6 +209,7 @@ function resize() {
   postfx?.setSize(window.innerWidth, window.innerHeight);
 }
 window.addEventListener('resize', () => {
+  if (panel.isOpen) rig.setPanelWidth(panel.width);
   fpsGuard.setLimit(pixelLimit(quality.tier));
   fpsGuard.pause();
   resize();

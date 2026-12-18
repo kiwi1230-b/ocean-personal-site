@@ -2,6 +2,7 @@
 .dream-host {
   position: absolute; top: 0; left: 0; border: 0; background: none;
   pointer-events: auto; cursor: pointer; touch-action: none; border-radius: 50%;
+  -webkit-tap-highlight-color: transparent; /* 点击后不让生物的透明热区在正文上闪一下 */
 }
 .dream-host:focus-visible { outline: 2px solid #fff4cb; outline-offset: 3px; }
 .dream-reader {

@@ -59,8 +59,41 @@ function simulation(settings = {}) {
   let t = 0;
   guard.update(t);
   const run = (dt, n) => { for (let i = 0; i < n; i++) guard.update(t += dt); };
-  return { q, guard, run, pause: () => guard.pause(t) };
+  return { q, guard, run, pause: () => guard.pause(t), swap: () => guard.settle(t) };
 }
+
+test('自动档连续过载时优先保留光影，模型到达不掩盖卡顿，流畅后恢复', () => {
+  const { q, guard, run, swap } = simulation({ tier: 'high', preference: 'auto', pixelRatio: 1 });
+  for (let i = 0; i < 7; i++) {
+    swap();
+    run(100, 2);
+  }
+  assert.equal(q.pixelRatio, 0.8);
+  assert.equal(q.density, 1);
+  assert.ok(['dof', 'shadows', 'bloom'].every((key) => guard.enabled(key)));
+  guard.setLimit(1.5);
+  assert.ok(Math.abs(q.pixelRatio - 1.2) < 1e-6);
+  run(16, 800);
+  assert.equal(q.pixelRatio, 1.5);
+});
+
+test('单次长帧、正常 30 帧、切回页面、指定画质及手机都不误触桌面保护', () => {
+  const automatic = { tier: 'high', preference: 'auto' };
+  const { q, run, pause } = simulation(automatic);
+  run(1100, 1);
+  run(16, 30);
+  run(100, 7);
+  pause();
+  run(1000, 1);
+  run(100, 6);
+  run(1000 / 30, 60);
+  assert.equal(q.pixelRatio, 1.5);
+  for (const settings of [{ preference: 'high' }, { mobile: true }, { tier: 'low' }]) {
+    const sim = simulation({ ...automatic, ...settings });
+    sim.run(100, 25);
+    assert.equal(sim.q.pixelRatio, 1.5);
+  }
+});
 
 test('稳定 30 帧、启动和瞬移均不触发降档', () => {
   const { q, guard, run, pause } = simulation();

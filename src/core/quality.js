@@ -99,10 +99,17 @@ const CAP_TOLERANCE_MS = 2;
 const CAP_SHARE = 0.8;
 const REDUCED_DENSITY = 0.6;
 const PIXEL_STEP = 0.25;
+// 自动档电脑刚入水时，连续多帧低于 20 fps 才临时收缩绘制缓冲。一次编译卡顿不算。
+const PRESSURE_MS = 1400;
+const PRESSURE_FRAMES = 8;
+const PRESSURE_FRAME_MS = 50;
+const PRESSURE_SCALE = 0.8;
+const PRESSURE_SHARE = 0.75;
 
 export function createFpsGuard(quality) {
   // 手机高清先小幅收缩画布、减少密度，尽量保留水下光影。恢复时反序开启。
   const phone = quality.mobile && quality.tier === 'high';
+  const automatic = !quality.mobile && quality.preference === 'auto' && quality.tier !== 'low';
   const order = phone ? ['density', 'dof', 'shadows', 'bloom'] : ['dof', 'bloom', 'shadows', 'density'];
   const effects = order.filter((key) => key === 'density' || quality[key]);
   const [slow, fast] = quality.mobile ? FPS.mobile : FPS.desktop;
@@ -111,30 +118,59 @@ export function createFpsGuard(quality) {
   let frames = 0, elapsed = 0, capped = 0;
   let started = false;
   let effectLevel = 0;
+  let reduced = false, sampleStart = null, lastFrame = null, count = 0, slowFrames = 0;
 
   function apply() {
-    // 屏幕本身超出像素预算时沿用选档上限，运行时不再把像素比压到 1 以下。
+    // 常规调节保留屏幕像素上限。只有自动档持续过载时才额外缩小画布，保留光影和模型。
     const steps = Math.ceil(Math.max(0, ceiling - 1) / PIXEL_STEP);
     level = Math.min(level, effects.length + steps);
     const first = phone && steps ? 1 : 0;
     effectLevel = Math.max(0, level - first);
     const pixels = Math.max(Math.min(first, level), level - effects.length);
     quality.pixelRatio = Math.max(Math.min(1, ceiling), ceiling - pixels * PIXEL_STEP);
+    if (reduced) quality.pixelRatio = Math.min(quality.pixelRatio, ceiling * PRESSURE_SCALE);
     quality.density = effectLevel > effects.indexOf('density') ? REDUCED_DENSITY : 1;
   }
   apply();
 
+  function watchPressure(now) {
+    if (!automatic || reduced || level) return;
+    if (lastFrame === null || now - lastFrame > PRESSURE_MS) {
+      sampleStart = now;
+      count = slowFrames = 0;
+    } else {
+      count++;
+      if (now - lastFrame >= PRESSURE_FRAME_MS) slowFrames++;
+    }
+    lastFrame = now;
+    if (now - sampleStart < PRESSURE_MS || count < PRESSURE_FRAMES) return;
+    if (slowFrames >= count * PRESSURE_SHARE) {
+      reduced = true;
+      healthy = frames = elapsed = capped = 0;
+      previous = null;
+      apply();
+    }
+    lastFrame = null;
+  }
+
+  function settle(now, ms = WINDOW_MS) {
+    resume = Math.max(resume, now + ms);
+    previous = null;
+    healthy = frames = elapsed = capped = 0;
+  }
+
   return {
     fps: 0,
+    settle,
     enabled(key) { return !!quality[key] && effects.indexOf(key) >= effectLevel; },
     setLimit(value) { ceiling = value; apply(); },
     pause(now = performance.now(), ms = WINDOW_MS) {
-      resume = Math.max(resume, now + ms);
-      previous = null;
-      healthy = frames = elapsed = capped = 0;
+      lastFrame = null;
+      settle(now, ms);
     },
     update(now) {
       if (!started) { started = true; this.pause(now, START_MS); }
+      watchPressure(now);
       if (now < resume) return;
       const interval = previous === null ? 0 : now - previous;
       previous = now;
@@ -150,8 +186,10 @@ export function createFpsGuard(quality) {
       if (this.fps < slow && !limited) {
         level++;
         apply();
-      } else if (healthy >= RECOVER_MS && level > 0) {
-        level--;
+      } else if (healthy >= RECOVER_MS && (level || reduced)) {
+        if (level) level--;
+        else reduced = false;
+        lastFrame = null;
         healthy = 0;
         apply();
       }

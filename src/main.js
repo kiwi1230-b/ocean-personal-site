@@ -336,8 +336,10 @@ function frame(dt, now = performance.now()) {
   if (quality.debug) renderer.info.reset();
   if (warmup.tick(!loader.isDone) || lastJump !== travel.jumps) {
     shadowFrame = 0;
+    // 模型到达会扰动常规帧率统计，但不能反复重置持续过载的检测窗口。
+    if (lastJump !== travel.jumps) fpsGuard.pause(now);
+    else fpsGuard.settle(now);
     lastJump = travel.jumps;
-    fpsGuard.pause(now);
   }
   if (!frozen && loader.isDone && panelSince === null) fpsGuard.update(now);
   if (postfx?.dof) postfx.dof.enabled = fpsGuard.enabled('dof');

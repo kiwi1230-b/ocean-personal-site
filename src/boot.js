@@ -16,11 +16,13 @@ let articleEvents;
 function primeShallows() {
   const params = new URLSearchParams(location.search);
   if ((location.hash && location.hash !== '#/') || params.has('dream') || params.has('view')) return;
+  if (history.state?.[DISTANCE_KEY]) return;
   try { if (Number(sessionStorage.getItem(DISTANCE_KEY)) > 0) return; } catch { /* 隐私模式 */ }
   const root = import.meta.env.BASE_URL;
+  // 浅滩贴图所有画质相同，让网络先动起来，不必等电脑唤醒显卡。
+  primeAsset(root + shore.file);
   const quality = detectQuality();
   const firstMarker = reader.querySelector('.reader-home').dataset.firstMarker;
-  primeAsset(root + shore.file);
   for (const slot of ['clownfish', firstMarker]) {
     if (!Object.hasOwn(modelFiles, slot)) continue;
     for (const entry of [modelFiles[slot]].flat()) {
@@ -83,7 +85,7 @@ async function start() {
   }
   if (document.body.classList.contains('is-reading')) return read(false);
   if (!beginGraphics(recovering)) return read(true);
-  configureMirror(mirror, import.meta.env.BASE_URL, location.origin);
+  configureMirror(mirror, import.meta.env.BASE_URL, location.origin, document.getElementById('ocean-shore')?.href);
   skip.href = modeUrl(true);
   // 复用静态首页的同机位海景。画布准备好之前就能看到完整的浅滩。
   const picture = reader.querySelector('.reader-home picture').cloneNode(true);

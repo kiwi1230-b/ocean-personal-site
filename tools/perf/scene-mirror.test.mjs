@@ -44,6 +44,26 @@ test('发布前实际检查正式域名跨域响应、内容和状态码', async
   await checkObject(object);
 });
 
+test('广州匿名预载与正式请求模式匹配，未预载或同域资源不会带凭据', async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (target, options) => {
+    calls.push([target, options.credentials, options.referrerPolicy]);
+    return new Response(data);
+  });
+  for (const preload of [url, url + '.old']) {
+    configureMirror(config, root, SITE, preload);
+    assert.equal(await get(origin), 'real model');
+  }
+  const same = { ...config, prefix: SITE + '/' };
+  configureMirror(same, root, SITE, same.prefix + name);
+  assert.equal(await get(origin), 'real model');
+  assert.deepEqual(calls, [
+    [url, 'same-origin', 'no-referrer'],
+    [url, 'omit', 'no-referrer'],
+    [same.prefix + name, 'omit', 'no-referrer'],
+  ]);
+});
+
 test('正式站预取复用广州文件，子路径、重试、非清单请求和本机预览保持原地址', async (t) => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (target, options) => {

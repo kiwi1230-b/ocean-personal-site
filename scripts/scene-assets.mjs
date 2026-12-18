@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { COS, sceneCatalog, SITE, verifiedMirror } from './scene-mirror.mjs';
+import { mirrorName } from '../src/core/asset-request.js';
 
 const MOBILE_SIZE = 1024;
 const MOBILE_QUALITY = 85;
@@ -128,19 +129,38 @@ export function sceneAssetPlugin(verified = {}) {
       base = config.base;
       building = config.command === 'build';
     },
-    transformIndexHtml(html, { bundle }) {
+    async transformIndexHtml(html, { bundle }) {
       // 正式站在解析首段 HTML 时就取三维模块，省去等待入口脚本的一次往返。静态阅读不下载。
       if (!bundle || !html.includes('<!-- scene-modules -->')) return;
       const modules = Object.values(bundle)
         .filter((chunk) => chunk.type === 'chunk' && (chunk.name === 'three' || chunk.name === 'dream-book' || chunk.facadeModuleId?.endsWith('/src/main.js')))
         .map((chunk) => base + chunk.fileName);
+      const { shore } = await get();
+      const sha = mirror?.files[shore.file];
+      const preload = sha ? `
+          if (globalThis.crypto?.subtle?.digest && (!location.hash || location.hash === '#/')
+              && !oceanParams.has('dream') && !oceanParams.has('view')) {
+            try {
+              if (!Number(sessionStorage.getItem('ocean-quality-distance'))
+                  && !history.state?.['ocean-quality-distance'] && !sessionStorage.getItem('ocean-graphics-start')) {
+                const shore = document.createElement('link');
+                shore.id = 'ocean-shore';
+                shore.rel = 'preload';
+                shore.as = 'fetch';
+                shore.crossOrigin = 'anonymous';
+                shore.referrerPolicy = 'no-referrer';
+                shore.href = '${mirror.prefix + mirrorName(shore.file, sha)}';
+                document.head.append(shore);
+              }
+            } catch {}
+          }` : '';
       const connect = mirror ? `
         if (location.origin === '${SITE}') {
           const link = document.createElement('link');
           link.rel = 'preconnect';
           link.crossOrigin = '';
           link.href = '${COS}';
-          document.head.append(link);
+          document.head.append(link);${preload}
         }` : '';
       return html.replace('<!-- scene-modules -->', () => `<script>
       const oceanParams = new URLSearchParams(location.search);

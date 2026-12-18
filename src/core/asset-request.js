@@ -12,12 +12,15 @@ export function mirrorName(path, sha) {
 }
 
 // 只供正式站的三维入口调用。本地开发、预览及其他域名仍然走原路径。
-export function configureMirror(config, base, origin) {
+export function configureMirror(config, base, origin, preload) {
   mirrors.clear();
   resumeAt = 0;
   if (!config || origin !== config.site || !globalThis.crypto?.subtle?.digest) return;
   for (const [path, sha] of Object.entries(config.files)) {
-    mirrors.set(base + path, { url: config.prefix + mirrorName(path, sha), sha });
+    const url = config.prefix + mirrorName(path, sha);
+    // 匿名预载对应 same-origin。只对跨域且匹配的地址沿用它，广州不带 Cookie，Chrome 也不会重复下载。
+    const credentials = url === preload && new URL(url).origin !== origin ? 'same-origin' : 'omit';
+    mirrors.set(base + path, { url, sha, credentials });
   }
 }
 
@@ -48,7 +51,7 @@ async function download(url, retry) {
   if (mirror && Date.now() >= resumeAt) {
     try {
       const bytes = await transfer(mirror.url, false, MIRROR_STALL_MS, {
-        mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+        mode: 'cors', credentials: mirror.credentials, referrerPolicy: 'no-referrer', redirect: 'error',
       });
       // 读完再验，保留逐块计时。慢网持续收到数据时不丢弃已经下载的进度。
       const sum = await crypto.subtle.digest('SHA-256', bytes);

@@ -78,17 +78,21 @@ export function buildZoneLayout(sections) {
   return world;
 }
 
+function zoneIndex(d) {
+  const zs = world.zones;
+  for (let i = zs.length - 1; i > 0; i--) if (d >= zs[i].start) return i;
+  return 0;
+}
+
 /** 距离 d 所在的区域 */
 export function zoneAt(d) {
-  const zs = world.zones;
-  for (let i = zs.length - 1; i >= 0; i--) if (d >= zs[i].start) return zs[i];
-  return zs[0];
+  return world.zones[zoneIndex(d)];
 }
 
 // 两个区域之间的混合权重：在边界 ±BLEND 范围内平滑过渡
 function blendAt(d) {
   const zs = world.zones;
-  let i = zs.indexOf(zoneAt(d));
+  const i = zoneIndex(d);
   const a = zs[i];
   const toNext = a.end - d;
   if (toNext < BLEND && i < zs.length - 1) return { a, b: zs[i + 1], t: 0.5 * (1 - toNext / BLEND) };
@@ -99,6 +103,16 @@ function blendAt(d) {
 
 const lerp = (x, y, t) => x + (y - x) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
+
+// 每条鱼都要避开海床，一次查出当前位置的起伏、礁壁和海底深度。
+export function sampleTerrain(d, x, out) {
+  const { a, b, t } = blendAt(Math.max(0, d));
+  const w = smooth(t);
+  out.dunes = lerp(a.dunes, b.dunes, w);
+  out.wall = x < 0 ? lerp(a.wallL, b.wallL, w) : lerp(a.wallR, b.wallR, w);
+  out.floor = lerp(a.floor, b.floor, w);
+  return out;
+}
 
 /** 取距离 d 处混合后的某个数值字段（如 'light'、'floor'） */
 export function zoneValue(d, key) {

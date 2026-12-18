@@ -5,11 +5,27 @@ import { createOrbit } from '../../src/creatures/fish-knot.js';
 
 // 场景的色调模块在初始化时读取网址参数。
 globalThis.location = new URL('http://localhost/');
-const { buildZoneLayout } = await import('../../src/core/zones.js');
+const { buildZoneLayout, zoneValue } = await import('../../src/core/zones.js');
 const { SURFACE_Y, groundHeight, shared } = await import('../../src/core/env.js');
 const { createCameraRig } = await import('../../src/core/camera-rig.js');
 const { projectLens, lensStrength } = await import('../../src/core/lens.js');
 const { createVortex } = await import('../../src/creatures/vortex.js');
+
+test('鱼群一次采样海床仍与原来的逐字段计算完全一致，包括区域接缝和两侧礁壁', () => {
+  const world = buildZoneLayout(Array.from({ length: 6 }, () => ({})));
+  for (let d = -10; d <= world.length + 30; d += 0.25) {
+    for (const x of [-34, -18, -2, 0, 9, 18, 22]) {
+      const z = -d;
+      const dune = zoneValue(d, 'dunes') * (
+        0.9 * Math.sin(x * 0.13 + z * 0.045) +
+        0.7 * Math.sin(z * 0.11 + 1.3) * Math.cos(x * 0.08) +
+        0.25 * Math.sin(x * 0.5 + z * 0.37)
+      );
+      const wall = Math.pow(Math.max(0, Math.abs(x) - 18), 1.35) * 0.12 * zoneValue(d, x < 0 ? 'wallL' : 'wallR');
+      assert.equal(groundHeight(x, z), dune + wall - zoneValue(d, 'floor'));
+    }
+  }
+});
 
 function setup(tier = 'high') {
   buildZoneLayout(['sandbar', 'meadow', 'garden', 'wall'].map((zone) => ({ zone })));

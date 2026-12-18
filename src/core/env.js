@@ -1,7 +1,7 @@
 // 环境：地形高度、随区域变化的水色/光照，以及所有着色器共享的 uniform
 // 区域的具体参数在 core/zones.js
 import * as THREE from 'three';
-import { world, zoneValue, zoneColor } from './zones.js';
+import { world, zoneValue, zoneColor, sampleTerrain } from './zones.js';
 import { CINE } from './look.js';
 
 export { world };
@@ -27,6 +27,7 @@ export const shared = {
 const { lerp } = THREE.MathUtils;
 const DIVE_LENGTH = 28; // 从水面潜到海底附近需要游的距离
 const _top = new THREE.Color();
+const _terrain = { dunes: 0, wall: 0, floor: 0 };
 /** 下潜进度：0 = 起点（水面下方不远），1 = 已潜到海底附近 */
 export function diveAt(distance) {
   return smoothstep(0, DIVE_LENGTH, distance);
@@ -49,16 +50,15 @@ export function baseHeight(z) {
 
 // 海底地形高度：沙丘起伏 + 两侧礁壁（左右陡峭度可不同）+ 区域下沉
 export function groundHeight(x, z) {
-  const d = -z;
-  const dunes = zoneValue(d, 'dunes');
+  const { dunes, wall, floor } = sampleTerrain(-z, x, _terrain);
   let h = dunes * (
     0.9 * Math.sin(x * 0.13 + z * 0.045) +
     0.7 * Math.sin(z * 0.11 + 1.3) * Math.cos(x * 0.08) +
     0.25 * Math.sin(x * 0.5 + z * 0.37)
   );
   const side = Math.max(0, Math.abs(x) - 18);
-  h += Math.pow(side, 1.35) * 0.12 * zoneValue(d, x < 0 ? 'wallL' : 'wallR');
-  return h + baseHeight(z);
+  if (side > 0) h += Math.pow(side, 1.35) * 0.12 * wall;
+  return h - floor;
 }
 
 export function updateEnvironment(z, scene, lights) {

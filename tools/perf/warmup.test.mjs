@@ -3,6 +3,43 @@ import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderLib, Texture } from 'three';
 import { compileForScene, createModelWarmup } from '../../src/core/model-warmup.js';
 
+test('桌面进场的试绘不占第一帧，每次只准备一种材质，随后归还全部资源', async () => {
+  globalThis.location = new URL('http://localhost/');
+  const { startupMaterials } = await import('../../src/core/startup-materials.js');
+  const scene = new Group();
+  for (const slot of ['branchA', 'vase', 'shrimp', 'grass']) {
+    const node = new Group();
+    node.modelSlot = slot;
+    node.attributes = slot === 'shrimp' ? { aRate: {}, aPhase: {} } : {};
+    node.colors = slot !== 'shrimp';
+    node.opts = { detail: node.colors, patch: (m) => m };
+    scene.add(node);
+  }
+  const warm = startupMaterials(scene);
+  const samples = scene.children.filter((m) => m.isInstancedMesh);
+  assert.equal(samples.length, 3);
+  assert.ok(samples[0].material.defines.OCEAN_DETAIL);
+  assert.ok(samples[1].material.isMeshPhysicalMaterial);
+  assert.ok(samples[2].geometry.attributes.aRate);
+  assert.equal(samples[2].instanceColor, null);
+  let disposed = 0;
+  for (const sample of samples) {
+    assert.ok(sample.position.y < -400 && !sample.castShadow);
+    for (const resource of [sample, sample.geometry, sample.material]) {
+      resource.addEventListener('dispose', () => disposed++);
+    }
+  }
+  samples[0].material.map.addEventListener('dispose', () => disposed++);
+  for (const count of [0, 1, 1, 1, 0]) {
+    warm.step();
+    assert.equal(scene.children.filter((m) => m.isInstancedMesh && m.visible).length, count);
+  }
+  assert.equal(scene.children.length, 4);
+  warm.dispose();
+  assert.equal(disposed, 10);
+  assert.equal(warm.step(), false);
+});
+
 function rendererStub() {
   return {
     info: { programs: [] },

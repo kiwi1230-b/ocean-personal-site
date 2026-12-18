@@ -1,0 +1,60 @@
+// 有些驱动在第一次真正绘制时才生成本机指令。利用进场的几帧，每帧只试绘一种迟到的材质。
+// 复用正式模型的光照、实例颜色和动画补丁，不提前下载远处珊瑚的大贴图。
+import { Color, DataTexture, DoubleSide, InstancedBufferAttribute, InstancedMesh,
+  MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { patchDetail } from './distance-detail.js';
+
+const SLOTS = ['shrimp', 'vase', 'branchA'];
+const SAMPLE_HEIGHT = -10000;
+
+export function startupMaterials(scene) {
+  const map = new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+  map.needsUpdate = true;
+  const samples = [];
+  scene.traverse((inst) => {
+    const slot = inst.modelSlot;
+    if (!SLOTS.includes(slot)) return;
+    const source = slot === 'vase' ? new MeshPhysicalMaterial() : new MeshStandardMaterial();
+    source.side = DoubleSide;
+    source.map = map;
+    if (slot !== 'shrimp') source.normalMap = map;
+    if (slot !== 'vase') source.roughnessMap = source.metalnessMap = map;
+    const material = inst.opts.patch(source, slot + '-0-0', true);
+    const geometry = new PlaneGeometry();
+    const attribute = () => new InstancedBufferAttribute(new Float32Array(1), 1);
+    for (const key of Object.keys(inst.attributes)) geometry.setAttribute(key, attribute());
+    if (inst.opts.detail) {
+      patchDetail(material);
+      geometry.setAttribute('aDistant', geometry.attributes.position);
+      geometry.setAttribute('aDetail', attribute());
+    }
+    const sample = new InstancedMesh(geometry, material, 1);
+    if (inst.colors) sample.setColorAt(0, new Color());
+    // 全部顶点在远裁剪面外，不写入画面、阴影或深度。编译阶段仍能遍历不可见的样本。
+    sample.position.y = SAMPLE_HEIGHT;
+    sample.frustumCulled = sample.visible = false;
+    samples.push(sample);
+  });
+  for (const sample of samples) scene.add(sample);
+  let next = -1; // 第一帧先准备光影和后期，从第二帧起依次试绘。
+  return {
+    step() {
+      if (next > 0) samples[next - 1].removeFromParent();
+      if (next >= samples.length) return false;
+      if (next >= 0) samples[next].visible = true;
+      next++;
+      return true;
+    },
+    dispose() {
+      for (const sample of samples) {
+        sample.removeFromParent();
+        sample.dispose();
+        sample.geometry.dispose();
+        sample.material.dispose();
+      }
+      next = 0;
+      samples.length = 0;
+      map.dispose();
+    },
+  };
+}

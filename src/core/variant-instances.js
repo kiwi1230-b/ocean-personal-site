@@ -317,6 +317,7 @@ export class VariantInstances extends THREE.Group {
  */
 export function variantInstances(slot, cfg) {
   const inst = new VariantInstances(cfg.count, cfg);
+  inst.modelSlot = slot;
   if (!hasModel(slot)) {
     inst.setParts([{ geometry: cfg.geometry(), material: eachMaterial(cfg.material(), (m, i) => cfg.patch(m, `${slot}-code-${i}`, false)) }]);
   }

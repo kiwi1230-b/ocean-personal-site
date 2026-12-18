@@ -101,13 +101,17 @@ export function prepareDetail(geometry, material, settings) {
   if (!collapsed) return null;
   geometry.computeBoundingSphere();
   geometry.setAttribute('aDistant', collapsed.target);
+  patchDetail(material);
+  return { ...settings, full: geometry.index, reduced: collapsed.index };
+}
+
+export function patchDetail(material) {
   const compile = material.onBeforeCompile;
   material.defines = { ...material.defines, OCEAN_DETAIL: 1 };
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
     morph(shader);
   };
-  return { ...settings, full: geometry.index, reduced: collapsed.index };
 }
 
 // 每批只独占进度，顶点缓冲和两份索引在各批之间共享。

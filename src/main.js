@@ -43,6 +43,7 @@ import { loadModels, registerModels } from './core/models.js';
 import { surfaceTextures } from './core/textures.js';
 import modelFiles, { shore } from 'virtual:ocean-assets';
 import { createModelWarmup } from './core/model-warmup.js';
+import { startupMaterials } from './core/startup-materials.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
@@ -277,6 +278,9 @@ const sunTarget = new THREE.Vector3();
 const frozen = quality.debug && params.has('freeze');
 const surface = surfaceTextures(shore, travel.distance);
 const firstView = [...surface.first, ...models.at(travel.distance).map((job) => job.ready)];
+let priming = !frozen && !quality.mobile && quality.tier === 'high' && !travel.distance
+  ? startupMaterials(scene) : null;
+if (priming) models.done.then(priming.dispose);
 // 固定场景的着色器和资源包同时准备，下载结束后不再串行地多等一轮编译。
 const sceneReady = loader.waitFor(firstView, warmup.start(fishSchools.preload), frozen);
 const loading = sceneReady.then((started) => {
@@ -387,6 +391,7 @@ function frame(dt, now = performance.now()) {
   const focus = lookFocus(stations.spotDistance, camera.position.y - baseHeight(travel.z));
   const vortexFocus = panel.isOpen ? 0 : (fishSchools.vortex?.framing(travel.distance) ?? 0);
   postfx?.update(dt, shared.uCine.value, THREE.MathUtils.lerp(focus, 31, vortexFocus), quality.reducedMotion);
+  if (priming && !priming.step()) priming = null;
   if (postfx) postfx.render();
   else {
     renderer.render(scene, camera);

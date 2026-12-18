@@ -17,13 +17,21 @@ const ABSORB = [0.022, 0.006, 0.003]; // 每个世界单位吸收多少红 / 绿
 // 全局设置：由 main.js 根据画质设定
 export const patchSettings = { chroma: true, fastCaustics: false };
 
+// Three 会区分贴图类型、实例颜色和宏定义。这里只区分注入的代码，避免为每条鱼和每种珊瑚重复编译。
+const programIds = new Map();
+function patchProgram(...parts) {
+  const signature = JSON.stringify(parts);
+  if (!programIds.has(signature)) programIds.set(signature, `ocean-${programIds.size}`);
+  return programIds.get(signature);
+}
+
 // 把方向光的阴影值记下来，让焦散在阴影里也变暗
 const SHADOW_LINE = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/;
 
 /**
  * @param {THREE.MeshStandardMaterial} material
  * @param {object} opts
- * @param {string} opts.key              唯一标识（用于着色器缓存）
+ * @param {string} opts.key              材质标识（用于本地试读的发光效果）
  * @param {string} [opts.vertexHead]     顶点着色器头部额外声明
  * @param {string} [opts.vertexTransform] 修改 transformed（局部坐标）的代码
  * @param {string} [opts.fragmentHead]   片元着色器头部额外声明
@@ -106,8 +114,12 @@ ${caustics ? `{
   gl_FragColor.rgb *= exp(-vFogDepth * vec3(${ABSORB.map((v) => v.toFixed(4)).join(', ')}));
 #endif
 #include <fog_fragment>`);
-    if (import.meta.env.DEV) patchSettings.preview?.(shader, key);
+    if (import.meta.env?.DEV) patchSettings.preview?.(shader, key);
   };
-  material.customProgramCacheKey = () => `patched-${key}-${fastCaustics ? 'fast' : Number(chroma)}`;
+  // 长度、自发光等 uniform 仍按材质独立更新。试读补丁在材质创建之后注册，编译时再判断。
+  const program = patchProgram(chroma, fastCaustics, vertexHead, vertexTransform, fragmentHead, fragmentColor, caustics, shade);
+  material.customProgramCacheKey = () => import.meta.env?.DEV && patchSettings.preview
+    ? `${program}-${patchSettings.previewKey?.(key) ?? key}`
+    : program;
   return material;
 }

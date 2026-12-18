@@ -17,9 +17,11 @@ const _size = new THREE.Vector3();
 // 直接在所选实例身上加光，沿用它本来的纹理、摆尾、叶片摆动、雾和深度遮挡。
 export function createDreamLight(texture, quality) {
   const spot = { value: new THREE.Vector4(0, 0, 0, 0) };
+  patchSettings.previewKey = (key) => key.startsWith('plants-') ? 'plant' : key.startsWith('fish-') ? 'fish' : '';
   patchSettings.preview = (shader, key) => {
-    const plant = key.startsWith('plants-');
-    if (!plant && !key.startsWith('fish-')) return;
+    const type = patchSettings.previewKey(key);
+    if (!type) return;
+    const plant = type === 'plant';
     shader.uniforms.uDream = spot;
     // 同一小丛里相邻的叶子也接到一点反光。正负号区分植株和鱼，避免别的鱼经过时被点亮。
     const falloff = plant

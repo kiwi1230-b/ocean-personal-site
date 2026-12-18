@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Mesh, MeshBasicMaterial, Texture } from 'three';
+import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderLib, Texture } from 'three';
 import { compileForScene, createModelWarmup } from '../../src/core/model-warmup.js';
 
 function rendererStub() {
@@ -14,6 +14,38 @@ function rendererStub() {
     initTexture(map) { this.uploads.push(map); },
   };
 }
+
+test('共用程序的两种鱼保留各自的长度与颜色参数，改动动画或光照代码才换程序', async () => {
+  globalThis.location = new URL('http://localhost/');
+  const { patchMaterial, patchSettings } = await import('../../src/core/material-patch.js');
+  const fish = (key, length, opts) => patchMaterial(new MeshStandardMaterial(), {
+    key, selfLit: length / 10, vertexHead: 'uniform float uHalfLen;',
+    uniforms: { uHalfLen: { value: length / 2 } }, ...opts,
+  });
+  const short = fish('fish-a', 1), long = fish('fish-b', 3);
+  const shader = (mat) => {
+    const source = { ...ShaderLib.standard, uniforms: {} };
+    mat.onBeforeCompile(source);
+    return source;
+  };
+  const a = shader(short), b = shader(long);
+  assert.equal(short.customProgramCacheKey(), long.customProgramCacheKey());
+  assert.equal(a.vertexShader, b.vertexShader);
+  assert.equal(a.fragmentShader, b.fragmentShader);
+  assert.equal(a.uniforms.uSelfLit.value, 0.1);
+  assert.equal(b.uniforms.uSelfLit.value, 0.3);
+  assert.equal(a.uniforms.uHalfLen.value, 0.5);
+  assert.equal(b.uniforms.uHalfLen.value, 1.5);
+  for (const opts of [{ vertexTransform: 'transformed.y += 1.0;' }, { fragmentHead: 'uniform float x;' },
+    { fragmentColor: 'diffuseColor.r = 1.0;' }, { caustics: 0 }, { shade: 0.6 }]) {
+    assert.notEqual(short.customProgramCacheKey(), fish('fish-a', 1, opts).customProgramCacheKey());
+  }
+  const previous = patchSettings.fastCaustics;
+  try {
+    patchSettings.fastCaustics = !previous;
+    assert.notEqual(short.customProgramCacheKey(), fish('fish-a', 1).customProgramCacheKey());
+  } finally { patchSettings.fastCaustics = previous; }
+});
 
 test('预热等编译完成才读取参数，立即还原目标，释放的程序和其他任务的程序不受影响', async () => {
   const renderer = rendererStub();

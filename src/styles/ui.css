@@ -271,6 +271,8 @@
 .hero-btn.is-primary { order: -1; padding: 12px 34px; margin-right: 0; border: 0; border-radius: 999px; background: #fff; color: #0b5c93; font-weight: var(--fw-medium); text-shadow: none; }
 .hero-btn.is-primary:hover { background: var(--accent-warm); color: #13304d; transform: translateY(-2px); }
 .hero .hero-actions { gap: 14px; margin-top: clamp(24px, 5svh, 42px); }
+/* 延续加载时的按钮合成层，避免第一次下潜、标题整体淡出时重新栅格化。 */
+.ui > .hero .hero-actions { will-change: opacity; }
 .hero .hero-btn {
   display: inline-flex; gap: 12px; align-items: center; justify-content: center;
   padding: 11px 26px; min-height: 46px; margin: 0; border-radius: 999px;

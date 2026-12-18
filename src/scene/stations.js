@@ -57,6 +57,8 @@ export function haloTexture() {
 
 /** @param onOpen 点击到站标题时调用 onOpen(section) */
 export function createStations(sections, labelLayer, onOpen) {
+  // 和 ui.css 的固定站点卡条件一致，手机不必每帧重算和写入物件的屏幕坐标。
+  const fixedCard = matchMedia('(max-width: 720px), (pointer: coarse)');
   const root = new THREE.Group();
   const _v = new THREE.Vector3();
 
@@ -169,7 +171,7 @@ export function createStations(sections, labelLayer, onOpen) {
         const clickable = visible && here === 1;
         item.label.classList.toggle('is-arrived', clickable);
         if (item.label.inert === clickable) item.label.inert = !clickable;
-        if (!visible) return;
+        if (!visible || fixedCard.matches) return;
         _v.copy(item.group.position);
         _v.y += LABEL_LIFT + Math.sin(t * 1.2 + i) * 0.15;
         projectLens(_v.project(cam), ctx.quality.lens);

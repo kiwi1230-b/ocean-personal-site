@@ -31,7 +31,7 @@ const SPECIES = [
 
 // 鱼尾摆动：越靠近尾部摆幅越大
 const SWIM = /* glsl */ `
-  float bodyT = clamp((uHalfLen - transformed.x) / (uHalfLen * 2.0), 0.0, 1.4);
+  float bodyT = clamp((uHalfLen - transformed.x) / max(uHalfLen * 2.0, 1e-6), 0.0, 1.4);
   float freq = 5.0 * aRate;
   float amp = 0.07 * uHalfLen * 2.0;
   transformed.z += sin(uTime * freq - bodyT * 4.0 + aPhase) * amp * bodyT * bodyT;

@@ -3,18 +3,20 @@ import * as THREE from 'three';
 import { shared, SURFACE_Y, groundHeight, depthFactor } from '../core/env.js';
 import { createRandom } from '../core/random.js';
 import { uploadInstances } from '../core/instance-upload.js';
+import { UNIT_GLSL } from '../core/shader-guards.js';
 
 const material = () => new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: true, // 写入深度，景深才能正确判断气泡远近
   uniforms: { uLight: shared.uLight, uFogColor: shared.uFogColor, uFogDensity: shared.uFogDensity },
   vertexShader: /* glsl */ `
+    ${UNIT_GLSL}
     varying vec3 vN; varying vec3 vV; varying float vDepth;
     void main() {
       mat4 m = modelMatrix * instanceMatrix;
       vec4 wp = m * vec4(position, 1.0);
-      vN = normalize(mat3(m) * normal + 1e-6);
-      vV = normalize(cameraPosition - wp.xyz);
+      vN = oceanUnit(mat3(m) * normal + 1e-6);
+      vV = oceanUnit(cameraPosition - wp.xyz);
       vec4 mv = viewMatrix * wp;
       vDepth = -mv.z;
       gl_Position = projectionMatrix * mv;

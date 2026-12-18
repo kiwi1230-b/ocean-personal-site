@@ -15,7 +15,7 @@ const std = (key, params, selfLit = 0.1, opts = {}) => patchMaterial(new THREE.M
 // 试验画面（core/look.js）里的玻璃质感：正对镜头的地方通透，斜着看的边缘厚实、泛白
 const GLASS_LOOK = !LOOK_ON ? '' : /* glsl */ `
 {
-  float edge = pow(clamp(1.0 - abs(dot(normalize(vCWorldNormal), normalize(cameraPosition - vCWorldPos))), 0.0, 1.0), 2.2); // clamp 防止 pow 负数得到 NaN
+  float edge = pow(clamp(1.0 - abs(dot(oceanUnit(vCWorldNormal), oceanUnit(cameraPosition - vCWorldPos))), 0.0, 1.0), 2.2);
   diffuseColor.a = mix(0.3, 0.92, edge);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 1.0, 0.97), edge * 0.55);
 }`;
@@ -78,7 +78,7 @@ function clam() {
   const g = new THREE.Group();
   const shellMat = patchMaterial(
     new THREE.MeshStandardMaterial({ color: '#c7a4e8', roughness: 0.5, side: THREE.DoubleSide, emissive: '#f0d8ff', emissiveIntensity: 0 }),
-    { key: 'clam', selfLit: 0.12, vertexHead: 'varying vec3 vObj;', vertexTransform: 'vObj = position;', fragmentHead: 'varying vec3 vObj;', fragmentColor: 'diffuseColor.rgb *= 0.75 + 0.25 * sin(atan(vObj.z, vObj.x) * 18.0);' },
+    { key: 'clam', selfLit: 0.12, vertexHead: 'varying vec3 vObj;', vertexTransform: 'vObj = position;', fragmentHead: 'varying vec3 vObj;', fragmentColor: 'diffuseColor.rgb *= 0.75 + 0.25 * sin(oceanAngle(vObj.xz) * 18.0);' },
   );
   const half = (flip) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);

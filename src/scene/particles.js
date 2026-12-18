@@ -44,7 +44,7 @@ export function createParticles(quality) {
       uniform float uLight;
       varying float vAlpha;
       void main() {
-        float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5));
+        float a = smoothstep(-0.5, -0.1, -length(gl_PointCoord - 0.5));
         gl_FragColor = vec4(vec3(0.9, 1.0, 0.95) * (0.35 + 0.65 * uLight), a * vAlpha * 0.6);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

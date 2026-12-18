@@ -13,8 +13,8 @@ import { patchMaterial } from '../core/material-patch.js';
  */
 export function addFinFlap(object, { axis, body, amount, flap, key }) {
   const code = /* glsl */ `
-    float side = (position.${axis} - uFinCenter) / uFinHalf;
-    float reach = max(0.0, abs(side) - ${body.toFixed(2)}) / ${(1 - body).toFixed(2)};
+    float side = (position.${axis} - uFinCenter) / max(uFinHalf, 1e-6);
+    float reach = max(0.0, abs(side) - ${body.toFixed(2)}) / ${Math.max(0.01, 1 - body).toFixed(2)};
     transformed.y += sin(uFlap - reach * 0.8) * reach * reach * uFinHalf * ${amount.toFixed(2)};
   `;
   object.traverse((mesh) => {

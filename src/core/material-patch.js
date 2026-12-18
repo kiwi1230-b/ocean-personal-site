@@ -1,6 +1,7 @@
 // 给 Three.js 标准材质注入：顶点动画（鱼尾、海草）、海底焦散光斑（受阴影遮挡）、表面细节、自发光保色
 import * as THREE from 'three';
 import { shared } from './env.js';
+import { ANGLE_GLSL, UNIT_GLSL } from './shader-guards.js';
 import { CAUSTICS_GLSL, CAUSTICS_WAVE_GLSL, CAUSTICS_FAST_GLSL, NOISE_GLSL } from '../scene/caustics.js';
 import { LOOK_ON, POOL_GLSL, poolApplyGlsl, causticLookGlsl } from './look.js';
 
@@ -27,6 +28,16 @@ function patchProgram(...parts) {
 
 // 把方向光的阴影值记下来，让焦散在阴影里也变暗
 const SHADOW_LINE = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/;
+
+// 海草的空位和正好淡出的鱼会缩放到零。只让法线计算避开零除，顶点位置仍按原矩阵折叠。
+const INSTANCE_NORMAL = THREE.ShaderChunk.defaultnormal_vertex.replace(
+  /transformedNormal \/= (vec3\( dot\( im[^;]+);/, 'transformedNormal /= max($1, vec3(1e-20));',
+);
+const NORMAL = THREE.ShaderChunk.normal_vertex.replaceAll('normalize(', 'oceanUnit(');
+// 正交太阳投影只有第零层。通过视锥边界的片元不能在条件分支里隐式求纹理导数。
+const PCF = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /texture\( shadowMap, (vec3\( shadowCoord\.xy [^\n]*?shadowCoord\.z \)) \)/g, 'textureLod( shadowMap, $1, 0.0 )',
+);
 
 /**
  * @param {THREE.MeshStandardMaterial} material
@@ -60,10 +71,13 @@ export function patchMaterial(material, opts) {
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
+${UNIT_GLSL}
 uniform float uTime;
 varying vec3 vCWorldPos;
 varying vec3 vCWorldNormal;
 ${vertexHead}`)
+      .replace('#include <defaultnormal_vertex>', INSTANCE_NORMAL)
+      .replace('#include <normal_vertex>', NORMAL)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 ${vertexTransform}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -73,7 +87,7 @@ ${vertexTransform}`)
     cm = modelMatrix * instanceMatrix;
   #endif
   vCWorldPos = (cm * vec4(transformed, 1.0)).xyz;
-  vCWorldNormal = normalize(mat3(cm) * objectNormal);
+  vCWorldNormal = oceanUnit(mat3(cm) * objectNormal);
 }`);
 
     const lightsBegin = THREE.ShaderChunk.lights_fragment_begin.replace(
@@ -82,7 +96,10 @@ ${vertexTransform}`)
     );
 
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <shadowmap_pars_fragment>', PCF)
       .replace('#include <common>', `#include <common>
+${UNIT_GLSL}
+${ANGLE_GLSL}
 uniform float uTime;
 uniform float uLight;
 uniform float uCaustic;

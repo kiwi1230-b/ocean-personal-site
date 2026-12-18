@@ -47,11 +47,11 @@ const DofShader = {
     ${SANITIZE_GLSL}
     float linDepth(vec2 uv) {
       float z = textureLod(tDepth, uv, 0.0).x * 2.0 - 1.0;
-      return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+      return (2.0 * uNear * uFar) / max(uFar + uNear - z * (uFar - uNear), 1e-6);
     }
     float coc(float z) {
-      float far = clamp((z - uFocus) / uRange, 0.0, 1.0);
-      float near = clamp((uFocus * 0.3 - z) / (uFocus * 0.3), 0.0, 1.0) * 0.7;
+      float far = clamp((z - uFocus) / max(uRange, 1e-6), 0.0, 1.0);
+      float near = clamp((uFocus * 0.3 - z) / max(uFocus * 0.3, 1e-6), 0.0, 1.0) * 0.7;
       return max(far, near);
     }
     void main() {
@@ -73,7 +73,7 @@ const DofShader = {
         #endif
         float a = tap * 2.39996 + rot;
         float rr = sqrt((tap + 0.5) / float(DOF_TAPS));
-        vec2 uv = vUv + vec2(cos(a), sin(a)) * rr * r / uResolution;
+        vec2 uv = vUv + vec2(cos(a), sin(a)) * rr * r / max(uResolution, vec2(1.0));
         float w = max(0.15, coc(linDepth(uv)));
         col += textureLod(tDiffuse, uv, 0.0) * w;
         total += w;
@@ -201,7 +201,7 @@ const DIRECT_OUTPUT = /* glsl */ `
   #include <colorspace_fragment>
   {
     vec3 c = gl_FragColor.rgb;
-    vec2 vUv = gl_FragCoord.xy / uDirectSize;
+    vec2 vUv = gl_FragCoord.xy / max(uDirectSize, vec2(1.0));
     float uSaturation = mix(${GRADE.saturation}, ${CINE.saturation}, uDirectCine);
     float uContrast = mix(${GRADE.contrast}, ${CINE.contrast}, uDirectCine);
     float uVignette = mix(${GRADE.vignette}, ${CINE.vignette}, uDirectCine);
@@ -297,6 +297,12 @@ export function createPostFX(renderer, scene, camera, quality, dust) {
   const first = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
   // 高档色散要在已映射到 sRGB 的邻近像素间插值，换成先插值再映射会改变轮廓颜色。
   const output = quality.tier === 'high' && LOOK_ON ? new OutputPass() : null;
+  // OutputPass 使用 RawShaderMaterial，Three 不会像其他材质一样补全精度声明。
+  if (output) {
+    const precision = 'precision highp int;\nprecision highp sampler2D;\n';
+    output.material.vertexShader = precision + output.material.vertexShader;
+    output.material.fragmentShader = precision + output.material.fragmentShader;
+  }
   const second = output || quality.ao ? first.clone() : null;
 
   let dof = null;

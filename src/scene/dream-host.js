@@ -47,7 +47,7 @@ export function createDreamLight(texture, quality) {
     shader.fragmentShader = 'varying float vDream;\n' + shader.fragmentShader.replace(
       '#include <opaque_fragment>', `
       if (vDream > 0.) {
-        vec3 viewDir = normalize(vViewPosition);
+        vec3 viewDir = oceanUnit(vViewPosition);
         float rim = 1. - clamp(abs(dot(normal, viewDir)), 0., 1.);
         float shine = vDream * (${detail});
         vec3 headroom = 1. - 0.65 * clamp(outgoingLight, 0., 1.);

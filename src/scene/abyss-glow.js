@@ -22,7 +22,8 @@ const PLANKTON_BOX = 40; // 浮游生物在镜头周围多大的范围内循环
 const COLORS = ['#5ff6ff', '#4d8bff', '#b06bff', '#6bffb8', '#ff6bd5'];
 
 // 深度系数：阳光越弱越亮（浅海里完全不可见）
-const DEEP_GLSL = 'float deep = smoothstep(0.45, 0.1, uLight);';
+// 同时取反两个边界和自变量，保持原曲线且满足 GLSL 对边界严格递增的要求。
+const DEEP_GLSL = 'float deep = smoothstep(-0.45, -0.1, -uLight);';
 
 // 发光海笔：细茎从底部到顶部逐渐变亮，顶端是一颗发光圆头
 function penGeometry() {
@@ -151,7 +152,7 @@ function createPlankton(quality, rand) {
     fragmentShader: /* glsl */ `
       varying vec3 vColor; varying float vAlpha;
       void main() {
-        float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
+        float a = smoothstep(-0.5, 0.0, -length(gl_PointCoord - 0.5));
         gl_FragColor = vec4(vColor * a * vAlpha * 1.4, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

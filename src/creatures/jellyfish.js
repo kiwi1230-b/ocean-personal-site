@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { shared, groundHeight, depthFactor } from '../core/env.js';
 import { world, randomZ } from '../core/zones.js';
 import { driftAway } from '../core/pointer.js';
+import { ANGLE_GLSL, UNIT_GLSL } from '../core/shader-guards.js';
 
 const FLEE_RADIUS = 1.5; // 鼠标离多近时水母会漂开（按水母大小缩放）
 const MIN_CLEARANCE = 3.5; // 漂开时伞盖离海底的最小高度（触须约 3 长，按水母大小缩放）
@@ -17,22 +18,24 @@ const bellMaterial = (color) => new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: { uColor: { value: new THREE.Color(color) }, uGlow: { value: 0 }, uLight: shared.uLight, uFogColor: shared.uFogColor, uFogDensity: shared.uFogDensity },
   vertexShader: /* glsl */ `
+    ${UNIT_GLSL}
     varying vec3 vN; varying vec3 vV; varying float vDepth; varying float vY;
     void main() {
       vec4 wp = modelMatrix * vec4(position, 1.0);
-      vN = normalize(mat3(modelMatrix) * normal);
-      vV = normalize(cameraPosition - wp.xyz);
+      vN = oceanUnit(mat3(modelMatrix) * normal);
+      vV = oceanUnit(cameraPosition - wp.xyz);
       vY = position.y;
       vec4 mv = viewMatrix * wp;
       vDepth = -mv.z;
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: /* glsl */ `
+    ${ANGLE_GLSL}
     uniform vec3 uColor; uniform float uGlow; uniform float uLight; uniform float uFogDensity;
     varying vec3 vN; varying vec3 vV; varying float vDepth; varying float vY;
     void main() {
       float rim = pow(clamp(1.0 - abs(dot(vN, vV)), 0.0, 1.0), 2.0);
-      float veins = 0.5 + 0.5 * sin(atan(vN.z, vN.x) * 16.0);
+      float veins = 0.5 + 0.5 * sin(oceanAngle(vN.xz) * 16.0);
       float a = (0.12 + rim * 0.7 + veins * 0.08) * (0.5 + uGlow * 1.5);
       float fd = vDepth * uFogDensity * 0.8;
       float fog = exp(-fd * fd); // 用平方代替 pow，避免负数底产生 NaN

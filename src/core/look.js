@@ -135,7 +135,7 @@ if (uCine > 0.001) {
     float dot_ = 1.0 - smoothstep(0.1, 0.26, length(fract(gp * 0.5) - (0.25 + 0.5 * h.xy))); // 每格一个随机位置的小圆点
     float speck = step(0.9, h.z) * dot_; // 一成的格子里是深色砂砾
     // 反光点：极少数格子，随视线方向明灭（镜头一动就闪）
-    vec3 vdir = normalize(cameraPosition - wp);
+    vec3 vdir = oceanUnit(cameraPosition - wp);
     float glint = step(h.z, 0.035) * dot_ * pow(max(0.0, sin(dot(vdir.xz, vec2(41.0, 57.0)) + h.x * 31.0)), 5.0);
     float k = uCine * aa;
     diffuseColor.rgb *= 1.0 + k * (grain * ${f(CINE.sandGrain)} - speck * ${f(CINE.sandSpecks)});

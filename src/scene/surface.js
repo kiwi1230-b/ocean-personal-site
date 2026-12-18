@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { shared, SURFACE_Y, OPAQUE_ORDER } from '../core/env.js';
 import { CAUSTICS_GLSL, CAUSTICS_FAST_GLSL } from './caustics.js';
+import { UNIT_GLSL } from '../core/shader-guards.js';
 
 const SUN_DIR = new THREE.Vector3(0.25, 1, -0.35).normalize();
 
@@ -23,10 +24,11 @@ export function createWaterVolume(quality) {
         uBottom: { value: new THREE.Color('#032d5c') },
       },
       vertexShader: /* glsl */ `
+        ${UNIT_GLSL}
         varying vec3 vDir;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
-          vDir = normalize(wp.xyz - cameraPosition);
+          vDir = oceanUnit(wp.xyz - cameraPosition);
           gl_Position = projectionMatrix * viewMatrix * wp;
           ${fillBackgroundLast ? 'gl_Position.z = gl_Position.w;' : ''}
         }`,
@@ -36,7 +38,7 @@ export function createWaterVolume(quality) {
         void main() {
           float y = vDir.y;
           vec3 c = mix(uFogColor, uTop, smoothstep(0.05, 0.95, y) * uLight);
-          c = mix(c, uBottom * (0.3 + 0.7 * uLight), smoothstep(0.0, -0.8, y) * 0.7);
+          c = mix(c, uBottom * (0.3 + 0.7 * uLight), smoothstep(0.0, 0.8, -y) * 0.7);
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -75,6 +77,7 @@ export function createWaterVolume(quality) {
         ${quality.tier === 'high' ? CAUSTICS_GLSL : CAUSTICS_FAST_GLSL}
         void main() {
           vec3 toFrag = vWorld - cameraPosition;
+          if (dot(toFrag, toFrag) < 1e-20) toFrag = vec3(0.0, 1e-6, 0.0);
           float dist = length(toFrag);
           vec3 dir = toFrag / dist;
           // 先把坐标揉皱再取波纹，避免出现笔直的多边形折线

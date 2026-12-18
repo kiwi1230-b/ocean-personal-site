@@ -18,7 +18,7 @@ export function createDirectLens(renderer, strength, dust) {
       void main() {
         if (lensOffset(vUv) == 0.0) discard;
         vec2 uv = lensUV(vUv);
-        vec4 c = texture2D(tScreen, uv);
+        vec4 c = textureLod(tScreen, uv, 0.0);
         gl_FragColor = vec4(lensScatter(c.rgb, vUv), c.a);
       }`,
   }));

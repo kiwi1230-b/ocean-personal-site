@@ -71,7 +71,7 @@ export const LENS_GLSL = /* glsl */ `
     #ifdef LENS_DUST
       float side = smoothstep(${CENTER}, 0.57, abs(uv.x * 2.0 - 1.0));
       if (side > 0.0 && uDustSun.z > 0.0) {
-        float dust = texture2D(uDustMap, (uv - 0.5) * uDustScale + 0.5).r;
+        float dust = textureLod(uDustMap, (uv - 0.5) * uDustScale + 0.5, 0.0).r;
         // 迎光侧的浮尘泛起柔光，暗处和镜片中央仍保留原来的颜色与清晰度。
         vec2 delta = uv - 0.5 - uDustSun.xy * vec2(0.86, 0.43);
         float beam = 1.0 - 0.77 * smoothstep(0.0, 0.9, length(delta));

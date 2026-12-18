@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3, Ray, PerspectiveCamera } from 'three';
+import { Vector3, Ray, PerspectiveCamera, InstancedBufferAttribute } from 'three';
 import { createOrbit } from '../../src/creatures/fish-knot.js';
 
 // 场景的色调模块在初始化时读取网址参数。
@@ -39,7 +39,10 @@ function setup(tier = 'high') {
   const scales = [], colors = [];
   const school = {
     scale: new Float32Array(pos.length).fill(1),
-    small: { count: 0, instanceMatrix: {}, setMatrixAt(i, m) { extra[i].setFromMatrixPosition(m); } },
+    small: {
+      count: 0, instanceMatrix: new InstancedBufferAttribute(new Float32Array(extra.length * 16), 16),
+      setMatrixAt(i, m) { extra[i].setFromMatrixPosition(m); },
+    },
     mesh: { setColorAt(i, c) { colors[i] = c.clone(); }, setMatrixAt(i, m) {
       pos[i].setFromMatrixPosition(m);
       scales[i] = Math.hypot(...m.elements.slice(0, 3));
@@ -62,11 +65,13 @@ test('三叶结跟随珊瑚花园，进场切换两种蓝色、出场还原，�
     assert.equal(vortex.normalScale(-vortex.view), 0);
     assert.equal(vortex.normalScale(vortex.base.z - 29), 1);
     assert.equal(small.count, vortex.smallCount);
+    small.instanceMatrix.clearUpdateRanges();
     assert.equal(scales.filter((s) => s > 0).length, vortex.count);
     ctx.quality.density = 0.6;
     step(2, 1 / 20);
     assert.equal(scales.filter((s) => s > 0).length, Math.round(vortex.count * 0.6));
     assert.equal(small.count, Math.round(vortex.smallCount * 0.6));
+    assert.deepEqual(small.instanceMatrix.updateRanges, [{ start: 0, count: small.count * 16 }]);
     assert.ok(colors.every((c) => c.b > c.g && c.g > c.r));
     assert.notEqual(colors[0].b, colors[1].b);
     ctx.camera.position.z = 0;

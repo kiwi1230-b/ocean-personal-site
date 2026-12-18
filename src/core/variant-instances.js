@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { onModelReady, variantCount, modelGeometry, eachMaterial } from './models.js';
 import { detailGeometry, detailProgress, prepareDetail, setupShadowMesh, staticBounds } from './distance-detail.js';
 import { OPAQUE_ORDER } from './env.js';
+import { InstanceChanges } from './instance-upload.js';
 
 const CHUNK_DEPTH = 32; // 每块沿路线的长度（米）
 // 指数雾中，剩余颜色占比 exp(-3²) 约万分之一。按区域雾浓度换算距离，水面附近比深海看得更远。
@@ -97,11 +98,14 @@ export class VariantInstances extends THREE.Group {
         const attr = new THREE.InstancedBufferAttribute(new Float32Array(count * size), size);
         if (this.opts.dynamic) attr.setUsage(THREE.DynamicDrawUsage);
         mesh.geometry.setAttribute(name, attr);
-        return { array, size, attr };
+        return { array, size, attr, changes: new InstanceChanges(attr) };
       });
       this.add(mesh);
       return {
-        mesh, local, ownGeometry, changed: false, morphed: false,
+        mesh, local, ownGeometry,
+        matrixChanges: new InstanceChanges(mesh.instanceMatrix),
+        colorChanges: mesh.instanceColor && new InstanceChanges(mesh.instanceColor),
+        detailChanges: p.detail && new InstanceChanges(geometry.attributes.aDetail),
         transforms: mesh.instanceMatrix.array, tints: mesh.instanceColor?.array,
         weights: geometry.attributes.aDetail?.array,
       };
@@ -247,22 +251,32 @@ export class VariantInstances extends THREE.Group {
       // 渐变值和变换矩阵分别更新。停在原地时不会重复上传整片静态植被。
       if (weights[j] !== Math.fround(weight)) {
         weights[j] = weight;
-        batch.morphed = true;
+        batch.detailChanges.touch(j);
       }
       if (!this.opts.dynamic && mesh.sourceIds[j] === i) return;
       mesh.sourceIds[j] = i;
     }
-    batch.changed = true;
+    batch.matrixChanges.touch(j);
     for (let k = 0; k < 16; k++) transforms[j * 16 + k] = this.matrices[i * 16 + k];
     if (tints) {
-      tints[j * 3] = this.colors[i * 3];
-      tints[j * 3 + 1] = this.colors[i * 3 + 1];
-      tints[j * 3 + 2] = this.colors[i * 3 + 2];
+      // 三叶结进出时原编号不变但颜色会变，直接比较三个分量。
+      const src = i * 3, dst = j * 3, rgb = this.colors;
+      if (tints[dst] !== rgb[src] || tints[dst + 1] !== rgb[src + 1] || tints[dst + 2] !== rgb[src + 2]) {
+        tints[dst] = rgb[src];
+        tints[dst + 1] = rgb[src + 1];
+        tints[dst + 2] = rgb[src + 2];
+        batch.colorChanges.touch(j);
+      }
     }
     if (!local.length) return;
     // aPhase、aRate 跟随鱼的原始编号，压实或进出远景后仍是各自的摆尾节奏。
-    for (const { array, size, attr } of local) {
-      for (let c = 0; c < size; c++) attr.array[j * size + c] = array[i * size + c];
+    for (const { array, size, attr, changes } of local) {
+      for (let c = 0; c < size; c++) {
+        const k = j * size + c, value = array[i * size + c];
+        if (attr.array[k] === value) continue;
+        attr.array[k] = value;
+        changes.touch(j);
+      }
     }
   }
 
@@ -270,15 +284,10 @@ export class VariantInstances extends THREE.Group {
     const { mesh, local } = batch;
     mesh.visible = mesh.count > 0;
     if (!mesh.visible) return;
-    if (batch.morphed) {
-      mesh.geometry.attributes.aDetail.needsUpdate = true;
-      batch.morphed = false;
-    }
-    if (!batch.changed) return;
-    batch.changed = false;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    for (const { attr } of local) attr.needsUpdate = true;
+    batch.detailChanges?.upload();
+    batch.matrixChanges.upload();
+    batch.colorChanges?.upload();
+    for (const { changes } of local) changes.upload();
   }
 
   /** 实例 i 是否被缩放为 0（矩阵左上 3×3 全为 0，见 hideInstance） */

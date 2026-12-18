@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { world, baseHeight, smoothstep, SURFACE_Y } from '../core/env.js';
 import { createRandom } from '../core/random.js';
+import { uploadInstances } from '../core/instance-upload.js';
 import { readingFish } from '../core/pointer.js';
 import { createOrbit, SPAN } from './fish-knot.js';
 
@@ -147,7 +148,7 @@ export function createVortex(quality, available) {
         const mesh = small ? school.small : school.mesh;
         mesh.setMatrixAt(small ? i - count : i, _matrix.compose(f.pos, f.rotation, _size.setScalar(scale)));
       }
-      school.small.instanceMatrix.needsUpdate = true;
+      uploadInstances(school.small.instanceMatrix, 0, extra);
       previousCount = extra;
       pulse = Math.max(0, pulse - dt);
     },

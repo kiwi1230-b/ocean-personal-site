@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxGeometry, Color, DirectionalLight, Matrix4, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SphereGeometry } from 'three';
+import { BoxGeometry, Color, DirectionalLight, InstancedBufferAttribute, Matrix4, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SphereGeometry } from 'three';
+import { InstanceChanges, uploadInstances } from '../../src/core/instance-upload.js';
 
 globalThis.location = new URL('http://localhost/');
 globalThis.innerHeight = 900;
@@ -241,6 +242,60 @@ test('鱼群位于镜头外时不提交颜色绘制，返回视野后仍用原�
     assert.equal(near.sourceIds[near.count - 1], 1);
     assert.equal(near.geometry.attributes.aPhase.getX(near.count - 1), 0.5);
   }
+});
+
+test('同一属性合并未绘制的多帧改动，显卡消费后从新范围开始', () => {
+  const attr = new InstancedBufferAttribute(new Float32Array(32 * 16), 16);
+  const changes = new InstanceChanges(attr);
+  changes.touch(9);
+  changes.touch(12);
+  changes.upload();
+  assert.deepEqual(attr.updateRanges, [{ start: 9 * 16, count: 4 * 16 }]);
+  // 上一帧被裁掉，新的请求不应覆盖尚未提交的末尾。
+  changes.touch(7);
+  changes.upload();
+  assert.deepEqual(attr.updateRanges, [{ start: 7 * 16, count: 6 * 16 }]);
+  attr.clearUpdateRanges();
+  changes.upload();
+  uploadInstances(attr, 0, 0);
+  assert.equal(attr.version, 2);
+  changes.touch(3);
+  changes.upload();
+  assert.deepEqual(attr.updateRanges, [{ start: 48, count: 16 }]);
+});
+
+test('鱼只移动时保持摆尾和颜色缓冲，原地换色、进出视野时只提交改变的槽位', () => {
+  const geometry = new SphereGeometry(0.35, 40, 28);
+  const material = new MeshStandardMaterial();
+  const detail = prepareDetail(geometry, material, fishDetail('blueTang'));
+  const fish = new VariantInstances(4, { dynamic: true });
+  fish.setAttribute('aPhase', new Float32Array([0.25, 0.5, 0.75, 1]));
+  for (let i = 0; i < 4; i++) {
+    fish.setMatrixAt(i, new Matrix4().makeTranslation(i === 3 ? 100 : i, 0, -18));
+    fish.setColorAt(i, new Color(1, 0, 0));
+  }
+  fish.setParts([{ geometry, material, detail }]);
+  fish.sync(false, main);
+  const mesh = fish.parts[0];
+  const phase = mesh.geometry.attributes.aPhase;
+  const { instanceMatrix: matrix, instanceColor: color } = mesh;
+  const consumed = () => [matrix, color, phase].forEach(a => a.clearUpdateRanges());
+  assert.equal(mesh.count, 3);
+  assert.deepEqual(matrix.updateRanges, [{ start: 0, count: 48 }]);
+  consumed();
+  fish.setMatrixAt(1, new Matrix4().makeTranslation(1, 0, -19));
+  fish.sync(false, main);
+  assert.deepEqual(phase.updateRanges, []);
+  assert.deepEqual(color.updateRanges, []);
+  fish.setColorAt(1, new Color(0, 0, 1));
+  fish.sync(false, main);
+  assert.deepEqual(color.updateRanges, [{ start: 3, count: 3 }]);
+  consumed();
+  fish.setMatrixAt(0, new Matrix4().makeTranslation(100, 0, -18));
+  fish.sync(false, main);
+  assert.deepEqual(phase.updateRanges, [{ start: 0, count: 2 }]);
+  assert.equal(phase.getX(0), 0.5);
+  assert.equal(color.getZ(0), 1);
 });
 
 test('一片海草整片进入远景、被视野裁切、重新出现时保持位置、颜色和数量', () => {

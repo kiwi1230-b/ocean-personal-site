@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { shared, SURFACE_Y, groundHeight, depthFactor } from '../core/env.js';
 import { createRandom } from '../core/random.js';
+import { uploadInstances } from '../core/instance-upload.js';
 
 const material = () => new THREE.ShaderMaterial({
   transparent: true,
@@ -131,7 +132,7 @@ export function createBubbles(quality) {
       }
       bubbles.length = n;
       mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = true;
+      uploadInstances(mesh.instanceMatrix, 0, n);
     },
   };
 }

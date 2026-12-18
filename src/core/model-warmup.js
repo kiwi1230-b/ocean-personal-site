@@ -2,18 +2,18 @@
 import { Box2, Group, Texture, Vector2 } from 'three';
 
 const UPLOADS_PER_FRAME = 1;
-const STARTUP_UPLOADS = 4;
-const STARTUP_BUDGET_MS = 9;
-const STREAM_PIXELS = 1024 * 1024; // 游动时大图分成约一百万像素的小段
+const STARTUP_UPLOADS = 2;
+const STARTUP_BUDGET_MS = 6;
+const STREAM_PIXELS = 1024 * 1024; // 每段最多约一百万像素，进场时也不整张提交 2K 大图。
 const STREAM_JOBS = 2; // 海景可见后，限制同时编译和上传的模型种类
 
-// 迟到的 2K 位图分行上传。用原来的 ImageBitmap 做来源，不重采样，也不复制一张 CPU 像素表。
+// 2K 位图分行上传。用原来的 ImageBitmap 做来源，不重采样，也不复制一张 CPU 像素表。
 function textureUpload(renderer, texture) {
   let source, rows, y = 0;
-  return (starting) => {
+  return () => {
     const image = texture.image;
     if (!source) {
-      if (starting || typeof ImageBitmap === 'undefined' || !(image instanceof ImageBitmap)
+      if (typeof ImageBitmap === 'undefined' || !(image instanceof ImageBitmap)
         || image.width * image.height <= STREAM_PIXELS || texture.flipY || texture.mipmaps.length
         || Math.max(image.width, image.height) > renderer.capabilities.maxTextureSize) {
         renderer.initTexture(texture);
@@ -86,10 +86,10 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
       let left = textures.size;
       for (const texture of textures) {
         const upload = textureUpload(renderer, texture);
-        uploads.push((starting) => {
+        uploads.push(() => {
           if (!uploaded.has(texture)) {
             try {
-              if (!upload(starting)) return false;
+              if (!upload()) return false;
               uploaded.add(texture);
             } catch (err) { reject(err); return true; }
           }
@@ -134,7 +134,7 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
       // 还没开始绘制海景时利用空隙多传几张。游动时每帧只传一张小图或一段大图。
       const limit = starting ? STARTUP_UPLOADS : UPLOADS_PER_FRAME;
       for (let i = 0; i < limit && uploads.length; i++) {
-        if (uploads[0](starting)) uploads.shift();
+        if (uploads[0]()) uploads.shift();
         if (starting && performance.now() >= deadline) break;
       }
       if (compilingScene || !ready.length) return false;

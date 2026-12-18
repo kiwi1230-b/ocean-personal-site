@@ -124,47 +124,50 @@ test('同一贴图只预热一次，游动中每帧只传一张，全部就绪�
   assert.equal(swaps, 1);
 });
 
-test('游动时按行上传迟到的大贴图，传完最后一段才生成缩小层级和替换模型', async (t) => {
-  const renderer = rendererStub();
-  renderer.capabilities = { maxTextureSize: 4096 };
-  const original = globalThis.ImageBitmap;
-  globalThis.ImageBitmap = class { width = 2048; height = 1153; };
-  t.after(() => {
-    if (original) globalThis.ImageBitmap = original;
-    else delete globalThis.ImageBitmap;
+for (const starting of [true, false]) {
+  test(`${starting ? '入场' : '游动'}时分段上传大贴图，传完最后一段才生成缩小层级和替换模型`, async (t) => {
+    t.mock.method(performance, 'now', () => 0);
+    const renderer = rendererStub();
+    renderer.capabilities = { maxTextureSize: 4096 };
+    const original = globalThis.ImageBitmap;
+    globalThis.ImageBitmap = class { width = 2048; height = 1153; };
+    t.after(() => {
+      if (original) globalThis.ImageBitmap = original;
+      else delete globalThis.ImageBitmap;
+    });
+    const map = new Texture(new ImageBitmap());
+    map.flipY = false;
+    const queue = createModelWarmup(renderer, new Group(), {}, null);
+    const stage = new Mesh(undefined, new MeshBasicMaterial({ map }));
+    const strips = [];
+    renderer.initTexture = (tex) => {
+      assert.equal(tex.source.dataReady, false);
+      renderer.uploads.push(tex);
+    };
+    renderer.copyTextureToTexture = (input, output, box, position) => {
+      assert.equal(input.image, map.image);
+      assert.equal(output, map);
+      assert.deepEqual(box.min, position);
+      assert.equal(box.max.x, map.image.width);
+      strips.push([box.min.y, box.max.y, output.mipmapsAutoUpdate]);
+    };
+    let visible = false;
+    const done = queue.enqueue(() => [{ object: stage, swap() { visible = true; } }]);
+    for (const count of starting ? [2, 3] : [1, 2, 3]) {
+      assert.equal(queue.tick(starting), false);
+      assert.equal(strips.length, count);
+      assert.equal(map.source.dataReady, true);
+      assert.equal(map.mipmapsAutoUpdate, true);
+      assert.equal(visible, false);
+      await new Promise(setImmediate);
+    }
+    assert.deepEqual(strips, [[0, 512, false], [512, 1024, false], [1024, 1153, true]]);
+    assert.deepEqual(renderer.uploads, [map]);
+    assert.equal(queue.tick(starting), true);
+    await done;
+    assert.equal(visible, true);
   });
-  const map = new Texture(new ImageBitmap());
-  map.flipY = false;
-  const queue = createModelWarmup(renderer, new Group(), {}, null);
-  const stage = new Mesh(undefined, new MeshBasicMaterial({ map }));
-  const strips = [];
-  renderer.initTexture = (tex) => {
-    assert.equal(tex.source.dataReady, false);
-    renderer.uploads.push(tex);
-  };
-  renderer.copyTextureToTexture = (input, output, box, position) => {
-    assert.equal(input.image, map.image);
-    assert.equal(output, map);
-    assert.deepEqual(box.min, position);
-    assert.equal(box.max.x, map.image.width);
-    strips.push([box.min.y, box.max.y, output.mipmapsAutoUpdate]);
-  };
-  let visible = false;
-  const done = queue.enqueue(() => [{ object: stage, swap() { visible = true; } }]);
-  for (let i = 1; i <= 3; i++) {
-    assert.equal(queue.tick(), false);
-    assert.equal(strips.length, i);
-    assert.equal(map.source.dataReady, true);
-    assert.equal(map.mipmapsAutoUpdate, true);
-    assert.equal(visible, false);
-    await new Promise(setImmediate);
-  }
-  assert.deepEqual(strips, [[0, 512, false], [512, 1024, false], [1024, 1153, true]]);
-  assert.deepEqual(renderer.uploads, [map]);
-  assert.equal(queue.tick(), true);
-  await done;
-  assert.equal(visible, true);
-});
+}
 
 test('游动中限制同时编译的模型数量，前一批完成后继续处理队列', async () => {
   const renderer = rendererStub();

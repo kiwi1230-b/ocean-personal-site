@@ -10,7 +10,6 @@ import { LENS_GLSL } from './lens.js';
 
 const SCENE_SAMPLES = 4;
 const PHONE_SAMPLES = 2;
-const PROBE_SIZE = 4;
 // 泛光会把单个无效像素放大成一条白线。Windows 经 Direct3D 运行时 isnan() 可能漏判，按位检查全部通道。
 const SANITIZE_GLSL = /* glsl */ `
   bool invalid(vec4 c) {
@@ -247,45 +246,50 @@ function sceneBuffer(x, y, quality, samples) {
   });
 }
 
-// 只检查扩展名不够，实际验证这台设备的浮点颜色和深度贴图能否一起作为绘制目标。
-function supportsHDR(renderer, quality, samples) {
+// 小画布能通过不代表整屏也能分配。检查正式颜色和深度缓冲，成功后直接复用，不多建一套。
+function trySceneBuffer(renderer, quality, size, samples) {
   const gl = renderer.getContext();
-  const target = sceneBuffer(PROBE_SIZE, PROBE_SIZE, quality, samples);
+  const target = sceneBuffer(size.x, size.y, quality, samples);
   const previous = renderer.getRenderTarget();
+  let valid = false;
   try {
     renderer.setRenderTarget(target);
-    return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-  } catch {
-    return false;
-  } finally {
+    valid = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  } catch { /* 释放未完成的缓冲，再尝试更低的采样数 */ }
+  finally {
     renderer.setRenderTarget(previous);
-    target.dispose();
+    if (!valid) target.dispose();
   }
+  return valid ? target : null;
 }
 
 // 细海草和船舵的辐条需要抗锯齿。手机优先用两次采样，不支持时再试四次或单次。
-function sceneSamples(renderer, quality) {
+function createSceneBuffer(renderer, quality, size) {
   const gl = renderer.getContext();
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
   const supported = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES);
-  const order = quality.mobile ? [PHONE_SAMPLES, SCENE_SAMPLES, 0] : [SCENE_SAMPLES, 0];
+  // 只往下尝试。手机支持两次采样但分配失败时，不再申请更大的四次采样缓冲。
+  const order = quality.mobile && supported?.includes(PHONE_SAMPLES)
+    ? [PHONE_SAMPLES, 0] : [SCENE_SAMPLES, PHONE_SAMPLES, 0];
   for (const n of order) {
-    if ((!n || supported?.includes(n)) && supportsHDR(renderer, quality, n)) return n;
+    if (n && !supported?.includes(n)) continue;
+    const target = trySceneBuffer(renderer, quality, size, n);
+    if (target) return target;
+    if (gl.isContextLost()) break;
   }
   return null;
 }
 
 export function createPostFX(renderer, scene, camera, quality, dust) {
-  const samples = quality.dof || quality.ao || quality.bloom ? sceneSamples(renderer, quality) : null;
-  if (samples === null) {
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const sceneTarget = quality.dof || quality.ao || quality.bloom ? createSceneBuffer(renderer, quality, size) : null;
+  if (!sceneTarget) {
     quality.dof = quality.ao = quality.bloom = false;
     scene.onBeforeRender = () => renderer.getDrawingBufferSize(directSize.value);
     applyDirectGrade(scene);
     return null;
   }
-  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   // 只有场景需要多重采样和深度。泛光会回写输入，不能直接让它往多采样目标上画。
-  const sceneTarget = sceneBuffer(size.x, size.y, quality, samples);
   const first = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
   // 高档色散要在已映射到 sRGB 的邻近像素间插值，换成先插值再映射会改变轮廓颜色。
   const output = quality.tier === 'high' && LOOK_ON ? new OutputPass() : null;

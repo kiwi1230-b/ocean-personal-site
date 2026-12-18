@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, ShaderMaterial, Vector3 } from 'three';
-import { lensStrength, projectLens, sampleLens } from '../../src/core/lens.js';
+import { edgeIOR, lensStrength, MAX_IOR, projectLens, sampleLens } from '../../src/core/lens.js';
 import { createLensDust } from '../../src/core/lens-dust.js';
+import { Pointer } from '../../src/core/pointer.js';
 
 test('面镜中心无畸变，两侧拉伸连续、不反转，画面与触点可互相还原', () => {
   for (const mobile of [true, false]) for (const calm of [true, false]) {
@@ -59,16 +60,42 @@ test('清晰区外的拉伸从零平滑起步，视野外的标签沿切线移�
 });
 
 test('可以单独关闭折射，越界和无效的镜片参数不会让画面折返', () => {
+  assert.equal(edgeIOR(false), 1.12);
+  assert.equal(edgeIOR(true), 1.08);
+  assert.equal(edgeIOR(false, '1.20'), 1.2);
   assert.equal(lensStrength(false, false, '1'), 0);
   assert.equal(lensStrength(false, false, '1.08'), lensStrength(true, false));
   for (const bad of [null, '', '0', '-1', 'Infinity', 'abc']) {
     assert.equal(lensStrength(false, false, bad), lensStrength(false, false));
   }
-  const max = lensStrength(false, false, '1.2');
+  assert.equal(MAX_IOR, 2);
+  const max = lensStrength(false, false, MAX_IOR);
+  assert.equal(max, 3);
   assert.equal(lensStrength(false, false, '20'), max);
-  for (const x of [-1, -0.75, -0.5, 0.5, 0.75, 1]) {
-    const p = projectLens(sampleLens({ x, y: -0.84 }, max), max);
+  let prev = -1;
+  for (let i = -1000; i <= 1000; i++) {
+    const x = i / 1000;
+    const p = sampleLens({ x, y: -0.84 }, max);
+    assert.ok(p.x > prev);
+    prev = p.x;
+    projectLens(p, max);
     assert.ok(Math.abs(p.x - x) < 1e-10 && Math.abs(p.y + 0.84) < 1e-10);
+  }
+});
+
+test('拖动折射率时停在画面边缘的鼠标仍对准同一屏幕位置', () => {
+  const quality = { lens: 0 };
+  const pointer = new Pointer(new EventTarget(), quality);
+  const camera = new PerspectiveCamera();
+  const screen = pointer.screen.set(0.98, 0.6).clone();
+  for (const index of [1, 1.12, 2, 1.99, 1]) {
+    quality.lens = lensStrength(false, false, index);
+    pointer.syncLens();
+    pointer.update(1 / 60, camera);
+    const hit = pointer.ray.at(10, new Vector3()).project(camera);
+    projectLens(hit, quality.lens);
+    assert.ok(pointer.screen.equals(screen));
+    assert.ok(Math.abs(hit.x - screen.x) < 1e-10 && Math.abs(hit.y - screen.y) < 1e-10);
   }
 });
 

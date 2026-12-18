@@ -119,7 +119,6 @@ const GradeShader = {
   defines: LOOK_ON ? { CINE_LOOK: '' } : {}, // 色散和胶片颗粒只在试验画面（core/look.js）里编译进去
   uniforms: {
     tDiffuse: { value: null },
-    uLens: { value: 0 },
     uSaturation: { value: 1 },
     uContrast: { value: 1 },
     uShadowTint: { value: new THREE.Color() },
@@ -268,7 +267,7 @@ export function createPostFX(renderer, scene, camera, quality, dust) {
   dust?.attach(grade.material);
   if (!output) grade.material.defines.COMBINE_OUTPUT = '';
   grade.renderToScreen = true;
-  grade.uniforms.uLens.value = quality.lens;
+  grade.uniforms.uLens = quality.uLens;
   grade.uniforms.uSaturation.value = GRADE.saturation;
   grade.uniforms.uContrast.value = GRADE.contrast;
   grade.uniforms.uShadowTint.value.set(GRADE.shadowTint);

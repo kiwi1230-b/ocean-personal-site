@@ -10,12 +10,14 @@ export function readingFish(pointer, pos) {
 }
 
 export class Pointer {
-  constructor(dom, lens = 0) {
+  constructor(dom, quality = {}) {
     this.ndc = new THREE.Vector2(0, 0); // -1 ~ 1
     const screen = new THREE.Vector2();
+    // 折射改变时即使鼠标停着，也要按原来的屏幕位置更新射线。
+    this.syncLens = () => sampleLens(this.ndc.copy(screen), quality.lens);
     const locate = (e) => {
       screen.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-      sampleLens(this.ndc.copy(screen), lens);
+      this.syncLens();
     };
     this.screen = screen;
     this.smooth = new THREE.Vector2(0, 0); // 平滑后的值，用于镜头微移

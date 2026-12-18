@@ -3,14 +3,18 @@ const CENTER = 0.34;
 const WIDTH = 1 - CENTER;
 const VERTICAL = 0.42; // 让两边的上下轮廓也略微弯曲
 const EDGE_IOR = { desktop: 1.12, mobile: 1.08 };
-const MAX_IOR = 1.2;
+export const MAX_IOR = 2; // 保证 (折射率² - 1) × SLOPE_SQ < 1，最外沿仍能单调映射。
 const SLOPE_SQ = 0.25; // 镜片最外沿的入射角正切平方，与窗口比例无关
+
+export function edgeIOR(mobile, override) {
+  const value = Number(override);
+  return Number.isFinite(value) && value >= 1
+    ? Math.min(value, MAX_IOR) : (mobile ? EDGE_IOR.mobile : EDGE_IOR.desktop);
+}
 
 // 预存边缘折射率平方与 1 的差值，供画面、射线和标签共用。?ior=1 只关折射，保留浮尘。
 export function lensStrength(mobile, reducedMotion, override) {
-  const value = Number(override);
-  const edge = Number.isFinite(value) && value >= 1
-    ? Math.min(value, MAX_IOR) : (mobile ? EDGE_IOR.mobile : EDGE_IOR.desktop);
+  const edge = edgeIOR(mobile, override);
   const index = 1 + (edge - 1) * (reducedMotion ? 0.6 : 1);
   return index * index - 1;
 }

@@ -3,12 +3,20 @@ const RATE = 24000;
 const LOOP_SECONDS = 16;
 const HEADER = 44;
 const BLIPS = [0.06, 0.19, 4.3, 4.41, 4.55, 10.1, 10.24];
+const BLEND_SECONDS = 0.04;
 
-export function fillWaterNoise(data) {
+export function fillWaterNoise(data, sampleRate = 0) {
   let last = 0;
-  for (let i = 0; i < data.length; i++) {
+  function sample() {
     last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
-    data[i] = last * 3.5;
+    return last * 3.5;
+  }
+  for (let i = 0; i < data.length; i++) data[i] = sample();
+  // Web Audio 的短循环首尾要连续。沿着末尾的噪声再走一小段，平滑混回开头，避免每圈突跳。
+  const blend = Math.min(data.length, Math.round(sampleRate * BLEND_SECONDS));
+  for (let i = 0; i < blend; i++) {
+    const mix = 0.5 - 0.5 * Math.cos(Math.PI * i / blend);
+    data[i] = (i ? sample() : data[data.length - 1]) * (1 - mix) + data[i] * mix;
   }
 }
 

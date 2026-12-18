@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSound } from '../../src/ui/sound.js';
-import { seaWave } from '../../src/ui/sea-wave.js';
+import { fillWaterNoise, seaWave } from '../../src/ui/sea-wave.js';
+
+test('三秒合成浪声衔接连续，接缝附近仍有波动', () => {
+  for (const rate of [44100, 48000]) {
+    const samples = new Float32Array(rate * 3);
+    fillWaterNoise(samples, rate);
+    assert.equal(samples[0], samples.at(-1));
+    for (const piece of [samples.subarray(0, 1024), samples.subarray(-1024)]) {
+      assert.ok(Math.max(...piece) - Math.min(...piece) > 0.02);
+    }
+  }
+});
 
 test('海声与短气泡能独立生成为带实际信号的单声道 WAV', async () => {
   for (const short of [true, false]) {
@@ -120,3 +131,138 @@ test('桌面两种播放通道都被拒绝后，主动重试会重新尝试 Web 
   t.mock.timers.tick(100);
   assert.equal(button['aria-pressed'], 'true');
 });
+
+function tickWatch(t, count = 3) {
+  for (let i = 0; i < count; i++) t.mock.timers.tick(650);
+}
+
+test('媒体时钟停住且没有 pause 通知时换播放器，再次停摆只提示重试', (t) => {
+  const { button, players, tap, advance, win } = phone(t);
+  tap();
+  advance();
+  tickWatch(t, 2);
+  assert.equal(players.length, 1);
+  players[0].currentTime = 0.01; // 正常循环回到开头
+  tickWatch(t);
+  assert.equal(button['aria-pressed'], 'true');
+  tickWatch(t);
+  assert.equal(players.length, 2);
+  assert.ok(players[0].paused);
+  assert.equal(button['aria-pressed'], 'false');
+  assert.equal(button['aria-busy'], 'true');
+  players[1].currentTime += 0.3;
+  t.mock.timers.tick(100);
+  assert.equal(button['aria-pressed'], 'true');
+  players[0].dispatchEvent(new Event('error'));
+  assert.equal(button['aria-pressed'], 'true');
+  tickWatch(t);
+  assert.match(button.textContent, /重试/);
+  assert.ok(players[1].paused);
+  win.dispatchEvent(new Event('touchend'));
+  tickWatch(t);
+  assert.equal(players.length, 2);
+  tap();
+  assert.equal(players.length, 3);
+});
+
+test('画布重建阻塞定时器后，按实际时间判断卡住，正常进度和后台暂停不会触发切换', (t) => {
+  let time = 0;
+  t.mock.method(performance, 'now', () => time);
+  const { button, players, tap, advance, doc } = phone(t);
+  tap();
+  advance();
+  time += 3500;
+  players[0].currentTime += 3.5;
+  tickWatch(t, 1);
+  assert.equal(players.length, 1);
+  time += 3100;
+  tickWatch(t, 1);
+  assert.equal(button['aria-pressed'], 'false');
+  assert.equal(players.length, 2);
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  time += 10000;
+  tickWatch(t, 5);
+  assert.ok(players.every((p) => p.paused));
+  assert.equal(players.length, 2);
+  assert.equal(button['aria-busy'], 'false');
+});
+
+test('恢复遇到自动播放限制时显示开声入口，后续触摸可以继续，关声后不会复活', async (t) => {
+  const { button, players, tap, advance, win } = phone(t);
+  tap();
+  advance();
+  t.mock.method(Audio.prototype, 'play', () => Promise.reject(new Error('需要手势')), { times: 1 });
+  players[0].dispatchEvent(new Event('error'));
+  await Promise.resolve();
+  assert.match(button.textContent, /点按开声/);
+  assert.equal(button['aria-pressed'], 'false');
+  win.dispatchEvent(new Event('touchend'));
+  players.at(-1).currentTime = 0.1;
+  t.mock.timers.tick(100);
+  assert.equal(button['aria-pressed'], 'true');
+  tap();
+  tickWatch(t, 5);
+  assert.equal(button['aria-pressed'], 'false');
+  assert.equal(players.length, 3);
+  assert.ok(players.every((p) => p.paused));
+});
+
+function webAudio(win) {
+  const contexts = [];
+  function node() {
+    return {
+      connect(target) { return target; },
+      gain: { cancelScheduledValues() {}, setTargetAtTime() {}, setValueAtTime() {},
+        linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} },
+      start() {}, stop() {},
+    };
+  }
+  win.AudioContext = class extends EventTarget {
+    constructor() { super(); contexts.push(this); }
+    state = 'running';
+    currentTime = 0;
+    sampleRate = 44100;
+    signal = 0.01;
+    createGain = node;
+    createBufferSource = node;
+    createOscillator = node;
+    createBiquadFilter = node;
+    createBuffer(_, length) { return { getChannelData: () => new Float32Array(length) }; }
+    createAnalyser() { return { getFloatTimeDomainData: (array) => array.fill(this.signal) }; }
+    close() { this.state = 'closed'; return Promise.resolve(); }
+  };
+  return contexts;
+}
+
+for (const stopped of [true, false]) {
+  test(`Web Audio 仍为 running 但${stopped ? '时钟不动' : '总线持续无信号'}，关闭旧通道再接续海浪`, (t) => {
+    const { button, players, tap, win, sound } = phone(t);
+    const contexts = webAudio(win);
+    tap();
+    const ctx = contexts[0];
+    ctx.currentTime = 0.12;
+    t.mock.timers.tick(100);
+    for (let i = 0; i < 4; i++) {
+      ctx.currentTime += 0.65;
+      tickWatch(t, 1);
+      sound.update(0.95, ctx.currentTime);
+    }
+    assert.equal(button['aria-pressed'], 'true');
+    assert.equal(players.length, 0);
+    if (!stopped) ctx.signal = 0;
+    for (let i = 0; i < 3; i++) {
+      if (!stopped) ctx.currentTime += 0.65;
+      tickWatch(t, 1);
+    }
+    assert.equal(ctx.state, 'closed');
+    assert.equal(players.length, 1);
+    assert.equal(button['aria-pressed'], 'false');
+    players[0].currentTime = 0.2;
+    t.mock.timers.tick(100);
+    assert.equal(button['aria-pressed'], 'true');
+    tap();
+    assert.equal(players[0].paused, true);
+  });
+}

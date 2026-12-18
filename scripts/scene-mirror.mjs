@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { mirrorName } from '../src/core/asset-request.js';
 
 export const SITE = 'https://kequankiwi.com';
-export const COS = 'https://kiwi-1465071340.cos.ap-guangzhou.myqcloud.com';
+export const COS = 'https://kiwi-web-1465071340.cos.ap-guangzhou.myqcloud.com';
 export const FOLDER = 'ocean-v1';
 export const INDEX = new URL('./scene-mirror.json', import.meta.url);
 const digest = (data) => createHash('sha256').update(data).digest('hex');

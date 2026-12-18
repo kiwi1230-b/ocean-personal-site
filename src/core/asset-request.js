@@ -1,8 +1,31 @@
 // 三维资源共用的请求。连续很久没有数据才中止，不用固定的总时长截断慢速下载。
 const STALL_MS = 25000;
 const RETRY_MS = 450;
+const early = new Map();
 
-export async function fetchAsset(url, retry = false) {
+// 入口和场景共用选档逻辑。首屏的合包或手机贴图只下载一次。
+export function modelResource(entry, { tier, mobile }) {
+  const high = tier === 'high';
+  const slice = entry[high ? 'high' : 'lite'];
+  const file = high ? (mobile && entry.mobile) || entry.file : 'lite/' + entry.file;
+  return { path: slice?.pack ?? file, slice };
+}
+
+// 与三维代码同时下载。即使预取已完成，仍把同一份结果交给稍后启动的加载器。
+export function primeAsset(url) {
+  if (early.has(url)) return;
+  const request = download(url, false);
+  early.set(url, request);
+  request.catch(() => early.delete(url)); // 失败后由正式请求接管
+}
+
+export function fetchAsset(url, retry = false) {
+  const pending = early.get(url);
+  early.delete(url);
+  return !retry && pending ? pending : download(url, retry);
+}
+
+async function download(url, retry) {
   const controller = new AbortController();
   const timeout = () => setTimeout(() => controller.abort(), STALL_MS);
   let timer = timeout();

@@ -1,6 +1,5 @@
 // 海里遇到的生物只负责打开故事。翻页不改变潜水位置，也不记录或解锁内容。
 import { el } from './dom.js';
-import '../styles/dream.css';
 
 export function createDreamReader(book) {
   const dialog = el('dialog', 'dream-reader');

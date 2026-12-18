@@ -117,12 +117,12 @@ function article(node, dir, base, content) {
 }
 
 // 两种模式共用同一段首屏，署名、文案和入口只从内容文件读取一次。
-function home(site, groups, base) {
+function home(site, groups, base, firstMarker) {
   const links = (site.actions || []).filter((a) => a.url || a.route).map((a, i) => {
     const url = a.url || '#/' + a.route;
     return `<a class="hero-btn${i ? '' : ' is-primary'}" href="${escape(url)}"${a.url ? ' target="_blank" rel="noopener"' : ''}>${escape(a.label)}</a>`;
   }).join('');
-  return `<div class="reader-home hero">
+  return `<div class="reader-home hero" data-first-marker="${escape(firstMarker)}">
     <picture>
       <source media="(max-aspect-ratio: 7/10)" srcset="${escape(base)}images/sea-mobile.webp">
       <source media="(max-aspect-ratio: 7/5)" srcset="${escape(base)}images/sea-square.webp">
@@ -150,7 +150,7 @@ export function renderReader(dir, base = '/') {
     <a id="enter-ocean" hidden>进入 3D　↗</a></header>
     <p id="reader-status" role="status" hidden></p>
     ${Array.from(content.byRoute.values(), (node) => article(node, dir, base, content)).join('')}
-    ${home(content.site, groups, base)}`;
+    ${home(content.site, groups, base, content.allSections[0]?.empty ? '' : content.allSections[0]?.marker)}`;
 }
 
 export function readerPlugin() {

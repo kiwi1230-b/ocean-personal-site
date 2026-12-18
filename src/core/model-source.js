@@ -2,7 +2,7 @@
 import { TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { fetchAsset, retryAsset } from './asset-request.js';
+import { fetchAsset, modelResource, retryAsset } from './asset-request.js';
 
 // 个别内置浏览器限制了 WebAssembly。只在无法初始化时下载同一库的 JS 解码器。
 const native = MeshoptDecoder.supported && MeshoptDecoder.ready.then(() => MeshoptDecoder, () => null);
@@ -26,24 +26,19 @@ async function parse(loader, bytes) {
   return gltf;
 }
 
-export function createModelSource({ tier, mobile }) {
+export function createModelSource(quality) {
   const base = import.meta.env.BASE_URL + 'models/';
   const packs = new Map();
   const parsers = createParsers();
-  const high = tier === 'high';
   let preferHtml = false;
 
   async function bytesFor(entry, retry) {
-    const slice = entry[high ? 'high' : 'lite'];
-    if (slice && !retry) {
-      const { pack, start, end } = slice;
-      if (!packs.has(pack)) packs.set(pack, fetchAsset(base + pack));
-      return (await packs.get(pack)).slice(start, end);
-    }
-    // 合包不可用时独立请求原件。流畅版缺文件时沿用原版，保留真实模型。
-    if (!retry && !high) return fetchAsset(base + 'lite/' + entry.file);
-    if (!retry && mobile && entry.mobile) return fetchAsset(base + entry.mobile);
-    return fetchAsset(base + entry.file, retry);
+    // 合包、手机或流畅版不可用时，独立请求原件。
+    if (retry) return fetchAsset(base + entry.file, true);
+    const { path, slice } = modelResource(entry, quality);
+    if (!slice) return fetchAsset(base + path);
+    if (!packs.has(path)) packs.set(path, fetchAsset(base + path));
+    return (await packs.get(path)).slice(slice.start, slice.end);
   }
 
   return (entry) => retryAsset(async (retry) => {

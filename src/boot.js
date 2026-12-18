@@ -1,11 +1,32 @@
 // 阅读版不加载 Three.js。即使图形模块无法下载或显卡无法建立上下文，正文仍在当前页面。
 import { modeUrl, restartInReader } from './ui/loader.js';
 import { bindArticle } from './ui/article.js';
+import { DISTANCE_KEY } from './ui/quality-menu.js';
+import { detectQuality } from './core/quality.js';
+import { modelResource, primeAsset } from './core/asset-request.js';
+import modelFiles, { shore } from 'virtual:ocean-assets';
 
 const reader = document.getElementById('reader');
 const enter = document.getElementById('enter-ocean');
 const skip = document.getElementById('read-now');
 let articleEvents;
+
+// 只在确实从水面进入时抢先取首屏文件。直达内容、恢复位置和静态浏览都不多发请求。
+function primeShallows() {
+  const params = new URLSearchParams(location.search);
+  if ((location.hash && location.hash !== '#/') || params.has('dream') || params.has('view')) return;
+  try { if (Number(sessionStorage.getItem(DISTANCE_KEY)) > 0) return; } catch { /* 隐私模式 */ }
+  const root = import.meta.env.BASE_URL;
+  const quality = detectQuality();
+  const firstMarker = reader.querySelector('.reader-home').dataset.firstMarker;
+  primeAsset(root + shore.file);
+  for (const slot of ['clownfish', firstMarker]) {
+    if (!Object.hasOwn(modelFiles, slot)) continue;
+    for (const entry of [modelFiles[slot]].flat()) {
+      primeAsset(root + 'models/' + modelResource(entry, quality).path);
+    }
+  }
+}
 
 function syncReader() {
   reader.querySelector('.reader-menu').open = false;
@@ -62,4 +83,5 @@ if (document.body.classList.contains('is-reading')) {
     console.warn('无法启动三维场景', error);
     read(true);
   });
+  primeShallows();
 }

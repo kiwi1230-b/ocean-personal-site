@@ -118,11 +118,32 @@ export async function sceneAssets(root) {
 }
 
 export function sceneAssetPlugin() {
-  let directory, assets;
+  let directory, assets, base;
   const get = () => assets ??= sceneAssets(directory);
   return {
     name: 'ocean-assets',
-    configResolved(config) { directory = join(config.publicDir, 'models'); },
+    configResolved(config) {
+      directory = join(config.publicDir, 'models');
+      base = config.base;
+    },
+    transformIndexHtml(html, { bundle }) {
+      // 正式站在解析首段 HTML 时就取三维模块，省去等待入口脚本的一次往返。静态阅读不下载。
+      if (!bundle || !html.includes('<!-- scene-modules -->')) return;
+      const modules = Object.values(bundle)
+        .filter((chunk) => chunk.type === 'chunk' && (chunk.name === 'three' || chunk.facadeModuleId?.endsWith('/src/main.js')))
+        .map((chunk) => base + chunk.fileName);
+      return html.replace('<!-- scene-modules -->', () => `<script>
+      if (!new URLSearchParams(location.search).has('read')) {
+        for (const href of ${JSON.stringify(modules)}) {
+          const link = document.createElement('link');
+          link.rel = 'modulepreload';
+          link.crossOrigin = '';
+          link.href = href;
+          document.head.append(link);
+        }
+      }
+    </script>`);
+    },
     resolveId(id) {
       if (id === MODULE) return '\0' + id;
       if (id === 'virtual:meshopt-js') return fileURLToPath(new URL('meshopt_decoder_reference.js', DECODER));

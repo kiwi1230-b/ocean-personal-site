@@ -2,7 +2,7 @@
 import { QUALITY_KEY } from '../core/quality.js';
 import { bindDisclosure, el } from './dom.js';
 
-const DISTANCE_KEY = 'ocean-quality-distance';
+export const DISTANCE_KEY = 'ocean-quality-distance';
 const LABELS = { auto: '自动', low: '流畅', high: '高清' };
 
 export function restoreDistance(travel) {

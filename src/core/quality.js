@@ -18,6 +18,7 @@ const SOFTWARE = /SwiftShader|llvmpipe|Microsoft Basic Render|softpipe|software 
 const PHONE_GPU = /Adreno|Mali|PowerVR|Xclipse|Apple A\d+/i;
 const INTEGRATED = /Intel.*(?:UHD|Iris|HD Graphics|Arc(?:\(TM\))?\s*(?:Graphics|\d{3}[VT]))|Intel(?:\(R\))? Graphics|Radeon(?:\(TM\))?\s*(?:Graphics|\d{3}M\b|Vega)|Vega \d\b|Apple (?:M\d+|GPU)/i;
 
+let rendererName; // 入口预取和创建场景共享一次显卡检测，不重复创建临时 WebGL 上下文。
 function readRenderer() {
   let gl;
   try {
@@ -54,7 +55,7 @@ export function detectQuality() {
   const forced = params.get('quality');
   const preference = Object.hasOwn(PRESETS, forced) ? forced : ['high', 'low'].includes(saved) ? saved : 'auto';
   const tier = preference === 'auto'
-    ? chooseTier(mobile ? '' : readRenderer(), mobile, navigator.hardwareConcurrency, navigator.deviceMemory)
+    ? chooseTier(mobile ? '' : (rendererName ??= readRenderer()), mobile, navigator.hardwareConcurrency, navigator.deviceMemory)
     : preference;
 
   const preset = { ...PRESETS[tier] };

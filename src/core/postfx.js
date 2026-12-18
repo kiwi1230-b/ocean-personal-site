@@ -58,9 +58,18 @@ const DofShader = {
       float total = 1.0;
       float r = c * uMaxBlur;
       float rot = uJitter * 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      // 黄金角接近 3/8 圈。每 8 点循环移位，让相邻像素同时读取的纹理位置更近。
+      // 只调整访问顺序，仍用原来的随机转角、半径、深度与颜色权重。
+      // 3 × 3 ≡ 1 (mod 8)，转一个扇区要反向移三步。加一圈后取整，避免负数。
+      int shift = 3 * int(8.5 - rot * (8.0 / 6.2831));
       for (int i = 0; i < DOF_TAPS; i++) {
-        float a = float(i) * 2.39996 + rot;
-        float rr = sqrt((float(i) + 0.5) / float(DOF_TAPS));
+        #if DOF_TAPS % 8 == 0
+          float tap = float((i & ~7) + ((i + shift) & 7));
+        #else
+          float tap = float(i);
+        #endif
+        float a = tap * 2.39996 + rot;
+        float rr = sqrt((tap + 0.5) / float(DOF_TAPS));
         vec2 uv = vUv + vec2(cos(a), sin(a)) * rr * r / uResolution;
         float w = max(0.15, coc(linDepth(uv)));
         col += textureLod(tDiffuse, uv, 0.0) * w;

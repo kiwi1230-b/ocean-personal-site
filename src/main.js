@@ -157,7 +157,7 @@ const dust = quality.lensDust ? createLensDust(quality) : null;
 const postfx = createPostFX(renderer, scene, camera, quality, dust);
 const directLens = !postfx ? createDirectLens(renderer, quality.lens, dust) : null;
 const sceneTarget = postfx?.sceneTarget ?? null;
-const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx && quality.tier === 'low' ? applyDirectGrade : null);
+const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx ? applyDirectGrade : null);
 
 // —— 输入 ——
 const travel = new Travel(window);
@@ -238,7 +238,7 @@ function resize() {
 }
 window.addEventListener('resize', () => {
   if (panel.isOpen) rig.setPanelWidth(panel.width);
-  fpsGuard.setLimit(pixelLimit(quality.tier));
+  fpsGuard.setLimit(pixelLimit(quality.tier, innerWidth, innerHeight, devicePixelRatio, quality.mobile));
   fpsGuard.pause();
   resize();
 });

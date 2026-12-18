@@ -9,6 +9,10 @@ const PRESETS = {
 };
 
 const PIXELS = { high: 3700000, medium: 2000000, low: 1200000 };
+// 手机保留高清场景和光照。限制大屏的绘制缓冲与投影贴图，避免按整块高密度屏幕分配显存。
+const PHONE_PIXELS = 1350000;
+const PHONE_SHADOWS = 1536;
+const PHONE_DOF_TAPS = 16;
 export const QUALITY_KEY = 'ocean-quality';
 const SOFTWARE = /SwiftShader|llvmpipe|Microsoft Basic Render|softpipe|software rasterizer/i;
 const PHONE_GPU = /Adreno|Mali|PowerVR|Xclipse|Apple A\d+/i;
@@ -28,13 +32,16 @@ function readRenderer() {
 }
 
 export function chooseTier(gpu, mobile, cores, memory) {
-  if (mobile || SOFTWARE.test(gpu) || PHONE_GPU.test(gpu)) return 'low';
+  if (SOFTWARE.test(gpu)) return 'low';
+  if (mobile) return 'high';
+  if (PHONE_GPU.test(gpu)) return 'low';
   if (INTEGRATED.test(gpu) || cores <= 4 || memory <= 4) return 'medium';
   return 'high';
 }
 
-export function pixelLimit(tier, w = innerWidth, h = innerHeight, dpr = devicePixelRatio) {
-  return Math.min(dpr || 1, PRESETS[tier].pixelRatio, Math.sqrt(PIXELS[tier] / Math.max(1, w * h)));
+export function pixelLimit(tier, w = innerWidth, h = innerHeight, dpr = devicePixelRatio, mobile = false) {
+  const budget = mobile ? Math.min(PHONE_PIXELS, PIXELS[tier]) : PIXELS[tier];
+  return Math.min(dpr || 1, PRESETS[tier].pixelRatio, Math.sqrt(budget / Math.max(1, w * h)));
 }
 
 export function detectQuality() {
@@ -51,6 +58,10 @@ export function detectQuality() {
     : preference;
 
   const preset = { ...PRESETS[tier] };
+  if (mobile && tier === 'high') {
+    preset.shadows = PHONE_SHADOWS;
+    preset.dofTaps = PHONE_DOF_TAPS;
+  }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (params.get('dof') === '0') preset.dof = false; // ?dof=0 关闭景深
   if (params.get('shadows') === '0') preset.shadows = 0; // ?shadows=0 关闭阴影
@@ -61,7 +72,7 @@ export function detectQuality() {
     tier,
     preference,
     ...preset,
-    pixelRatio: pixelLimit(tier),
+    pixelRatio: pixelLimit(tier, innerWidth, innerHeight, devicePixelRatio, mobile),
     mobile,
     reducedMotion,
     lens: lensStrength(mobile, reducedMotion),
@@ -81,25 +92,32 @@ const REDUCED_DENSITY = 0.6;
 const PIXEL_STEP = 0.25;
 
 export function createFpsGuard(quality) {
-  const effects = ['dof', 'bloom', 'shadows', 'density'].filter((key) => key === 'density' || quality[key]);
+  // 手机高清先小幅收缩画布、减少密度，尽量保留水下光影。恢复时反序开启。
+  const phone = quality.mobile && quality.tier === 'high';
+  const order = phone ? ['density', 'dof', 'shadows', 'bloom'] : ['dof', 'bloom', 'shadows', 'density'];
+  const effects = order.filter((key) => key === 'density' || quality[key]);
   const [slow, fast] = quality.mobile ? FPS.mobile : FPS.desktop;
   let ceiling = quality.pixelRatio;
   let level = 0, healthy = 0, resume = 0, previous = null;
   let frames = 0, elapsed = 0, capped = 0;
   let started = false;
+  let effectLevel = 0;
 
   function apply() {
     // 屏幕本身超出像素预算时沿用选档上限，运行时不再把像素比压到 1 以下。
     const steps = Math.ceil(Math.max(0, ceiling - 1) / PIXEL_STEP);
     level = Math.min(level, effects.length + steps);
-    quality.pixelRatio = Math.max(Math.min(1, ceiling), ceiling - Math.max(0, level - effects.length) * PIXEL_STEP);
-    quality.density = level >= effects.length ? REDUCED_DENSITY : 1;
+    const first = phone && steps ? 1 : 0;
+    effectLevel = Math.max(0, level - first);
+    const pixels = Math.max(Math.min(first, level), level - effects.length);
+    quality.pixelRatio = Math.max(Math.min(1, ceiling), ceiling - pixels * PIXEL_STEP);
+    quality.density = effectLevel > effects.indexOf('density') ? REDUCED_DENSITY : 1;
   }
   apply();
 
   return {
     fps: 0,
-    enabled(key) { return !!quality[key] && effects.indexOf(key) >= level; },
+    enabled(key) { return !!quality[key] && effects.indexOf(key) >= effectLevel; },
     setLimit(value) { ceiling = value; apply(); },
     pause(now = performance.now(), ms = WINDOW_MS) {
       resume = Math.max(resume, now + ms);

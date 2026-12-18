@@ -1,13 +1,16 @@
 // node --test tools/perf/quality.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseTier, pixelLimit, createFpsGuard } from '../../src/core/quality.js';
+import { chooseTier, pixelLimit, createFpsGuard, detectQuality, QUALITY_KEY } from '../../src/core/quality.js';
 
 test('软件渲染、手机、集显和独显分档', () => {
   for (const gpu of ['SwiftShader', 'llvmpipe', 'Microsoft Basic Render Driver', 'Adreno 730', 'Mali-G78', 'PowerVR']) {
     assert.equal(chooseTier(gpu, false, 8, 8), 'low', gpu);
   }
-  assert.equal(chooseTier('Apple GPU', true, 8, 8), 'low');
+  for (const gpu of ['Apple GPU', 'Adreno 730', 'Mali-G78', '']) {
+    assert.equal(chooseTier(gpu, true, 6, undefined), 'high');
+  }
+  assert.equal(chooseTier('SwiftShader', true, 8, 8), 'low');
   for (const gpu of ['Intel(R) Arc(TM) Graphics', 'Intel Arc 140V', 'Intel Iris Xe', 'Intel(R) UHD Graphics',
     'AMD Radeon(TM) Graphics', 'AMD Radeon 780M Graphics', 'Radeon Vega 8', 'Apple GPU', 'Apple M4 Pro']) {
     assert.equal(chooseTier(gpu, false, 8, 8), 'medium', gpu);
@@ -25,6 +28,29 @@ test('像素预算跟随窗口尺寸，低像素比设备不放大', () => {
     assert.equal(pixelLimit(tier, 1024, 768, 0.9), 0.9);
   }
   assert.equal(pixelLimit('low', 390, 844, 3), 1.5);
+  assert.equal(pixelLimit('high', 393, 695, 3, true), 2);
+  assert.ok(pixelLimit('high', 1366, 1024, 2, true) ** 2 * 1366 * 1024 <= 1350001);
+});
+
+test('手机自动保留高清光照与完整场景，记住手动流畅，临时链接仍能覆盖偏好', (t) => {
+  const saved = new Map();
+  const env = {
+    innerWidth: 393, innerHeight: 695, devicePixelRatio: 3, location: new URL('http://localhost/'),
+    matchMedia: (q) => ({ matches: q.includes('coarse') }),
+    localStorage: { getItem: (key) => saved.get(key) },
+  };
+  Object.assign(globalThis, env);
+  t.after(() => { for (const key of Object.keys(env)) delete globalThis[key]; });
+  const q = detectQuality();
+  assert.equal(q.preference, 'auto');
+  assert.equal(q.tier, 'high');
+  assert.equal(q.pixelRatio, 2);
+  assert.ok(q.dof && q.bloom && q.chroma && q.shadows && q.godrays === 16);
+  saved.set(QUALITY_KEY, 'low');
+  assert.equal(detectQuality().tier, 'low');
+  location.search = '?quality=high';
+  assert.equal(detectQuality().tier, 'high');
+  assert.equal(saved.get(QUALITY_KEY), 'low');
 });
 
 function simulation(settings = {}) {
@@ -83,4 +109,17 @@ test('手机低档跳过不存在的效果，限帧后可恢复密度，窗口�
   guard.setLimit(0.9);
   run(80, 160);
   assert.equal(q.pixelRatio, 0.9);
+});
+
+test('手机高清短时吃力，优先保留景深、投影和泛光，稳定后恢复像素比', () => {
+  const { q, guard, run } = simulation({ mobile: true, tier: 'high', pixelRatio: 2 });
+  run(100, 50);
+  assert.equal(q.pixelRatio, 1.75);
+  assert.equal(q.density, 1);
+  run(100, 20);
+  assert.equal(q.density, 0.6);
+  for (const effect of ['dof', 'shadows', 'bloom']) assert.ok(guard.enabled(effect));
+  run(1000 / 30, 690);
+  assert.equal(q.pixelRatio, 2);
+  assert.equal(q.density, 1);
 });

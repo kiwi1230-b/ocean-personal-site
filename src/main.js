@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { shared, updateEnvironment, depthFactor, baseHeight } from './core/env.js';
 import { lookFocus } from './core/look.js';
-import { detectQuality, createFpsGuard, pixelLimit } from './core/quality.js';
+import { detectQuality, createFpsGuard, pixelLimit, rendererOptions } from './core/quality.js';
 import { DetailView } from './core/distance-detail.js';
 import { patchSettings } from './core/material-patch.js';
 import { Travel, isSceneKey } from './core/travel.js';
@@ -61,8 +61,7 @@ patchSettings.fastCaustics = quality.tier !== 'high';
 const container = document.getElementById('app');
 
 // —— 渲染器 / 场景 / 相机 ——
-// 有后期时由后期的多重采样负责抗锯齿，渲染器本身不再开
-const renderer = new THREE.WebGLRenderer({ antialias: !(quality.dof || quality.ao || quality.bloom), powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer(rendererOptions(quality));
 // Three 在第一次绘制时会同步读回三份编译日志。保留 ?debug 检查，正常游动不等待显卡回传。
 renderer.debug.checkShaderErrors = quality.debug;
 if (quality.debug) renderer.info.autoReset = false; // 调试计数覆盖整帧，包含最后的镜片绘制

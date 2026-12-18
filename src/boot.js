@@ -3,6 +3,7 @@ import { modeUrl, restartInReader } from './ui/loader.js';
 import { bindArticle } from './ui/article.js';
 import { DISTANCE_KEY } from './ui/quality-menu.js';
 import { detectQuality } from './core/quality.js';
+import { beginGraphics, clearGraphicsStart } from './core/graphics-session.js';
 import { configureMirror, modelResource, primeAsset } from './core/asset-request.js';
 import modelFiles, { mirror, shore } from 'virtual:ocean-assets';
 
@@ -43,6 +44,7 @@ function syncReader() {
 }
 
 function read(failed) {
+  clearGraphicsStart();
   document.body.className = 'is-reading';
   document.getElementById('loader')?.remove();
   if (failed) {
@@ -80,6 +82,7 @@ async function start() {
     }
   }
   if (document.body.classList.contains('is-reading')) return read(false);
+  if (!beginGraphics(recovering)) return read(true);
   configureMirror(mirror, import.meta.env.BASE_URL, location.origin);
   skip.href = modeUrl(true);
   // 复用静态首页的同机位海景。画布准备好之前就能看到完整的浅滩。

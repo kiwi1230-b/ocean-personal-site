@@ -18,18 +18,26 @@ const SOFTWARE = /SwiftShader|llvmpipe|Microsoft Basic Render|softpipe|software 
 const PHONE_GPU = /Adreno|Mali|PowerVR|Xclipse|Apple A\d+/i;
 const INTEGRATED = /Intel.*(?:UHD|Iris|HD Graphics|Arc(?:\(TM\))?\s*(?:Graphics|\d{3}[VT]))|Intel(?:\(R\))? Graphics|Radeon(?:\(TM\))?\s*(?:Graphics|\d{3}M\b|Vega)|Vega \d\b|Apple (?:M\d+|GPU)/i;
 
-let rendererName; // 入口预取和创建场景共享一次显卡检测，不重复创建临时 WebGL 上下文。
+// 自动选档在正式画布上读取显卡，避免刚唤起独显就销毁上下文、紧接着再建一次。
+let rendererName, detectedCanvas;
 function readRenderer() {
-  let gl;
   try {
-    gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2', { powerPreference: 'high-performance', antialias: false });
+    if (gl) detectedCanvas = canvas;
     const ext = gl?.getExtension('WEBGL_debug_renderer_info');
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
   } catch {
     return ''; // 隐私保护模式可能隐藏显卡型号
-  } finally {
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   }
+}
+
+export function rendererOptions(quality) {
+  const antialias = !(quality.dof || quality.ao || quality.bloom);
+  // 直出画质需要画布自身支持抗锯齿。显式选档或手机未提前创建画布，交给 Three 初始化。
+  const canvas = antialias ? undefined : detectedCanvas;
+  detectedCanvas = undefined;
+  return { canvas, antialias, powerPreference: 'high-performance' };
 }
 
 export function chooseTier(gpu, mobile, cores, memory) {

@@ -2,11 +2,12 @@
 import { defineConfig } from 'vite';
 import { readerPlugin } from './scripts/reader.mjs';
 import { sceneAssetPlugin } from './scripts/scene-assets.mjs';
+import verified from './scripts/scene-mirror.json';
 
 // 部署在子路径时（如 GitHub Pages 的 https://用户名.github.io/仓库名/）用环境变量 VITE_BASE 指定，默认放在根路径
 export default defineConfig({
   base: process.env.VITE_BASE || '/',
-  plugins: [readerPlugin(), sceneAssetPlugin()],
+  plugins: [readerPlugin(), sceneAssetPlugin(verified)],
   build: {
     rolldownOptions: {
       output: {

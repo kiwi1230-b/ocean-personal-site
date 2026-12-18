@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
+import { COS, sceneCatalog, SITE, verifiedMirror } from './scene-mirror.mjs';
 
 const MOBILE_SIZE = 1024;
 const MOBILE_QUALITY = 85;
@@ -117,14 +118,15 @@ export async function sceneAssets(root) {
   return { manifest, shore, files };
 }
 
-export function sceneAssetPlugin() {
-  let directory, assets, base;
+export function sceneAssetPlugin(verified = {}) {
+  let directory, assets, base, building, mirror = null;
   const get = () => assets ??= sceneAssets(directory);
   return {
     name: 'ocean-assets',
     configResolved(config) {
       directory = join(config.publicDir, 'models');
       base = config.base;
+      building = config.command === 'build';
     },
     transformIndexHtml(html, { bundle }) {
       // 正式站在解析首段 HTML 时就取三维模块，省去等待入口脚本的一次往返。静态阅读不下载。
@@ -132,8 +134,16 @@ export function sceneAssetPlugin() {
       const modules = Object.values(bundle)
         .filter((chunk) => chunk.type === 'chunk' && (chunk.name === 'three' || chunk.facadeModuleId?.endsWith('/src/main.js')))
         .map((chunk) => base + chunk.fileName);
+      const connect = mirror ? `
+        if (location.origin === '${SITE}') {
+          const link = document.createElement('link');
+          link.rel = 'preconnect';
+          link.crossOrigin = '';
+          link.href = '${COS}';
+          document.head.append(link);
+        }` : '';
       return html.replace('<!-- scene-modules -->', () => `<script>
-      if (!new URLSearchParams(location.search).has('read')) {
+      if (!new URLSearchParams(location.search).has('read')) {${connect}
         for (const href of ${JSON.stringify(modules)}) {
           const link = document.createElement('link');
           link.rel = 'modulepreload';
@@ -150,8 +160,12 @@ export function sceneAssetPlugin() {
     },
     async load(id) {
       if (id !== '\0' + MODULE) return;
-      const { manifest, shore } = await get();
-      return 'export const shore = ' + JSON.stringify(shore) + '; export default ' + JSON.stringify(manifest);
+      const scene = await get();
+      if (building && Object.keys(verified).length) {
+        mirror = verifiedMirror(await sceneCatalog(join(directory, '..'), scene), verified);
+      }
+      return 'export const mirror = ' + JSON.stringify(mirror)
+        + '; export const shore = ' + JSON.stringify(scene.shore) + '; export default ' + JSON.stringify(scene.manifest);
     },
     configureServer(server) {
       // 预先处理，避免首次在本机打开时才开始转码。

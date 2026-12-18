@@ -1,7 +1,25 @@
 // 三维资源共用的请求。连续很久没有数据才中止，不用固定的总时长截断慢速下载。
 const STALL_MS = 25000;
+const MIRROR_STALL_MS = 4000;
+const MIRROR_PAUSE_MS = 30000;
 const RETRY_MS = 450;
 const early = new Map();
+const mirrors = new Map();
+let resumeAt = 0;
+
+export function mirrorName(path, sha) {
+  return sha.slice(0, 24) + path.slice(path.lastIndexOf('.'));
+}
+
+// 只供正式站的三维入口调用。本地开发、预览及其他域名仍然走原路径。
+export function configureMirror(config, base, origin) {
+  mirrors.clear();
+  resumeAt = 0;
+  if (!config || origin !== config.site) return;
+  for (const [path, sha] of Object.entries(config.files)) {
+    mirrors.set(base + path, { url: config.prefix + mirrorName(path, sha), sha });
+  }
+}
 
 // 入口和场景共用选档逻辑。首屏的合包或手机贴图只下载一次。
 export function modelResource(entry, { tier, mobile }) {
@@ -26,11 +44,30 @@ export function fetchAsset(url, retry = false) {
 }
 
 async function download(url, retry) {
+  const mirror = !retry && mirrors.get(url);
+  if (mirror && Date.now() >= resumeAt) {
+    try {
+      const bytes = await transfer(mirror.url, false, MIRROR_STALL_MS, {
+        mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+      });
+      // 读完再验，保留逐块计时。慢网持续收到数据时不丢弃已经下载的进度。
+      const sum = await crypto.subtle.digest('SHA-256', bytes);
+      const hex = Array.from(new Uint8Array(sum), (x) => x.toString(16).padStart(2, '0')).join('');
+      if (hex === mirror.sha) return bytes;
+    } catch (error) {
+      // 跨域或连接受限时短暂绕开广州，单个文件缺失不影响其他资源。
+      if (error instanceof TypeError || error.name === 'AbortError') resumeAt = Date.now() + MIRROR_PAUSE_MS;
+    }
+  }
+  return transfer(url, retry, STALL_MS);
+}
+
+async function transfer(url, retry, stall, options) {
   const controller = new AbortController();
-  const timeout = () => setTimeout(() => controller.abort(), STALL_MS);
+  const timeout = () => setTimeout(() => controller.abort(), stall);
   let timer = timeout();
   try {
-    const response = await fetch(url, { signal: controller.signal, cache: retry ? 'reload' : 'default' });
+    const response = await fetch(url, { ...options, signal: controller.signal, cache: retry ? 'reload' : 'default' });
     if (!response.ok) throw new Error(`资源请求失败 ${response.status} · ${url}`);
     const reader = response.body?.getReader?.();
     if (!reader) return await response.arrayBuffer();

@@ -150,6 +150,16 @@
 }
 .quality-button[aria-expanded='true']::after { transform: rotate(225deg); margin-bottom: 0; }
 .quality-options { width: 132px; padding: 8px 18px; }
+.quality-notice {
+  position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 28px); padding: 5px 8px 5px 16px;
+  display: flex; align-items: center; gap: 12px; border-radius: 16px;
+  background: #062439ed; color: #fff; font-size: 13px;
+}
+.quality-notice button {
+  flex: none; color: var(--accent-warm); font: inherit; border: 0; background: none;
+  padding: 0 8px; min-height: 44px; cursor: pointer; pointer-events: auto;
+}
 .quality-option {
   display: block; width: 100%; padding: 9px 2px; color: inherit; background: none; border: 0;
   text-align: left; font: inherit; font-size: var(--fs-sm); letter-spacing: var(--track-title); cursor: pointer;

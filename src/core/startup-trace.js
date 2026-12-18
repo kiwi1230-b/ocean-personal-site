@@ -1,10 +1,11 @@
 // 普通启动只写关键节点，绝不逐帧写入。各档测试分开保存，不覆盖发生故障的那次启动。
+import { EFFECTS, HISTORY_MS } from './graphics-safety.js';
+
 export const BUILD = typeof __OCEAN_BUILD__ === 'string' ? __OCEAN_BUILD__ : '本地开发';
 const KEY = 'ocean-startup';
 const STABLE_MS = 10000;
 const LOG_LIMIT = 3;
 const LOG_LENGTH = 240;
-const EXPIRES = 30 * 86400000;
 
 function storageKey(trial) {
   return trial ? KEY + '-test-' + trial : KEY;
@@ -15,33 +16,73 @@ export function readTrace(trial) {
     const data = JSON.parse(localStorage.getItem(storageKey(trial)));
     if (data && Number.isFinite(data.start) && Array.isArray(data.steps) && Array.isArray(data.logs)
       && data.steps.every(item => Array.isArray(item) && typeof item[0] === 'string' && Number.isFinite(item[1]))
-      && (!data.ratio || Number.isFinite(data.ratio)) && Date.now() - data.start < EXPIRES) return data;
+      && (!data.ratio || Number.isFinite(data.ratio)) && Date.now() - data.start < HISTORY_MS) return data;
   } catch { /* 损坏的记录或浏览器禁用存储 */ }
   return null;
 }
 
 export let startup;
-export function beginTrace(trial) {
-  startup = createTrace(trial);
+export function rememberStatic(previous, policy) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...previous, policy, status: 'static' }));
+  } catch { /* 静态页在禁用存储时仍然可用 */ }
+}
+
+export function beginTrace(trial, session) {
+  startup = createTrace(trial, session);
   startup.mark('创建渲染器');
   return startup;
 }
 
-export function createTrace(trial) {
+export function createTrace(trial, session = {}) {
   const data = { version: BUILD, start: Date.now(), steps: [], losses: 0, errors: 0, logs: [] };
+  const { plan, release, concurrent } = session;
+  if (plan) Object.assign(data, { source: plan.source, policy: plan.policy, status: 'starting', misses: plan.misses });
   const key = storageKey(trial);
   const known = new WeakSet();
   let renderer, size, lastCount = 0, swimming, stable = false;
-  let frames = 0;
+  let frames = 0, written = false;
   const elapsed = () => Date.now() - data.start;
   function save() {
-    try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* 仍可在当前页复制 */ }
+    if (concurrent) return;
+    try {
+      // 旧页面离开或延迟收到画布中断时，不得覆盖另一个标签页更新的启动记录。
+      if (written && readTrace(trial)?.start !== data.start) return;
+      localStorage.setItem(key, JSON.stringify(data));
+      written = true;
+    } catch { /* 仍可在当前页复制 */ }
   }
+  function profile(q) {
+    const effects = { msaa: q.msaa !== false, shadows: q.shadows, dof: q.dof, bloom: q.bloom };
+    Object.assign(data, { tier: q.tier, level: q.level, off: q.off, effects });
+  }
+  if (session.initial) profile(session.initial);
+  function finish() {
+    if (data.status !== 'starting') return;
+    data.status = 'ok';
+    data.misses = 0;
+    if (stable && data.source === 'manual' && data.level <= data.policy?.level) data.policy = null;
+    save();
+    release?.();
+  }
+  if (plan) window.addEventListener('pagehide', finish, { once: true });
   function mark(step) {
     if (data.steps.some(([name]) => name === step)) return;
     data.steps.push([step, elapsed()]);
     if (size) Object.assign(data, size());
+    if (stable && data.status === 'starting') finish();
+    else save();
+  }
+  // 只包住首次真正分配或绘制。调用返回后立刻撤销归因，后面的普通中断按整档处理。
+  function effect(key, draw) {
+    data.active = key;
+    const name = '启用' + EFFECTS[key];
+    if (data.steps.some(([step]) => step === name)) save();
+    else mark(name);
+    const result = draw();
+    delete data.active;
     save();
+    return result;
   }
   // 只检查已经完成链接的新程序。成功时不读取任何日志，不打开 Three 的同步调试开关。
   function inspect(programs) {
@@ -62,7 +103,15 @@ export function createTrace(trial) {
     }
   }
   return {
-    data, mark, inspect,
+    data, mark, inspect, effect, profile,
+    firstRender(key, pass) {
+      if (!pass) return;
+      const render = pass.render;
+      pass.render = function (...args) {
+        this.render = render;
+        return effect(key, () => render.apply(this, args));
+      };
+    },
     get frames() { return frames; },
     currentSize: () => size?.(),
     attach(target, quality) {

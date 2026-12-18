@@ -1,8 +1,12 @@
 // 此模块只由 ?diag 动态载入。读硬件信息使用独立的 1×1 画布，不创建 Three 场景。
 import { chooseTier, isMobileDevice, pixelLimit } from '../core/quality.js';
 import { BUILD, readTrace, startup } from '../core/startup-trace.js';
+import { EFFECTS, safetyPlan, safeProfile } from '../core/graphics-safety.js';
 
 const UNKNOWN = '未提供';
+const LEVEL_NAMES = ['完整高清', '高清（关景深、泛光）', '中档', '流畅', '静态版'];
+const STATUS = { starting: '启动中，尚未确认稳定', ok: '正常', static: '静态保护' };
+const SOURCE = { manual: '手动', url: '链接指定', auto: '自动', retry: '重新尝试' };
 export const TESTS = {
   low: ['流畅', 'quality=low'],
   medium: ['中档', 'quality=medium'],
@@ -38,9 +42,16 @@ export function probeGraphics() {
   return result;
 }
 
-export function automaticTier(gpu) {
+function automaticProfile(gpu, last) {
   const mobile = isMobileDevice();
-  return chooseTier(mobile ? '' : gpu.renderer || '', mobile, navigator.hardwareConcurrency, navigator.deviceMemory);
+  const tier = chooseTier(mobile ? '' : gpu.renderer || '', mobile, navigator.hardwareConcurrency, navigator.deviceMemory);
+  return safeProfile(tier, safetyPlan(last, { preference: 'auto' }, BUILD));
+}
+
+export function automaticTier(gpu) {
+  const auto = automaticProfile(gpu, readTrace());
+  if (auto.tier === 'static') return 'low';
+  return auto.level === 1 || (auto.off.length && auto.tier === 'high') ? 'simple' : auto.tier;
 }
 
 function traceRows(data, current) {
@@ -54,6 +65,18 @@ function traceRows(data, current) {
     ['着色器错误', data.errors + ' 次' + (data.logs.length ? ' · ' + data.logs.join(' / ') : '')],
   ];
   if (data.tier) rows.push(['实际档位', data.tier === 'high' ? '高清' : TESTS[data.tier]?.[0] || data.tier]);
+  if (data.status) rows.push(['启动状态', STATUS[data.status]], ['选择来源', SOURCE[data.source]]);
+  if (data.effects) rows.push(['启动特效', Object.entries(EFFECTS)
+    .map(([key, name]) => name + (data.effects[key] ? '开' : '关')).join(' · ')]);
+  if (data.active) rows.push(['中断时正在启用', EFFECTS[data.active]]);
+  if (data.misses) rows.push(['上次手动档中断', data.misses + ' 次']);
+  const incident = data.policy?.incident;
+  if (incident) {
+    rows.push(['上次异常', new Date(incident.at).toLocaleString('zh-CN') + ' · ' + LEVEL_NAMES[incident.from]
+      + ' · ' + incident.step + ' · ' + incident.version]);
+    rows.push(['保护上限', LEVEL_NAMES[data.policy.level]]);
+    if (data.policy.off?.length) rows.push(['单独关闭', data.policy.off.map(key => EFFECTS[key]).join('、')]);
+  }
   const size = current && startup?.currentSize() || data;
   if (size.ratio) rows.push(['实际绘制', scale(size.ratio) + ' · ' + formatSize(size.width, size.height)]);
   if (data.fps != null) rows.push(['前 10 秒', data.fps + ' fps']);
@@ -62,9 +85,9 @@ function traceRows(data, current) {
 
 export function buildReport(gpu, trial, live) {
   const mobile = isMobileDevice();
-  const auto = automaticTier(gpu);
-  const ratio = pixelLimit(auto, innerWidth, innerHeight, devicePixelRatio, mobile);
   const last = readTrace();
+  const auto = automaticProfile(gpu, last);
+  const ratio = gpu.webgl2 && auto.tier !== 'static' && pixelLimit(auto.tier, innerWidth, innerHeight, devicePixelRatio, mobile);
   const groups = [
     ['上次启动', traceRows(last)],
     ['显卡与绘制', [
@@ -74,8 +97,8 @@ export function buildReport(gpu, trial, live) {
       ['最大纹理尺寸', gpu.maxTexture ?? UNKNOWN],
       ['浮点渲染目标', gpu.float || UNKNOWN],
       ['多重采样上限', gpu.samples == null ? UNKNOWN : gpu.samples + ' 倍'],
-      ['自动档', gpu.webgl2 ? TESTS[auto][0] : '静态版'],
-      ['预计绘制', gpu.webgl2 ? scale(ratio) + ' · ' + formatSize(Math.floor(innerWidth * ratio), Math.floor(innerHeight * ratio)) : '无'],
+      ['自动档', gpu.webgl2 ? LEVEL_NAMES[auto.level] : '静态版'],
+      ['预计绘制', ratio ? scale(ratio) + ' · ' + formatSize(Math.floor(innerWidth * ratio), Math.floor(innerHeight * ratio)) : '无'],
     ]],
     ['设备与浏览器', [
       ['网站构建时间', BUILD],

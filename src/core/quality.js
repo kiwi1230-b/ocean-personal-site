@@ -1,6 +1,7 @@
 // 设备性能分级：决定生物数量、植被密度、分辨率等
 // 可用网址参数强制指定：?quality=high | medium | low
 import { lensStrength } from './lens.js';
+import { safeProfile } from './graphics-safety.js';
 
 const PRESETS = {
   high: { pixelRatio: 2, fish: 1400, coral: 900, grass: 3500, particles: 3000, bubbles: 500, terrain: [160, 560], godrays: 16, rocks: 220, starfish: 160, crabs: 14, shadows: 2048, dof: true, ao: false, bloom: true, chroma: true },
@@ -33,7 +34,7 @@ function readRenderer() {
 }
 
 export function rendererOptions(quality) {
-  const antialias = !(quality.dof || quality.ao || quality.bloom);
+  const antialias = quality.msaa !== false && !(quality.dof || quality.ao || quality.bloom);
   // 直出画质需要画布自身支持抗锯齿。显式选档或手机未提前创建画布，交给 Three 初始化。
   const canvas = antialias ? undefined : detectedCanvas;
   detectedCanvas = undefined;
@@ -61,21 +62,28 @@ export function isMobileDevice() {
 
 // 预取资源和真正建场景共用同一份决定，测试选档不会写回访客的画质偏好。
 export let launchQuality;
-export function prepareQuality(params) {
-  launchQuality = detectQuality(params);
+export function prepareQuality(params, plan) {
+  launchQuality = detectQuality(params, plan);
   return launchQuality;
 }
 
-export function detectQuality(params = new URLSearchParams(location.search)) {
-  const mobile = isMobileDevice();
+export function qualityChoice(params) {
   let saved;
   try { saved = localStorage.getItem(QUALITY_KEY); } catch { /* 隐私模式下仍可自动选档 */ }
-  const forced = params.get('quality');
-  const preference = Object.hasOwn(PRESETS, forced) ? forced : ['high', 'low'].includes(saved) ? saved : 'auto';
-  const tier = preference === 'auto'
-    ? chooseTier(mobile ? '' : (rendererName ??= readRenderer()), mobile, navigator.hardwareConcurrency, navigator.deviceMemory)
+  const value = params.get('quality');
+  const forced = Object.hasOwn(PRESETS, value);
+  return { forced, preference: forced ? value : ['high', 'low'].includes(saved) ? saved : 'auto' };
+}
+
+export function detectQuality(params = new URLSearchParams(location.search), plan = qualityChoice(params), gpu) {
+  const mobile = isMobileDevice();
+  const { preference } = plan;
+  const requested = preference === 'auto'
+    ? chooseTier(mobile ? '' : (gpu ?? (rendererName ??= readRenderer())), mobile, navigator.hardwareConcurrency, navigator.deviceMemory)
     : preference;
 
+  const profile = safeProfile(requested, plan);
+  const { tier, off } = profile;
   const preset = { ...PRESETS[tier] };
   if (mobile && tier === 'high') {
     preset.shadows = PHONE_SHADOWS;
@@ -89,8 +97,10 @@ export function detectQuality(params = new URLSearchParams(location.search)) {
   // 环境遮蔽默认关闭：它在远处细碎的珊瑚枝上会算出成片黑点，而且几乎让帧率减半；?ao=1 可临时打开对比
   if (params.get('ao')) preset.ao = params.get('ao') === '1';
   if (params.get('bloom') === '0') preset.bloom = false; // ?bloom=0 关闭泛光
+  if (profile.level === 1) preset.dof = preset.bloom = false;
+  for (const effect of off) preset[effect] = effect === 'shadows' ? 0 : false;
   return {
-    tier,
+    ...profile,
     preference,
     ...preset,
     pixelRatio: pixelLimit(tier, innerWidth, innerHeight, devicePixelRatio, mobile),

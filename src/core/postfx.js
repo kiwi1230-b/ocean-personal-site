@@ -8,6 +8,7 @@ import { LOOK_ON, CINE } from './look.js';
 import { shared } from './env.js';
 import { LENS_GLSL } from './lens.js';
 import { preparePostMaterials } from './startup-materials.js';
+import { startup } from './startup-trace.js';
 
 const SCENE_SAMPLES = 4;
 const PHONE_SAMPLES = 2;
@@ -270,11 +271,12 @@ function createSceneBuffer(renderer, quality, size) {
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
   const supported = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES);
   // 只往下尝试。手机支持两次采样但分配失败时，不再申请更大的四次采样缓冲。
-  const order = quality.mobile && supported?.includes(PHONE_SAMPLES)
+  const order = quality.msaa === false ? [0] : quality.mobile && supported?.includes(PHONE_SAMPLES)
     ? [PHONE_SAMPLES, 0] : [SCENE_SAMPLES, PHONE_SAMPLES, 0];
   for (const n of order) {
     if (n && !supported?.includes(n)) continue;
-    const target = trySceneBuffer(renderer, quality, size, n);
+    const allocate = () => trySceneBuffer(renderer, quality, size, n);
+    const target = n && startup ? startup.effect('msaa', allocate) : allocate();
     if (target) return target;
     if (gl.isContextLost()) break;
   }
@@ -290,6 +292,7 @@ export function createPostFX(renderer, scene, camera, quality, dust) {
     applyDirectGrade(scene);
     return null;
   }
+  quality.msaa = !!sceneTarget.samples;
   // 只有场景需要多重采样和深度。泛光会回写输入，不能直接让它往多采样目标上画。
   const first = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
   // 高档色散要在已映射到 sRGB 的邻近像素间插值，换成先插值再映射会改变轮廓颜色。

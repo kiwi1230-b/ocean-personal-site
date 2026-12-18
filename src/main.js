@@ -40,7 +40,7 @@ import { createDepthGauge, depthLabel } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
-import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
+import { createQualityMenu, restoreDistance, showSaferPicture } from './ui/quality-menu.js';
 import { watchGraphics } from './ui/graphics-recovery.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels, registerModels } from './core/models.js';
@@ -65,7 +65,9 @@ patchSettings.fastCaustics = quality.tier !== 'high';
 const container = document.getElementById('app');
 
 // —— 渲染器 / 场景 / 相机 ——
-const renderer = new THREE.WebGLRenderer(rendererOptions(quality));
+const options = rendererOptions(quality);
+const makeRenderer = () => new THREE.WebGLRenderer(options);
+const renderer = options.antialias ? startup.effect('msaa', makeRenderer) : makeRenderer();
 startup.attach(renderer, quality);
 // Three 在第一次绘制时会同步读回三份编译日志。保留 ?debug 检查，正常游动不等待显卡回传。
 renderer.debug.checkShaderErrors = quality.debug;
@@ -159,6 +161,11 @@ modules.forEach((m) => scene.add(m.object));
 
 const dust = quality.lensDust ? createLensDust(quality) : null;
 const postfx = createPostFX(renderer, scene, camera, quality, dust);
+if (!postfx) quality.msaa = !!renderer.getContext().getContextAttributes()?.antialias;
+startup.profile(quality);
+if (quality.shadows) startup.firstRender('shadows', renderer.shadowMap);
+startup.firstRender('dof', postfx?.dof);
+startup.firstRender('bloom', postfx?.bloom);
 const directLens = !postfx ? createDirectLens(renderer, quality.lens, dust) : null;
 const warmup = createModelWarmup(renderer, scene, camera, postfx?.sceneTarget ?? null, !postfx ? applyDirectGrade : null);
 
@@ -196,6 +203,7 @@ const veil = createVeil(uiRoot);
 const sound = createSound(uiRoot, quality.mobile);
 if (!params.has('diag')) createQualityMenu(uiRoot, quality, travel);
 let initialRoute = true;
+let pendingNotice = quality.safer;
 const router = createRouter(content.byRoute, (node) => {
   rig.setFocus(node ? stations.spotOf(node.section) : null); // 打开内容时镜头转向对应物件
   if (!node) { panel.close(); return; }
@@ -442,6 +450,10 @@ function frame(dt, now = performance.now()) {
   graphics.drawn();
   loader.tick();
   startup.drawn(loader.isDone);
+  if (pendingNotice && loader.isDone) {
+    pendingNotice = false;
+    showSaferPicture(uiRoot, travel);
+  }
 
   if (quality.debug) {
     debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${quality.pixelRatio.toFixed(2)}  景深 ${postfx?.dof?.enabled ? '开' : '关'}  泛光 ${postfx?.bloom?.enabled ? '开' : '关'}  阴影 ${shadowsActive ? quality.shadows : '关'}  密度 ${quality.density}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;

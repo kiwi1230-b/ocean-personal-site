@@ -4,9 +4,8 @@ import { resumeDistance } from './core/dive-position.js';
 import { requireTap } from './core/tap.js';
 import { bindArticle } from './ui/article.js';
 import { DISTANCE_KEY } from './ui/quality-menu.js';
-import { prepareQuality } from './core/quality.js';
-import { beginTrace } from './core/startup-trace.js';
-import { beginGraphics, clearGraphicsStart } from './core/graphics-session.js';
+import { readTrace, startup } from './core/startup-trace.js';
+import { planLaunch, clearGraphicsStart } from './core/graphics-session.js';
 import { configureMirror, modelResource, primeAsset } from './core/asset-request.js';
 import modelFiles, { mirror, shore } from 'virtual:ocean-assets';
 
@@ -38,6 +37,11 @@ function primeShallows(quality) {
 function syncReader() {
   reader.querySelector('.reader-menu').open = false;
   enter.href = modeUrl(false);
+  if (enter.dataset.retry) {
+    const url = new URL(enter.href);
+    url.searchParams.set('retry3d', '1');
+    enter.href = url.href;
+  }
   reader.scrollTop = 0;
   const current = reader.querySelector('article:target') || reader.querySelector('.reader-home');
   articleEvents?.abort();
@@ -55,9 +59,11 @@ function read(failed) {
   document.getElementById('loader')?.remove();
   if (failed) {
     const status = document.getElementById('reader-status');
-    status.textContent = '3D 暂时不可用，可继续浏览。';
+    const safe = failed === 'safe';
+    status.textContent = safe ? '上次没能正常显示，已切换到静态版。' : '3D 暂时不可用，可继续浏览。';
     status.hidden = false;
-    enter.textContent = '重试 3D';
+    enter.textContent = safe ? '再试一次 3D' : '重试 3D';
+    if (safe) enter.dataset.retry = '1';
     // 保持锚点，让重试按钮能真正重新加载三维场景。
     history.replaceState(history.state, '', modeUrl(true));
   }
@@ -94,10 +100,10 @@ async function start(trial) {
       console.warn('无法恢复试读，继续加载海景。', error);
     }
   }
-  if (document.body.classList.contains('is-reading')) return read(false);
-  if (!beginGraphics(recovering || !!trial)) return unavailable();
-  const trace = beginTrace(trial?.id);
-  const quality = prepareQuality(trial?.params);
+  if (document.body.classList.contains('is-reading')) return read(readTrace()?.status === 'static' ? 'safe' : false);
+  const quality = await planLaunch(trial, recovering);
+  if (quality === null) return read('safe');
+  if (!quality) return unavailable();
   configureMirror(mirror, import.meta.env.BASE_URL, location.origin, document.getElementById('ocean-shore')?.href);
   skip.href = modeUrl(true);
   // 复用静态首页的同机位海景。画布准备好之前就能看到完整的浅滩。
@@ -107,7 +113,7 @@ async function start(trial) {
   // 保留原链接的纯 HTML 入口，但在三维模式下移除重复锚点，避免浏览器把键盘焦点交给隐藏正文。
   import('./main.js').then(() => reader.remove(), (error) => {
     console.warn('无法启动三维场景', error);
-    trace.mark('启动失败');
+    startup.mark('启动失败');
     if (trial) return offerRetry(document.getElementById('loader'), '无法启动测试');
     unavailable();
   });

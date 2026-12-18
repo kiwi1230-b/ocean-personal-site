@@ -1,5 +1,8 @@
-// 同一标签页在进场时意外重载，先保留静态海景，让访客自己决定是否再启动显卡。
-// 正常刷新、切换画质和离开页面都会清除标记。只保留时间戳，不记录设备信息。
+import { BUILD, beginTrace, readTrace, rememberStatic } from './startup-trace.js';
+import { reserveLaunch, safetyPlan } from './graphics-safety.js';
+import { detectQuality, prepareQuality, qualityChoice, QUALITY_KEY } from './quality.js';
+
+// localStorage 不可用或只有旧版记录时，保留原来的同标签页短时重载保护。
 const KEY = 'ocean-graphics-start';
 const EXPIRES = 120000;
 const STABLE = 5000;
@@ -32,4 +35,41 @@ export function beginGraphics(resumingStory = false) {
 
 export function graphicsReady() {
   setTimeout(clearGraphicsStart, STABLE);
+}
+
+export async function planLaunch(trial, recovering) {
+  const params = trial?.params || new URLSearchParams(location.search);
+  if (trial) {
+    const quality = prepareQuality(params);
+    beginTrace(trial.id, { initial: quality });
+    return quality;
+  }
+  const reservation = await reserveLaunch().catch(() => ({}));
+  const previous = readTrace();
+  const retry = params.has('retry3d');
+  if (retry) {
+    const url = new URL(location.href);
+    url.searchParams.delete('retry3d');
+    history.replaceState(history.state, '', url.href);
+  }
+  const plan = safetyPlan(previous, qualityChoice(params), BUILD, { retry, concurrent: reservation.concurrent });
+  if (plan.forget) {
+    try { localStorage.removeItem(QUALITY_KEY); } catch { /* 本次仍回到自动档 */ }
+  }
+  if (plan.static) {
+    if (!reservation.concurrent && previous.status !== 'static') rememberStatic(previous, plan.policy);
+    reservation.release?.();
+    return null;
+  }
+  if (!beginGraphics(recovering || retry || plan.forced || previous?.status)) {
+    reservation.release?.();
+    return false;
+  }
+  // 连用于自动选档的 WebGL2 探测也可能触发驱动故障。先按不访问显卡的配置登记，再校正。
+  const initial = detectQuality(params, plan, '');
+  const trace = beginTrace(null, { ...reservation, plan, initial });
+  const quality = prepareQuality(params, plan);
+  trace.profile(quality);
+  if (initial.tier !== quality.tier) trace.mark('确认绘制档位');
+  return quality;
 }

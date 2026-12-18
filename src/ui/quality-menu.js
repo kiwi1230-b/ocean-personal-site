@@ -1,8 +1,10 @@
 // 切换要重建画布、场景和模型，只在本标签页恢复一次进度。
 import { QUALITY_KEY } from '../core/quality.js';
 import { bindDisclosure, el } from './dom.js';
+import { requireTap } from '../core/tap.js';
 
 export const DISTANCE_KEY = 'ocean-quality-distance';
+const NOTICE_MS = 10000;
 const LABELS = { auto: '自动', low: '流畅', high: '高清' };
 
 // 切换画质或显卡无法恢复时才走这里。禁止会话存储时用当前历史项兜底。
@@ -41,6 +43,18 @@ function switchTo(value, distance) {
     if (value !== 'auto') url.searchParams.set('quality', value);
   }
   restartAt(distance, url);
+}
+
+export function showSaferPicture(root, travel) {
+  const notice = el('div', 'quality-notice');
+  notice.setAttribute('role', 'status');
+  const tryHigh = el('button', '', '试试高清');
+  requireTap(tryHigh);
+  tryHigh.onclick = () => switchTo('high', travel.distance);
+  notice.append(el('span', '', '上次没能正常显示，已换成更稳的画面'), tryHigh);
+  root.append(notice);
+  setTimeout(() => { if (!notice.matches(':focus-within')) notice.remove(); }, NOTICE_MS);
+  tryHigh.addEventListener('blur', () => notice.remove());
 }
 
 export function createQualityMenu(root, quality, travel) {

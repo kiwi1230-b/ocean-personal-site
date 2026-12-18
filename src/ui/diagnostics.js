@@ -78,7 +78,7 @@ export function showDiagnostics(start) {
   const gpu = probeGraphics();
   const auto = automaticTier(gpu);
   for (const [id, [label]] of Object.entries(TESTS)) {
-    const option = el('option', '', label + (id === auto ? ' · 自动' : ''));
+    const option = el('option', '', label + (id === auto ? ' · 推荐' : ''));
     option.value = id;
     list.append(option);
   }

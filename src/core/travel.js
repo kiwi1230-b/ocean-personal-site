@@ -42,14 +42,17 @@ export class Travel {
     }, { passive: true });
 
     let lastY = null;
-    target.addEventListener('touchstart', (e) => { lastY = inUi(e) ? null : e.touches[0].clientY; }, { passive: true });
+    target.addEventListener('touchstart', (e) => {
+      lastY = e.touches.length === 1 && !inUi(e) ? e.touches[0].clientY : null;
+    }, { passive: true });
     target.addEventListener('touchmove', (e) => {
-      if (inUi(e)) { lastY = null; return; }
+      if (lastY === null || e.touches.length !== 1 || inUi(e)) { lastY = null; return; }
       const y = e.touches[0].clientY;
-      if (lastY !== null) this.push((lastY - y) * 0.2);
+      this.push((lastY - y) * 0.2);
       lastY = y;
     }, { passive: true });
     target.addEventListener('touchend', () => { lastY = null; });
+    target.addEventListener('touchcancel', () => { lastY = null; });
 
     target.addEventListener('keydown', (e) => {
       if (!isSceneKey(e)) return;

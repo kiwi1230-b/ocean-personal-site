@@ -1,6 +1,7 @@
 // 阅读版不加载 Three.js。即使图形模块无法下载或显卡无法建立上下文，正文仍在当前页面。
 import { modeUrl, offerRetry } from './ui/loader.js';
 import { resumeDistance } from './core/dive-position.js';
+import { requireTap } from './core/tap.js';
 import { bindArticle } from './ui/article.js';
 import { DISTANCE_KEY } from './ui/quality-menu.js';
 import { detectQuality } from './core/quality.js';
@@ -11,6 +12,8 @@ import modelFiles, { mirror, shore } from 'virtual:ocean-assets';
 const reader = document.getElementById('reader');
 const enter = document.getElementById('enter-ocean');
 const skip = document.getElementById('read-now');
+requireTap(skip);
+requireTap(document.getElementById('retry-scene'));
 let articleEvents;
 
 // 只在确实从水面进入时抢先取首屏文件。直达内容、恢复位置和静态浏览都不多发请求。

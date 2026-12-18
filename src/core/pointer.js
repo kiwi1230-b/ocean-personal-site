@@ -1,8 +1,7 @@
 // 鼠标：屏幕坐标、平滑后的视差偏移、指向场景的射线、点击回调
 import * as THREE from 'three';
 import { sampleLens } from './lens.js';
-
-export const TAP_DISTANCE = 10; // 手指滑动超过这个距离当作游动，不打开沿途站点
+import { TAP_DISTANCE } from './tap.js';
 
 // 试读时鼠标移近发光的鱼，只有这一条不再受惊，其他鱼照常避让。
 export function readingFish(pointer, pos) {

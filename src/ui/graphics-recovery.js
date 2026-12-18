@@ -3,6 +3,7 @@ import { el } from './dom.js';
 import { modeUrl } from './loader.js';
 import { restartAt } from './quality-menu.js';
 import { depthLabel } from './depth-gauge.js';
+import { requireTap } from '../core/tap.js';
 
 const RETRY_DELAY = 4000;
 
@@ -21,6 +22,8 @@ function showPause(travel) {
   retry.onclick = () => restartAt(travel.distance);
   const read = el('a', '', '静态浏览');
   read.href = modeUrl(true);
+  requireTap(retry);
+  requireTap(read);
   actions.append(retry, read);
   dialog.append(depth, status, actions);
   dialog.addEventListener('cancel', (event) => event.preventDefault());

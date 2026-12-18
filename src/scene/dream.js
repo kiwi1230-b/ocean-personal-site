@@ -1,7 +1,7 @@
 // 发光对象随机出现，内容顺着下潜方向展开，同一处可以反复读。
 import { world } from '../core/zones.js';
 import { smoothstep } from '../core/env.js';
-import { TAP_DISTANCE } from '../core/pointer.js';
+import { TAP_DISTANCE } from '../core/tap.js';
 import { createDreamReader } from '../ui/dream-reader.js';
 import { chooseHost, createDreamLight, locate } from './dream-host.js';
 

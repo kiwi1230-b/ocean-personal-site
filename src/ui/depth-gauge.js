@@ -1,6 +1,7 @@
 // 深度计：右侧竖条，只管两件事——显示现在游到哪了、点刻度直接游到那个板块；点顶部的「水面」回到起点。
 // 当前板块的名字一直显示，其余板块指上去才显示；完整的多级目录只在右上角「目录」里（ui/toc.js），这里不重复
 import { world } from '../core/zones.js';
+import { requireTap } from '../core/tap.js';
 import { el } from './dom.js';
 
 const MAX_DEPTH_M = 60; // 终点显示的深度（米）
@@ -41,6 +42,7 @@ export function createDepthGauge(root, sections, { onSurface } = {}) {
   const surface = el('button', 'gauge-label gauge-surface', '水面');
   surface.setAttribute('aria-label', '回到水面');
   surface.title = '回到水面';
+  requireTap(surface);
   surface.addEventListener('click', () => onSurface?.());
   gauge.append(readout, surface, track, el('div', 'gauge-label', '深海'));
   root.appendChild(gauge);

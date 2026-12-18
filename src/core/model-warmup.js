@@ -1,6 +1,7 @@
 // 把编译、贴图上传和替换分散到不同帧。预热的是最终材质，包含摆尾、焦散等注入。
 import { Box2, Group, Texture, Vector2 } from 'three';
 import { createTextureWindow } from './texture-window.js';
+import { startup } from './startup-trace.js';
 
 const UPLOADS_PER_FRAME = 1;
 const STARTUP_UPLOADS = 2;
@@ -55,6 +56,7 @@ export async function compileForScene(renderer, object, camera, scene, target) {
     renderer.setRenderTarget(previous);
   }
   await compiled;
+  startup?.inspect(programs);
   // Three r187 只等链接完成，直到第一次可见才查询参数位置。预先填充水母等远处材质的缓存。
   // 异步期间占位模型可能已被释放。后续版本若不再提供此缓存接口，沿用首次绘制的初始化。
   for (const program of programs) {
@@ -68,6 +70,7 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
   let windowed;
   let preparing = 0;
   let compilingScene = false;
+  let firstUpload = true;
 
   function prepare(job, distance) {
     const stage = new Group();
@@ -142,6 +145,10 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
       }
       // 还没开始绘制海景时利用空隙多传几张。游动时每帧只传一张小图或一段大图。
       const limit = starting ? STARTUP_UPLOADS : UPLOADS_PER_FRAME;
+      if (firstUpload && uploads.length) {
+        firstUpload = false;
+        startup?.mark('上传贴图');
+      }
       windowed?.update(distance, uploads.length === 0);
       for (let i = 0; i < limit && uploads.length; i++) {
         if (uploads[0]()) uploads.shift();

@@ -4,7 +4,8 @@ import { resumeDistance } from './core/dive-position.js';
 import { requireTap } from './core/tap.js';
 import { bindArticle } from './ui/article.js';
 import { DISTANCE_KEY } from './ui/quality-menu.js';
-import { detectQuality } from './core/quality.js';
+import { prepareQuality } from './core/quality.js';
+import { beginTrace } from './core/startup-trace.js';
 import { beginGraphics, clearGraphicsStart } from './core/graphics-session.js';
 import { configureMirror, modelResource, primeAsset } from './core/asset-request.js';
 import modelFiles, { mirror, shore } from 'virtual:ocean-assets';
@@ -17,7 +18,7 @@ requireTap(document.getElementById('retry-scene'));
 let articleEvents;
 
 // 只在确实从水面进入时抢先取首屏文件。直达内容、恢复位置和静态浏览都不多发请求。
-function primeShallows() {
+function primeShallows(quality) {
   const params = new URLSearchParams(location.search);
   if ((location.hash && location.hash !== '#/') || params.has('dream') || params.has('view')) return;
   if (history.state?.[DISTANCE_KEY] || resumeDistance()) return;
@@ -25,7 +26,6 @@ function primeShallows() {
   const root = import.meta.env.BASE_URL;
   // 浅滩贴图所有画质相同，让网络先动起来，不必等电脑唤醒显卡。
   primeAsset(root + shore.file);
-  const quality = detectQuality();
   const firstMarker = reader.querySelector('.reader-home').dataset.firstMarker;
   for (const slot of ['clownfish', firstMarker]) {
     if (!Object.hasOwn(modelFiles, slot)) continue;
@@ -84,7 +84,7 @@ function unavailable() {
   offerRetry(document.getElementById('loader'), '海景暂时中断，已保留潜水位置');
 }
 
-async function start() {
+async function start(trial) {
   const recovering = new URLSearchParams(location.search).has('story');
   if (recovering) {
     try {
@@ -95,7 +95,9 @@ async function start() {
     }
   }
   if (document.body.classList.contains('is-reading')) return read(false);
-  if (!beginGraphics(recovering)) return unavailable();
+  if (!beginGraphics(recovering || !!trial)) return unavailable();
+  const trace = beginTrace(trial?.id);
+  const quality = prepareQuality(trial?.params);
   configureMirror(mirror, import.meta.env.BASE_URL, location.origin, document.getElementById('ocean-shore')?.href);
   skip.href = modeUrl(true);
   // 复用静态首页的同机位海景。画布准备好之前就能看到完整的浅滩。
@@ -105,9 +107,13 @@ async function start() {
   // 保留原链接的纯 HTML 入口，但在三维模式下移除重复锚点，避免浏览器把键盘焦点交给隐藏正文。
   import('./main.js').then(() => reader.remove(), (error) => {
     console.warn('无法启动三维场景', error);
+    trace.mark('启动失败');
+    if (trial) return offerRetry(document.getElementById('loader'), '无法启动测试');
     unavailable();
   });
-  if (!recovering) primeShallows();
+  if (!recovering) primeShallows(quality);
 }
 
-start();
+if (document.body.classList.contains('is-diagnosing')) {
+  import('./ui/diagnostics.js').then(({ showDiagnostics }) => showDiagnostics(start));
+} else start();

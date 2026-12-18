@@ -53,11 +53,21 @@ export function pixelLimit(tier, w = innerWidth, h = innerHeight, dpr = devicePi
   return Math.min(dpr || 1, PRESETS[tier].pixelRatio, Math.sqrt(budget / Math.max(1, w * h)));
 }
 
-export function detectQuality() {
-  const params = new URLSearchParams(location.search);
-  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
+export function isMobileDevice() {
+  return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
     || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
     || matchMedia('(pointer: coarse) and (hover: none)').matches;
+}
+
+// 预取资源和真正建场景共用同一份决定，测试选档不会写回访客的画质偏好。
+export let launchQuality;
+export function prepareQuality(params) {
+  launchQuality = detectQuality(params);
+  return launchQuality;
+}
+
+export function detectQuality(params = new URLSearchParams(location.search)) {
+  const mobile = isMobileDevice();
   let saved;
   try { saved = localStorage.getItem(QUALITY_KEY); } catch { /* 隐私模式下仍可自动选档 */ }
   const forced = params.get('quality');

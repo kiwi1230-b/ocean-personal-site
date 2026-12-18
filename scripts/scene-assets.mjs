@@ -164,7 +164,7 @@ export function sceneAssetPlugin(verified = {}) {
         }` : '';
       return html.replace('<!-- scene-modules -->', () => `<script>
       const oceanParams = new URLSearchParams(location.search);
-      if (!oceanParams.has('read') && !oceanParams.has('story')) {${connect}
+      if (!oceanParams.has('read') && !oceanParams.has('story') && !oceanParams.has('diag')) {${connect}
         for (const href of ${JSON.stringify(modules)}) {
           const link = document.createElement('link');
           link.rel = 'modulepreload';

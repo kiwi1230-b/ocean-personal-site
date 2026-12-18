@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { shared, updateEnvironment, depthFactor, baseHeight } from './core/env.js';
 import { lookFocus } from './core/look.js';
-import { detectQuality, createFpsGuard, pixelLimit, rendererOptions } from './core/quality.js';
+import { launchQuality as quality, createFpsGuard, pixelLimit, rendererOptions } from './core/quality.js';
+import { startup } from './core/startup-trace.js';
 import { DetailView } from './core/distance-detail.js';
 import { patchSettings } from './core/material-patch.js';
 import { Travel, isSceneKey } from './core/travel.js';
@@ -53,7 +54,6 @@ import { createMantas } from './creatures/manta.js';
 import { createCritters } from './creatures/critters.js';
 import { createJellyfish } from './creatures/jellyfish.js';
 
-const quality = detectQuality();
 registerModels(modelFiles);
 const SHADOW_INTERVAL = 2; // 阴影隔帧更新，瞬移时立即重画
 const MOBILE_INTERVAL = 1000 / 30;
@@ -66,6 +66,7 @@ const container = document.getElementById('app');
 
 // —— 渲染器 / 场景 / 相机 ——
 const renderer = new THREE.WebGLRenderer(rendererOptions(quality));
+startup.attach(renderer, quality);
 // Three 在第一次绘制时会同步读回三份编译日志。保留 ?debug 检查，正常游动不等待显卡回传。
 renderer.debug.checkShaderErrors = quality.debug;
 if (quality.debug) renderer.info.autoReset = false; // 调试计数覆盖整帧，包含最后的镜片绘制
@@ -193,7 +194,7 @@ const gauge = createDepthGauge(uiRoot, content.allSections, { onSurface: toSurfa
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
 const sound = createSound(uiRoot, quality.mobile);
-createQualityMenu(uiRoot, quality, travel);
+if (!params.has('diag')) createQualityMenu(uiRoot, quality, travel);
 let initialRoute = true;
 const router = createRouter(content.byRoute, (node) => {
   rig.setFocus(node ? stations.spotOf(node.section) : null); // 打开内容时镜头转向对应物件
@@ -318,6 +319,7 @@ if (priming) {
 }
 // 固定场景的着色器和资源包同时准备，下载结束后不再串行地多等一轮编译。
 // 先让海景主体完成编译，在贴图分段上传期间准备后期，避免同时提交所有程序。
+startup.mark('编译着色器');
 const preparing = warmup.start(fishSchools.preload).then(() => postfx?.prepare());
 const sceneReady = loader.waitFor(firstView, preparing, frozen);
 const loading = sceneReady.then((started) => {
@@ -439,6 +441,7 @@ function frame(dt, now = performance.now()) {
   }
   graphics.drawn();
   loader.tick();
+  startup.drawn(loader.isDone);
 
   if (quality.debug) {
     debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${quality.pixelRatio.toFixed(2)}  景深 ${postfx?.dof?.enabled ? '开' : '关'}  泛光 ${postfx?.bloom?.enabled ? '开' : '关'}  阴影 ${shadowsActive ? quality.shadows : '关'}  密度 ${quality.density}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;

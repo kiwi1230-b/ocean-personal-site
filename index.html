@@ -24,7 +24,11 @@
       </div>
     </div>
     <script>
-      if (!new URLSearchParams(location.search).has('read')) {
+      const entryParams = new URLSearchParams(location.search);
+      if (!entryParams.has('read') && entryParams.has('diag')) {
+        document.body.className = 'is-diagnosing';
+        document.getElementById('loader').hidden = true;
+      } else if (!entryParams.has('read')) {
         document.body.className = 'is-loading';
         // 正常加载时不展示额外入口。即使模块一直没下完，久等后也可以保留原文链接继续浏览。
         const skip = document.getElementById('read-now');

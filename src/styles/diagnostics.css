@@ -1,0 +1,73 @@
+.diag, .diag-bar, .diag-manual {
+  --foam: #85f1df;
+  --mist: #abd0d9;
+  --rule: 1px solid #c1fbff29;
+  color: #f2feff;
+  font-variant-numeric: tabular-nums;
+}
+.diag {
+  position: fixed; inset: 0; overflow-y: auto;
+  background: radial-gradient(ellipse at 20% 0, #10536a 0%, transparent 58%), linear-gradient(#062c42, #031929);
+}
+.diag-content {
+  width: min(660px, 100%); margin: auto;
+  padding: max(28px, env(safe-area-inset-top)) 20px max(50px, env(safe-area-inset-bottom));
+}
+.diag header, .diag-picker, .diag-section summary, .diag-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.diag h1 { font-size: 26px; letter-spacing: 0.1em; font-weight: 500; }
+.diag p, .diag dt { font-size: 13px; color: var(--mist); }
+.diag button, .diag select, .diag-bar :is(button, a), .diag-manual button {
+  appearance: none; font: inherit; color: inherit; border: 1px solid #c1fbff59;
+  background: #041d30a8; border-radius: 12px; min-height: 46px; padding: 0 16px;
+  white-space: nowrap; text-decoration: none; cursor: pointer;
+}
+.diag button:hover, .diag-bar :is(button, a):hover { filter: brightness(1.13); }
+.diag .diag-copy, .diag-bar .diag-copy, .diag-manual button {
+  background: var(--foam); color: #043341; font-weight: 500;
+}
+.diag-picker { margin: 24px 0 6px; }
+.diag select { flex: 1; min-width: 0; padding: 0 10px; appearance: auto; font-size: 16px; }
+.diag option { color: #052d42; background: #fff; }
+.diag :disabled { opacity: 0.5; cursor: default; }
+.diag-info { margin-top: 21px; border-top: var(--rule); }
+.diag-section { border-bottom: var(--rule); }
+.diag-section summary { padding: 15px 0; list-style: none; cursor: pointer; font-weight: 500; }
+.diag-section summary::-webkit-details-marker { display: none; }
+.diag-section summary small { margin-left: auto; color: var(--mist); font-weight: 400; flex-shrink: 0; }
+.diag-section summary::after {
+  content: ''; width: 7px; height: 7px; border-right: 1px solid var(--foam);
+  border-bottom: 1px solid var(--foam); transform: rotate(45deg); margin: -3px 4px 0 0; flex-shrink: 0;
+}
+.diag-section[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
+.diag-section dl {
+  display: grid; grid-template-columns: auto 1fr; gap: 8px 18px;
+  padding: 0 0 20px; font-size: 14px; overflow-wrap: anywhere;
+}
+.diag-section dd { color: #e4faff; min-width: 0; }
+.diag-bar {
+  position: fixed; top: max(18px, env(safe-area-inset-top)); left: 18px; z-index: 80;
+  background: #031929f2; border: var(--rule); border-radius: 14px;
+  padding: 4px 6px 4px 12px; font-size: 13px; gap: 6px;
+}
+.diag-bar :is(button, a) { min-height: 40px; padding: 0 12px; display: grid; place-items: center; }
+.diag-live { margin-right: auto; }
+.diag-manual {
+  width: min(520px, 94vw); margin: auto; background: #062c42; border: var(--rule);
+  border-radius: 16px; padding: 20px;
+}
+.diag-manual::backdrop { background: #021221bf; }
+.diag-manual textarea {
+  width: 100%; margin: 12px 0; font-size: 16px; border: var(--rule); border-radius: 6px;
+  background: #041d30; color: white; height: 35vh; padding: 10px;
+}
+@media (max-width: 800px) {
+  .diag-bar { top: calc(60px + env(safe-area-inset-top)); left: 10px; right: 10px; }
+}
+@media (max-width: 380px) {
+  .diag-content { padding-inline: 14px; }
+  .diag button { padding: 0 10px; }
+  .diag-section summary { gap: 8px; font-size: 14px; }
+  .diag-bar :is(button, a) { padding: 0 9px; }
+}

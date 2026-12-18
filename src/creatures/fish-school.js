@@ -103,7 +103,7 @@ class Species {
     this.rand = rand;
     this.count = count;
 
-    // 有外部模型就用模型（几何 + 贴图），否则先用代码生成的鱼身与花纹，模型下载完再自动替换；都注入摆尾动画
+    // 登记的鱼只显示真实网格和贴图。没有模型的种类可用代码生成的鱼身，两者都注入摆尾动画。
     this.mesh = variantInstances(def.name, {
       count,
       dynamic: true,

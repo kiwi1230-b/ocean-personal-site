@@ -4,10 +4,9 @@
 // 模型要求见 docs/模型制作规范.md
 import * as THREE from 'three';
 import { createModelSource } from './model-source.js';
+import { createModelQueue } from './model-queue.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from './zones.js';
-
-const PARALLEL_SLOTS = 4; // 下载并发数，同一槽位的变体会一起加载
 
 /**
  * 每个"槽位"的规格：模型加载后会被缩放，使它沿 axis 方向的长度等于 size；
@@ -61,56 +60,27 @@ export function variantCount(slot) {
   return loaded.get(slot)?.length || 0;
 }
 
-/**
- * 清单在构建时随三维模块载入，避免等单独的 JSON 请求返回后才能下载第一条鱼。
- * 清单格式：{ "槽位名": { "file": "x.glb", "rotateY": 90 } } 或 { "槽位名": [ {...}, {...} ] }（多个变体）
- */
-export async function loadModels(manifest, quality, warmup, sections = [], distance = 0) {
+// 清单随三维模块到达。登记了模型的物件直接等原件，只给没有模型的种类生成几何体。
+let manifest = {};
+export function registerModels(files) { manifest = files; }
+export function hasModel(slot) { return Object.hasOwn(manifest, slot); }
+
+export function loadModels(quality, warmup, sections) {
   const load = createModelSource(quality);
-  const priority = modelPriority(sections, distance);
-  const queue = Object.entries(manifest).sort(([a], [b]) => priority(a) - priority(b));
-  const swaps = [];
-  async function download([slot, value]) {
-    if (!MODEL_SLOTS[slot]) return;
-    const entries = (Array.isArray(value) ? value : [value]).filter((e) => e?.file);
-    const variants = (await Promise.all(entries.map(async (entry) => {
-      try {
-        const gltf = await load(entry);
-        normalize(gltf.scene, MODEL_SLOTS[slot], entry);
-        return { scene: gltf.scene, animations: gltf.animations };
-      } catch (err) {
-        console.warn(`模型 ${slot}（${entry.file}）加载失败`, err);
-        return null;
-      }
-    }))).filter(Boolean);
-    if (!variants.length) return;
+  const slots = Object.keys(manifest).filter((slot) => MODEL_SLOTS[slot] && listeners.has(slot));
+  return createModelQueue(slots, world.zones, sections, async (slot) => {
+    const variants = await Promise.all([manifest[slot]].flat().map(async (entry) => {
+      const gltf = await load(entry);
+      normalize(gltf.scene, MODEL_SLOTS[slot], entry);
+      return { scene: gltf.scene, animations: gltf.animations };
+    }));
+    if (!variants.length) throw new Error(`缺少模型 ${slot}`);
     loaded.set(slot, variants);
     const callbacks = listeners.get(slot);
     listeners.delete(slot);
-    if (!callbacks) return;
-    const build = () => callbacks.map((fn) => fn());
-    if (!warmup) build().forEach((change) => change.swap());
-    else swaps.push(warmup.enqueue(build).catch((err) => console.warn(`模型 ${slot} 预热失败，保留占位`, err)));
-  }
-  await Promise.all(Array.from({ length: PARALLEL_SLOTS }, async () => {
-    while (queue.length) await download(queue.shift());
-  }));
-  await Promise.all(swaps);
-}
-
-// 依据布局决定下载顺序，画质切换后从上次的位置就近加载。站点增删或重新排序无需改列表。
-function modelPriority(sections, distance) {
-  const nearest = new Map([['clownfish', 0]]);
-  const mark = (slot, d) => nearest.set(slot, Math.min(d, nearest.get(slot) ?? Infinity));
-  for (const zone of world.zones) {
-    const d = Math.max(0, zone.from - distance, distance - zone.to);
-    for (const slot of [...Object.keys(zone.fish), ...Object.keys(zone.coralTypes), ...zone.wanderers]) mark(slot, d);
-    for (const slot of ['grass', 'kelp', 'starfish']) if (zone[slot]) mark(slot, d);
-    if (zone.crabs) mark('crab', d);
-    if (zone.prop) mark(zone.prop, d);
-  }
-  for (const section of sections) mark(section.marker, Math.abs(section.distance - distance));
-  return (slot) => nearest.get(slot) ?? Infinity;
+    // 贴图已上传、正式模型已装进场景后，才能让相机进入这一段。
+    await warmup.enqueue(() => callbacks.map((fn) => fn()));
+  });
 }
 
 // 统一朝向与大小：先按清单里的 rotateX/Y/Z（角度）旋转，再缩放、对齐
@@ -236,6 +206,7 @@ export function clearPlaceholder(group) {
  * @param {Function} [prepare] 预编译前给材质加动画
  */
 export function swapGroupWhenReady(slot, group, onSwap, variant = 0, prepare) {
+  if (hasModel(slot)) clearPlaceholder(group);
   onModelReady(slot, () => {
     const model = instantiateModel(slot, variant);
     prepare?.(model);

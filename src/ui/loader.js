@@ -1,7 +1,8 @@
 // 加载画面：等着色器编译完、场景画出头几帧后再淡出，避免看到空白或卡顿。
 // 加载期间 body 带 is-loading：首屏的名字和介绍照常显示在水色底上，按钮和导航先藏起来，加载完再出现
-const MAX_WAIT_MS = 10000; // 最长等待，超时也会淡出
 const FRAMES_BEFORE_HIDE = 5; // 留出首轮阴影、后期和浏览器合成的时间，再开始淡入
+const ROUTE_NOTICE_MS = 280; // 短暂的区域切换不闪进度提示
+const SKIP_MS = 5000;
 
 export function modeUrl(read) {
   const url = new URL(location.href);
@@ -17,34 +18,82 @@ export function restartInReader() {
 
 export function createLoader() {
   const loader = document.getElementById('loader');
-
-  let ready = false;
-  let frames = 0;
+  const bar = loader.querySelector('.loader-bar span');
+  const status = loader.querySelector('.loader-text');
+  const retry = loader.querySelector('#retry-scene');
+  const skip = loader.querySelector('#read-now');
+  retry.addEventListener('click', () => location.reload());
+  window.addEventListener('hashchange', () => { skip.href = modeUrl(true); });
+  let ready = false, frames = 0;
+  let removeTimer, skipTimer;
   const hide = () => {
+    clearTimeout(skipTimer);
     loader.inert = true;
     loader.classList.add('is-done');
     document.body.classList.remove('is-loading');
-    setTimeout(() => loader.remove(), 1600);
+    removeTimer = setTimeout(() => loader.remove(), 850);
   };
-  const timer = setTimeout(hide, MAX_WAIT_MS);
+
+  async function waitFor(tasks, prepare, manual = false) {
+    const route = !prepare;
+    ready = false;
+    frames = 0;
+    let done = 0, failed = false;
+    const show = () => {
+      clearTimeout(removeTimer);
+      loader.inert = false;
+      loader.classList.remove('is-done');
+      loader.classList.toggle('is-route', route);
+      if (!loader.isConnected) document.body.prepend(loader);
+      document.body.classList.add('is-loading');
+    };
+    const notice = route ? setTimeout(show, ROUTE_NOTICE_MS) : null;
+    if (route) {
+      skip.hidden = true;
+      skip.href = modeUrl(true);
+      skipTimer = setTimeout(() => { skip.hidden = false; }, SKIP_MS);
+    }
+    const total = tasks.length + (route ? 0 : 1);
+    const report = () => {
+      bar.style.transform = `scaleX(${done / total})`;
+      status.textContent = (route ? '正在载入前方海域' : '正在潜入') + `　${done} / ${total}`;
+    };
+    report();
+    try {
+      await Promise.all(tasks.map(async (task) => {
+        await task;
+        if (!failed) { done++; report(); }
+      }));
+      if (prepare) {
+        status.textContent = '正在准备光影';
+        await prepare();
+        bar.style.transform = 'scaleX(1)';
+      }
+      ready = true;
+      if (manual) hide();
+      return true;
+    } catch (error) {
+      failed = true;
+      console.warn('海景资源未就绪', error);
+      show();
+      loader.classList.add('has-error');
+      status.textContent = '海景加载中断，请重试';
+      retry.hidden = skip.hidden = false;
+      skip.href = modeUrl(true);
+      return false;
+    } finally {
+      clearTimeout(notice);
+      clearTimeout(skipTimer);
+    }
+  }
 
   return {
     get isDone() { return loader.classList.contains('is-done'); },
-    get canRender() { return ready || this.isDone; },
-    // 传入编译 Promise；完成后开始计帧
-    waitFor(promise) {
-      promise.then(() => { ready = true; }, (error) => {
-        console.warn('无法编译三维场景', error);
-        restartInReader();
-      });
-    },
-    // 每帧调用
+    get canRender() { return ready; },
+    waitFor,
     tick() {
       if (!ready || !loader.isConnected || this.isDone) return;
-      if (++frames >= FRAMES_BEFORE_HIDE) {
-        clearTimeout(timer);
-        hide();
-      }
+      if (++frames >= FRAMES_BEFORE_HIDE) hide();
     },
   };
 }

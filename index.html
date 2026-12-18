@@ -12,12 +12,12 @@
   </head>
   <body class="is-reading">
     <!-- 没有脚本时直接展示正文，浏览器仍能按原来的 #/路径定位。 -->
-    <!-- 加载画面：写在 HTML 里，脚本还没下载完时就能显示。它只是一层水色底 + 一条进度细线；
-         名字和介绍用的就是首屏本身（盖在这层上面），加载完这层淡出，露出后面的海，文字原地不动 -->
-    <div id="loader" class="loader" role="status">
+    <!-- 脚本未到时已有水色背景。三维模块启动后由真正就绪的资源推进进度条。 -->
+    <div id="loader" class="loader" data-ui-scroll>
       <div class="loader-progress">
-        <div class="loader-bar"><span></span></div>
-        <p class="loader-text">正在潜入</p>
+        <div class="loader-bar" aria-hidden="true"><span></span></div>
+        <p class="loader-text" role="status">正在潜入</p>
+        <button id="retry-scene" type="button" hidden>重新加载</button>
         <a id="read-now" hidden href="?read=1">跳过加载 →</a>
       </div>
     </div>

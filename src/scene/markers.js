@@ -1,10 +1,10 @@
 // 站点物件：漂流瓶、宝箱、木牌、巨蚌、发光灯。每个返回 { group, glow }，glow 为悬停时发光的材质；
 // 横躺、一端要朝向路中间的物件（漂流瓶）再带 faceCenter: true，由 stations.js 按站点在左还是右调朝向
-// 在 content/sections/*.json 中用 "marker" 字段选择。漂流瓶、木牌有 3D 模型时，模型下载好后自动替换代码画的版本
+// 在 content/sections/*.json 中用 "marker" 字段选择。有 3D 模型的漂流瓶和船舵只在原件就绪后显示。
 import * as THREE from 'three';
 import { patchMaterial } from '../core/material-patch.js';
 import { LOOK_ON } from '../core/look.js';
-import { onModelReady, instantiateModel, eachMaterial, clearPlaceholder } from '../core/models.js';
+import { hasModel, onModelReady, instantiateModel, eachMaterial, clearPlaceholder } from '../core/models.js';
 
 // 有 3D 模型的物件：槽位名 → 悬停时发光的颜色
 const MODEL_GLOW = { bottle: '#7ffcff', sign: '#ffe2a8' };
@@ -22,6 +22,7 @@ const GLASS_LOOK = !LOOK_ON ? '' : /* glsl */ `
 
 function bottle() {
   const g = new THREE.Group();
+  if (hasModel('bottle')) return useModel('bottle', { group: g, glow: [], faceCenter: true });
   const pts = [[0, 0], [0.32, 0], [0.36, 0.1], [0.36, 0.75], [0.3, 0.95], [0.13, 1.1], [0.11, 1.45], [0.13, 1.5]].map(([x, y]) => new THREE.Vector2(x, y));
   const glass = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), std('glass', { color: '#6fe6c8', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.72, emissive: '#7ffcff', emissiveIntensity: 0 }, 0.2, { fragmentColor: GLASS_LOOK }));
   const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#fff1c7', roughness: 0.9, emissive: '#fff1c7', emissiveIntensity: 0.15 }));
@@ -60,6 +61,7 @@ function chest() {
 
 function sign() {
   const g = new THREE.Group();
+  if (hasModel('sign')) return useModel('sign', { group: g, glow: [] });
   const wood = std('sign', { color: '#a8743f', roughness: 0.9, emissive: '#ffe2a8', emissiveIntensity: 0 });
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), wood);
   post.position.y = 1.1;

@@ -4,9 +4,6 @@ import { Box2, Group, Texture, Vector2 } from 'three';
 const UPLOADS_PER_FRAME = 1;
 const STARTUP_UPLOADS = 4;
 const STARTUP_BUDGET_MS = 9;
-const MAX_DRAIN_MS = 2500;
-const RESOURCE_GAP_MS = 140;
-const FIRST_ARRIVAL_MS = 400; // 首批模型还要先读取清单和解码
 const STREAM_PIXELS = 1024 * 1024; // 游动时大图分成约一百万像素的小段
 const STREAM_JOBS = 2; // 海景可见后，限制同时编译和上传的模型种类
 
@@ -67,7 +64,6 @@ export async function compileForScene(renderer, object, camera, scene, target) {
 export function createModelWarmup(renderer, scene, camera, target, grade) {
   const pending = [], uploads = [], ready = [];
   const uploaded = new WeakSet();
-  let lastArrival = null;
   let preparing = 0;
   let compilingScene = false;
 
@@ -116,15 +112,7 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
     async start(extraMaps = []) {
       // 代码生成的鱼鳞不经过模型队列。首次贴图初始化会读显卡参数，放在批量编译之前。
       for (const map of extraMaps) renderer.initTexture(map);
-      // 先处理已经陆续到达的模型，避免把立即会被换掉的占位材质也编译一遍。
-      // 下载有间断就先绘制海景，慢网和大批模型均不会阻塞首屏。
-      const start = performance.now();
-      const deadline = start + MAX_DRAIN_MS;
-      while (performance.now() < deadline) {
-        const waitUntil = lastArrival === null ? start + FIRST_ARRIVAL_MS : lastArrival + RESOURCE_GAP_MS;
-        if (!pending.length && !preparing && !ready.length && performance.now() >= waitUntil) break;
-        await new Promise(requestAnimationFrame);
-      }
+      // 当前海域由资源队列明确通知就绪，不再用两次下载的间隔猜测能否进场。
       // 等场景编译完再释放占位材质，避免显卡仍在查询即将被删除的程序。
       compilingScene = true;
       try {
@@ -134,7 +122,6 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
       }
     },
     enqueue(build) {
-      lastArrival = performance.now();
       return new Promise((resolve, reject) => pending.push({ build, resolve, reject }));
     },
     // 每个渲染帧只替换一类模型，同类的多个变体一起切换，保持分配顺序不变。

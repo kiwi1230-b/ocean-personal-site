@@ -48,12 +48,16 @@ body.is-hovering #app canvas { cursor: pointer; }
   position: fixed; inset: 0; z-index: 8; /* 在画面之上、界面层（首屏文字）之下 */
   overflow: hidden;
   background: radial-gradient(ellipse 120% 80% at 50% -10%, #a8f0ff 0%, #35bdea 30%, #1296d6 62%, #0a6fb8 100%);
-  transition: opacity 1.4s ease, visibility 1.4s;
+  transition: opacity 0.75s ease, visibility 0.75s;
 }
-.loader.is-done { opacity: 0; visibility: hidden; }
+.loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+.loader picture, .loader picture img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.loader picture { position: absolute; inset: 0; filter: brightness(0.74) saturate(0.94); }
+.loader.is-route { background: rgba(1, 38, 63, 0.46); transition-duration: 0.32s; }
+.loader.is-route picture, .loader.is-route::before, .loader.is-route::after { display: none; }
 /* 两道从水面斜射下来的柔光，慢慢明暗交替 */
 .loader::before, .loader::after {
-  content: ''; position: absolute; top: -20%; height: 140%; width: 22vw;
+  content: ''; position: absolute; top: -20%; height: 140%; width: 22vw; pointer-events: none;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 75%);
   filter: blur(28px); transform: skewX(-14deg);
   animation: loader-ray 5s ease-in-out infinite;
@@ -64,17 +68,26 @@ body.is-hovering #app canvas { cursor: pointer; }
 
 /* 进度：放在首屏按钮的位置，加载完按钮正好在这里出现 */
 .loader-progress {
-  position: absolute; left: 50%; top: 54%; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  position: absolute; left: 50%; top: max(56%, calc(44% + 66px)); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  width: min(320px, 94vw); text-align: center;
 }
-.loader-bar { width: 140px; height: 1px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
-/* 没有真实的百分比可报，细线先快后慢地走到九成，加载完直接淡出 */
-.loader-bar span { display: block; height: 100%; background: #fff; transform-origin: left; animation: loader-fill 7s cubic-bezier(0.1, 0.7, 0.2, 1) forwards; }
-@keyframes loader-fill { from { transform: scaleX(0); } to { transform: scaleX(0.9); } }
-.loader-text { font-size: var(--fs-xs); letter-spacing: var(--track-label); margin-right: calc(-1 * var(--track-label)); color: rgba(255, 255, 255, 0.85); }
+body:not(.hero-on) .loader.is-route .loader-progress { top: 46%; }
+.loader-bar { width: min(182px, 54vw); height: 2px; background: rgba(255,255,255,0.3); border-radius: 2px; overflow: hidden; }
+.loader-bar span { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform 0.25s ease; }
+.loader-text { font-size: var(--fs-sm); letter-spacing: 0.13em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 5px #003954; }
+.loader.is-done .loader-progress { visibility: hidden; }
+#retry-scene { font: inherit; background: white; color: #044475; border: 0; border-radius: 99px; padding: 11px 22px; cursor: pointer; }
+@media (max-height: 480px) {
+  .loader-progress { top: 62%; gap: 5px; }
+  body .loader.has-error .loader-progress { top: auto; bottom: 5%; flex-flow: row wrap; justify-content: center; }
+  .loader.has-error .loader-bar { display: none; }
+  .loader.has-error .loader-text { width: 100%; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .loader::before, .loader::after { animation: none; opacity: 0.6; }
+  .loader, .loader-bar span { transition: none; }
 }
 
 .debug {

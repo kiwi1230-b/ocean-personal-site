@@ -1,12 +1,25 @@
 // PBR 贴图加载（WebP，由 npm run textures 从 textures-src/ 生成）：public/textures/<id>/ 下的 diff（颜色）、nor_gl（凹凸）、arm（环境遮蔽/粗糙度/金属度）
 // 来源与协议登记在 public/textures/CREDITS.md
 import * as THREE from 'three';
+import { fetchAsset, retryAsset } from './asset-request.js';
 
-const loader = new THREE.TextureLoader();
+const loader = new THREE.ImageLoader();
 const cache = new Map();
+const tasks = [];
+
+// 第一个可见画面需要所有地表通道。去掉其中任意一张，法线、遮蔽或底色都有可能采到黑色。
+export function surfaceTextures() { return tasks; }
 
 function load(url, srgb) {
-  const tex = loader.load(url);
+  const tex = new THREE.Texture();
+  tasks.push(retryAsset(async (retry) => {
+    const bytes = await fetchAsset(url, retry);
+    const objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+    try {
+      tex.image = await loader.loadAsync(objectUrl);
+      tex.needsUpdate = true; // 所有平铺副本共享同一个 Source，首绘前一起就绪
+    } finally { URL.revokeObjectURL(objectUrl); }
+  }));
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;

@@ -2,7 +2,7 @@
 // 用法和 InstancedMesh 类似：setMatrixAt / setColorAt 写入每个实例，写完调用 sync()。
 // 实例 i 分给第 i % N 个变体。静态物体再沿路线分块，各块共享模型几何和材质，独立剔除。
 import * as THREE from 'three';
-import { onModelReady, variantCount, modelGeometry, eachMaterial, enableModelShadow } from './models.js';
+import { hasModel, onModelReady, variantCount, modelGeometry, eachMaterial, enableModelShadow } from './models.js';
 import { detailGeometry, detailProgress, prepareDetail, setupShadowMesh, staticBounds } from './distance-detail.js';
 import { OPAQUE_ORDER } from './env.js';
 import { InstanceChanges } from './instance-upload.js';
@@ -304,7 +304,7 @@ export class VariantInstances extends THREE.Group {
 }
 
 /**
- * 创建一组"有模型用模型、没有先用代码生成版本，模型到了自动替换"的实例
+ * 创建一组实例。登记过的模型到达之前只记录位置和颜色，不绘制简易占位。
  * @param {string} slot 槽位名
  * @param {object} cfg
  * @param {number} cfg.count
@@ -317,7 +317,9 @@ export class VariantInstances extends THREE.Group {
  */
 export function variantInstances(slot, cfg) {
   const inst = new VariantInstances(cfg.count, cfg);
-  inst.setParts([{ geometry: cfg.geometry(), material: eachMaterial(cfg.material(), (m, i) => cfg.patch(m, `${slot}-code-${i}`, false)) }]);
+  if (!hasModel(slot)) {
+    inst.setParts([{ geometry: cfg.geometry(), material: eachMaterial(cfg.material(), (m, i) => cfg.patch(m, `${slot}-code-${i}`, false)) }]);
+  }
   onModelReady(slot, () => {
     const object = new THREE.Group();
     const parts = Array.from({ length: variantCount(slot) }, (_, v) => {

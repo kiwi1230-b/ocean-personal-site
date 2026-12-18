@@ -28,7 +28,8 @@ export class Travel {
     this.listeners = new Set();
 
     // 在面板、目录等可滚动界面内滚动时，不带动镜头前进
-    const inUi = (e) => e.target instanceof Element && e.target.closest('[data-ui-scroll]');
+    const inUi = (e) => document.body.classList.contains('is-loading')
+      || (e.target instanceof Element && e.target.closest('[data-ui-scroll]'));
 
     target.addEventListener('wheel', (e) => {
       if (inUi(e)) return;
@@ -41,9 +42,9 @@ export class Travel {
     }, { passive: true });
 
     let lastY = null;
-    target.addEventListener('touchstart', (e) => { lastY = e.touches[0].clientY; }, { passive: true });
+    target.addEventListener('touchstart', (e) => { lastY = inUi(e) ? null : e.touches[0].clientY; }, { passive: true });
     target.addEventListener('touchmove', (e) => {
-      if (inUi(e)) return;
+      if (inUi(e)) { lastY = null; return; }
       const y = e.touches[0].clientY;
       if (lastY !== null) this.push((lastY - y) * 0.2);
       lastY = y;

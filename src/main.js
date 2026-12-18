@@ -38,7 +38,8 @@ import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
 import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
 import { createLoader } from './ui/loader.js';
-import { loadModels } from './core/models.js';
+import { loadModels, registerModels } from './core/models.js';
+import { surfaceTextures } from './core/textures.js';
 import modelFiles from 'virtual:ocean-assets';
 import { createModelWarmup } from './core/model-warmup.js';
 import { createFishSchools } from './creatures/fish-school.js';
@@ -48,6 +49,7 @@ import { createCritters } from './creatures/critters.js';
 import { createJellyfish } from './creatures/jellyfish.js';
 
 const quality = detectQuality();
+registerModels(modelFiles);
 const SHADOW_INTERVAL = 2; // 阴影隔帧更新，瞬移时立即重画
 const MOBILE_INTERVAL = 1000 / 30;
 const FRAME_TOLERANCE = 2; // 浏览器时间戳的抖动余量（毫秒）
@@ -164,9 +166,7 @@ else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get(
   travel.jumpTo(fishSchools.vortex.view);
 }
 restoreDistance(travel);
-const loading = loadModels(modelFiles, quality, warmup, content.sections, travel.distance);
-const sceneReady = warmup.start(fishSchools.preload);
-loader.waitFor(sceneReady);
+const models = loadModels(quality, warmup, content.sections);
 const pointer = new Pointer(renderer.domElement, quality.lens);
 const rig = createCameraRig(camera, travel, pointer, quality, fishSchools.vortex);
 const details = quality.tier === 'high' ? new DetailView(quality.shadows ? lights.sun : null) : null;
@@ -189,11 +189,13 @@ createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
 const sound = createSound(uiRoot);
 createQualityMenu(uiRoot, quality, travel);
+let initialRoute = true;
 const router = createRouter(content.byRoute, (node) => {
   rig.setFocus(node ? stations.spotOf(node.section) : null); // 打开内容时镜头转向对应物件
   if (!node) { panel.close(); return; }
   const target = node.section.distance;
-  if (Math.abs(target - travel.distance) < SWIM_RANGE) travel.flyTo(target);
+  if (initialRoute) travel.jumpTo(target);
+  else if (Math.abs(target - travel.distance) < SWIM_RANGE) travel.flyTo(target);
   else veil.cover(() => travel.jumpTo(target));
   panel.open(node);
   rig.setPanelWidth(panel.width);
@@ -242,6 +244,7 @@ window.addEventListener('resize', () => {
 });
 document.addEventListener('visibilitychange', () => fpsGuard.pause());
 router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
+initialRoute = false;
 
 // —— 主循环 ——
 let last = performance.now();
@@ -252,7 +255,14 @@ let shadowFrame = 0;
 let lastJump = -1;
 const sunTarget = new THREE.Vector3();
 // ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
-const frozen = quality.debug && new URLSearchParams(location.search).has('freeze');
+const frozen = quality.debug && params.has('freeze');
+const firstView = [...surfaceTextures(), ...models.at(travel.distance).map((job) => job.ready)];
+const sceneReady = loader.waitFor(firstView, () => warmup.start(fishSchools.preload), frozen);
+const loading = sceneReady.then((started) => {
+  if (!started) return;
+  models.stream();
+  return models.done;
+});
 if (frozen) {
   // 冻结动画时仍需让预热队列跑完。
   let task;
@@ -266,7 +276,7 @@ if (quality.debug) {
 }
 if (!frozen) renderer.setAnimationLoop((stamp) => {
   const now = performance.now();
-  // 编译未完成时直接绘制会迫使显卡同步等待。先准备模型，仍沿用加载页的超时保护。
+  // 等当前海域的贴图、模型和着色器。后续区域在正常游动中预取。
   if (!loader.canRender) {
     warmup.tick(true);
     last = now;
@@ -313,6 +323,12 @@ function frame(dt, now = performance.now()) {
     travel.impulse = travel.velocity = 0;
     travel.flyTarget = null;
   } else travel.update(dt);
+  const pending = models.at(travel.distance);
+  if (pending.length) {
+    // 游得比下载快时暂留最后一张完整画面，准备好再推进相机。
+    loader.waitFor(pending.map((job) => job.ready)).then(() => fpsGuard.pause());
+    return;
+  }
   updateEnvironment(travel.z, scene, lights);
   pointer.update(dt, camera);
   rig.update(dt, t);

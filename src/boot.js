@@ -52,6 +52,10 @@ if (document.body.classList.contains('is-reading')) {
   read(false);
 } else {
   skip.href = modeUrl(true);
+  // 复用静态首页的同机位海景。画布准备好之前就能看到完整的浅滩。
+  const picture = reader.querySelector('.reader-home picture').cloneNode(true);
+  picture.querySelector('img').loading = 'eager';
+  document.getElementById('loader').prepend(picture);
   document.getElementById('app').addEventListener('webglcontextlost', restartInReader, { capture: true, once: true });
   // 保留原链接的纯 HTML 入口，但在三维模式下移除重复锚点，避免浏览器把键盘焦点交给隐藏正文。
   import('./main.js').then(() => reader.remove(), (error) => {

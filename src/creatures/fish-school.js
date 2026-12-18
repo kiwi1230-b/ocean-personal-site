@@ -39,7 +39,6 @@ const SWIM = /* glsl */ `
 
 const _v = new THREE.Vector3();
 const _q = new THREE.Quaternion();
-const _e = new THREE.Euler(0, 0, 0, 'YZX');
 const _s = new THREE.Vector3(1, 1, 1);
 const _m = new THREE.Matrix4();
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -308,15 +307,17 @@ class Species {
       }
       const level = Math.min(1, Math.hypot(hs, vel[i3 + 1]) / PITCH_SPEED);
       const pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(vel[i3 + 1], hs + 0.001))) * level;
-      _e.set(0, this.yaw[i], pitch);
-      _q.setFromEuler(_e);
+      // 原来的 YZX 朝向中 X 角始终为 0，直接合成偏航与俯仰，省去每条鱼的欧拉角转换。
+      const sy = Math.sin(this.yaw[i] / 2), cy = Math.cos(this.yaw[i] / 2);
+      const sp = Math.sin(pitch / 2), cp = Math.cos(pitch / 2);
+      _q.set(sy * sp, sy * cp, cy * sp, cy * cp);
       _v.set(pos[i3], pos[i3 + 1], pos[i3 + 2]);
       _s.setScalar(this.scale[i] * (this.vortex && i < this.vortex.count ? normalScale : 1));
       _m.compose(_v, _q, _s);
       this.mesh.setMatrixAt(i, _m);
     }
     this.vortex?.draw(dt, ctx, initial, this);
-    this.mesh.sync(false, ctx.camera);
+    this.mesh.sync(false, ctx.details);
   }
 }
 

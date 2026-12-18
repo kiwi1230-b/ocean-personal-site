@@ -1,11 +1,11 @@
 // 高清远景复用原模型、贴图和实例。把同格顶点缓缓并到一起，重合后才略去零面积的面。
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, MeshDepthMaterial } from 'three';
-import { shared, smoothstep } from './env.js';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, InstancedBufferAttribute, Matrix4, MeshDepthMaterial, Sphere } from 'three';
+import { smoothstep } from './env.js';
+import { pixelLimit } from './quality.js';
 
 // near 是完整保留原模型的最短距离。尺寸大的物件按投影大小推迟简化。
 const CORAL = { near: 34, fade: 19, pixels: 100, cells: 18 };
-const BRANCH_DEPTH = 12;
-const GRASS = { near: 29, fade: 16, pixels: 72, cells: 16, thinCells: 128, chunkDepth: 16 };
+const GRASS = { near: 29, fade: 16, pixels: 72, cells: 16, thinCells: 128 };
 const KELP = { near: 40, fade: 27, pixels: 150, cells: 22, across: 55 };
 // 试读和鼠标交互的近鱼保留原网格。三叶结的主体在观赏点也要完整显示。
 const FISH = { near: 30, fade: 16, pixels: 30, cells: 14 };
@@ -14,10 +14,11 @@ const THIN_RATIO = 0.18;
 const MAX_GRID = 128;
 const MIN_TRIANGLES = 800;
 const MIN_SAVING = 0.15;
+const SHADOW_LAYER = 1; // 仅太阳可见。主镜头不会重复绘制投影用的实例。
 
 export function coralDetail(slot) {
-  if (slot === 'branchA') return { ...CORAL, cells: 26, chunkDepth: BRANCH_DEPTH };
-  if (slot === 'branchB') return { ...CORAL, cells: 21, chunkDepth: BRANCH_DEPTH };
+  if (slot === 'branchA') return { ...CORAL, cells: 26 };
+  if (slot === 'branchB') return { ...CORAL, cells: 21 };
   return CORAL;
 }
 
@@ -106,50 +107,74 @@ export function prepareDetail(geometry, material, settings) {
     compile.call(material, shader, renderer);
     morph(shader);
   };
-  return { ...settings, full: geometry.index, reduced: collapsed.index, diameter: 2 * geometry.boundingSphere.radius };
+  return { ...settings, full: geometry.index, reduced: collapsed.index };
 }
 
-// 每块只独占进度，顶点缓冲和两份索引在各块间共享。
+// 每批只独占进度，顶点缓冲和两份索引在各批之间共享。
 export function detailGeometry(source, count) {
   const geometry = new BufferGeometry();
   for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute);
+  geometry.boundingSphere = source.boundingSphere;
   geometry.setIndex(source.index);
   geometry.setAttribute('aDetail', new InstancedBufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage));
   return geometry;
 }
 
-export function detailProgress(detail, matrices, offset, view, focal) {
-  const z = Math.abs(view[2] * matrices[offset + 12] + view[6] * matrices[offset + 13] +
-    view[10] * matrices[offset + 14] + view[14]);
-  if (z <= detail.near) return 0;
-  const w = matrices[offset] ** 2 + matrices[offset + 1] ** 2 + matrices[offset + 2] ** 2;
-  const h = matrices[offset + 4] ** 2 + matrices[offset + 5] ** 2 + matrices[offset + 6] ** 2;
-  const radius = Math.sqrt(Math.max(w, h)) * detail.diameter * 0.5;
-  const start = Math.max(detail.near + radius, 2 * radius * focal / detail.pixels);
-  return smoothstep(start, start + detail.fade, z);
-}
-
-export function focalPixels(camera) {
-  return 0.5 * camera.projectionMatrix.elements[5] * innerHeight * shared.uPixelRatio.value;
-}
-
-export function updateStaticDetail(mesh, detail, camera) {
-  const geometry = mesh.geometry;
-  const weights = geometry.attributes.aDetail;
-  const view = camera.matrixWorldInverse.elements, focal = focalPixels(camera);
-  let changed = false, far = true;
-  for (let i = 0; i < mesh.count; i++) {
-    const mix = Math.fround(detailProgress(detail, mesh.instanceMatrix.array, i * 16, view, focal));
-    if (mix < 1) far = false;
-    if (weights.array[i] === mix) continue;
-    weights.array[i] = mix;
-    changed = true;
+// 相机每帧只算一次视野。投影有自己的可见列表，画外的珊瑚和鱼仍能投到画内。
+export class DetailView {
+  constructor(sun) {
+    this.sun = sun;
+    this.main = new Frustum();
+    this.projection = new Matrix4();
+    sun?.shadow.camera.layers.enable(SHADOW_LAYER);
   }
-  if (changed) weights.needsUpdate = true;
-  // 同一批里的最后一株完成渐变，才切换索引。反向游动也使用同一条曲线。
-  geometry.setIndex(far ? detail.reduced : detail.full);
+
+  update(camera, shadows, height = innerHeight * pixelLimit('high')) {
+    this.view = camera.matrixWorldInverse.elements;
+    // 采用高清原始像素预算。帧率保护临时降低分辨率时，不让模型跟着突然变形。
+    this.focal = 0.5 * camera.projectionMatrix.elements[5] * height;
+    this.main.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.shadow = null;
+    if (shadows && this.sun) {
+      this.sun.updateMatrixWorld();
+      this.sun.target.updateMatrixWorld();
+      this.sun.shadow.updateMatrices(this.sun);
+      this.shadow = this.sun.shadow.getFrustum();
+    }
+    return this;
+  }
 }
 
-export function useDetailShadow(mesh) {
-  if (mesh.castShadow) mesh.customDepthMaterial = shadow;
+export function detailProgress(detail, depth, radius, focal) {
+  const start = Math.max(detail.near + radius, 2 * radius * focal / detail.pixels);
+  return smoothstep(start, start + detail.fade, Math.abs(depth));
+}
+
+export function setupShadowMesh(mesh) {
+  mesh.layers.set(SHADOW_LAYER);
+  mesh.castShadow = true;
+  mesh.customDepthMaterial = shadow;
+}
+
+// 静态实例的球心和半径只计算一次。先按原区块抽取，再从远到近排列。
+// 游近时从远景队尾移出一株草，前面几百株仍留在原位置，不必整列重传。
+export function staticBounds(chunks, matrices, geometry, density) {
+  const indices = [];
+  for (const list of chunks) {
+    const limit = Math.round(list.length * density);
+    for (let n = 0; n < limit; n++) {
+      indices.push(list[limit === list.length ? n : Math.floor(n * list.length / limit)]);
+    }
+  }
+  indices.sort((a, b) => matrices[a * 16 + 14] - matrices[b * 16 + 14]);
+  const items = new Float64Array(indices.length * 5);
+  const sphere = new Sphere(), transform = new Matrix4();
+  for (let n = 0; n < indices.length; n++) {
+    const i = indices[n], j = n * 5;
+    sphere.copy(geometry.boundingSphere).applyMatrix4(transform.fromArray(matrices, i * 16));
+    sphere.center.toArray(items, j);
+    items[j + 3] = sphere.radius;
+    items[j + 4] = i;
+  }
+  return items;
 }

@@ -48,6 +48,26 @@ test('试读只跟踪可见的实际实例，模型替换、数量变少或位�
   assert.equal(choose(true), null);
 });
 
+test('高清视野变化后发光的海草依然是原来那一丛，不会转移给邻株', () => {
+  const { ctx } = setup();
+  const mesh = new InstancedMesh(new BoxGeometry(), undefined, 2);
+  mesh.sourceIds = new Uint32Array([10, 25]);
+  mesh.setMatrixAt(0, new Matrix4().makeTranslation(15, 3.5, -12));
+  mesh.setMatrixAt(1, new Matrix4().makeTranslation(1, 3.5, -12));
+  const batch = new Group();
+  batch.parts = [mesh];
+  batch.add(mesh);
+  const host = chooseHost(new Group(), { children: [batch] }, ctx, true);
+  assert.equal(host.index, 1);
+  mesh.count = 1;
+  mesh.sourceIds[0] = 25;
+  mesh.setMatrixAt(0, new Matrix4().makeTranslation(1, 3.5, -12));
+  assert.equal(locate(host, ctx), true);
+  assert.equal(host.index, 0);
+  mesh.sourceIds[0] = 26;
+  assert.equal(locate(host, ctx), false);
+});
+
 test('试读避开边缘、远处、太小的生物和隐藏植被', () => {
   const { choose } = setup();
   const fish = choose(false);

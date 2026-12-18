@@ -122,6 +122,7 @@ function createTrail(count, spot, color) {
 function candidate(mesh, index, plant) {
   return {
     mesh, index, plant, spaceAhead: 1,
+    sourceId: mesh.sourceIds?.[index],
     phase: mesh.geometry.getAttribute('aPhase')?.getX(index),
     origin: new THREE.Vector3(), point: new THREE.Vector3(), screen: new THREE.Vector3(), axis: new THREE.Vector3(),
   };
@@ -136,8 +137,10 @@ function clearance(screen, width, height) {
 export function locate(host, ctx, first = false) {
   const { mesh, plant, origin, point, screen } = host;
   if (!mesh.visible || !mesh.parent?.visible) return false;
-  // 其他鱼离场时，压实后的实例编号可能改变，用随鱼携带的摆尾相位找回原鱼。
-  if (!first && host.phase !== undefined) {
+  // 视野变化后从原编号找回同一丛草或同一条鱼。普通批次的鱼沿用摆尾相位。
+  if (!first && host.sourceId !== undefined) {
+    if (host.index >= mesh.count || mesh.sourceIds[host.index] !== host.sourceId) host.index = mesh.sourceIds.indexOf(host.sourceId);
+  } else if (!first && host.phase !== undefined) {
     const phases = mesh.geometry.getAttribute('aPhase').array;
     if (host.index >= mesh.count || phases[host.index] !== host.phase) host.index = phases.indexOf(host.phase);
   }

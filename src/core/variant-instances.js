@@ -3,13 +3,28 @@
 // 实例 i 分给第 i % N 个变体。静态物体再沿路线分块，各块共享模型几何和材质，独立剔除。
 import * as THREE from 'three';
 import { onModelReady, variantCount, modelGeometry, eachMaterial } from './models.js';
-import { detailGeometry, detailProgress, focalPixels, prepareDetail, updateStaticDetail, useDetailShadow } from './distance-detail.js';
+import { detailGeometry, detailProgress, prepareDetail, setupShadowMesh, staticBounds } from './distance-detail.js';
 
 const CHUNK_DEPTH = 32; // 每块沿路线的长度（米）
 // 指数雾中，剩余颜色占比 exp(-3²) 约万分之一。按区域雾浓度换算距离，水面附近比深海看得更远。
 const FOG_LIMIT = 3;
 const _m = new THREE.Matrix4();
 const _c = new THREE.Color();
+const _sphere = new THREE.Sphere();
+const SWIM_RADIUS = 1.3; // 最大摆尾幅度为体长的 14%，多留 30% 半径。
+
+// 鱼身等比缩放，直接从实例数组取得世界包围球，省去反复拆装整套变换矩阵。
+function fishSphere(source, m, i) {
+  const { x, y, z } = source.center;
+  const o = i * 16;
+  _sphere.center.set(
+    m[o] * x + m[o + 4] * y + m[o + 8] * z + m[o + 12],
+    m[o + 1] * x + m[o + 5] * y + m[o + 9] * z + m[o + 13],
+    m[o + 2] * x + m[o + 6] * y + m[o + 10] * z + m[o + 14],
+  );
+  _sphere.radius = source.radius * Math.sqrt(m[o] ** 2 + m[o + 1] ** 2 + m[o + 2] ** 2);
+  return _sphere;
+}
 
 export class VariantInstances extends THREE.Group {
   /**
@@ -47,53 +62,70 @@ export class VariantInstances extends THREE.Group {
     for (const batch of this.batches) {
       release(batch);
       if (batch.far) release(batch.far);
+      if (batch.shadow) release(batch.shadow);
     }
     this.layoutDirty = false;
     const k = this.templates.length;
     const groups = new Map();
     for (let i = 0; i < this.count && k; i++) {
-      // 静态物体只需在布局变化时分组；动态物体为所有实例预留容量，每帧再压实。
+      // 静态物体按原来的区块保留布局和降密度顺序。游动的鱼预留所有位置。
       if (this.opts.chunked && (!this.matrices[i * 16 + 15] || (this.opts.skipHidden && this.#isHidden(i)))) continue;
-      // 高面数物件分左右岸和更短的小块，避免一株近处珊瑚拖着整排远景一起绘制。
-      const step = this.templates[i % k].detail?.chunkDepth;
-      let chunk = this.opts.chunked ? Math.floor(-this.matrices[i * 16 + 14] / (step || CHUNK_DEPTH)) : 0;
-      if (step) chunk = chunk * 2 + Number(this.matrices[i * 16 + 12] < 0);
+      const chunk = this.opts.chunked ? Math.floor(-this.matrices[i * 16 + 14] / CHUNK_DEPTH) : 0;
       const key = chunk * k + i % k;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(i);
     }
     const attributes = Object.entries(this.attributes);
-    const make = (p, indices, far) => {
+    const make = (p, count, shadow = false) => {
       const ownGeometry = !!p.detail || (this.opts.chunked && attributes.length > 0);
-      const geometry = p.detail ? detailGeometry(p.geometry, indices.length) : ownGeometry ? p.geometry.clone() : p.geometry;
-      if (far) {
-        geometry.setIndex(p.detail.reduced);
-        geometry.attributes.aDetail.array.fill(1);
-      }
-      const mesh = new THREE.InstancedMesh(geometry, p.material, indices.length);
-      mesh.castShadow = !!this.opts.castShadow;
-      mesh.receiveShadow = !!this.opts.receiveShadow;
-      if (p.detail) useDetailShadow(mesh);
-      if (this.opts.dynamic) {
+      const geometry = p.detail ? detailGeometry(p.geometry, count) : ownGeometry ? p.geometry.clone() : p.geometry;
+      const mesh = new THREE.InstancedMesh(geometry, p.material, count);
+      mesh.castShadow = !!this.opts.castShadow && !p.detail;
+      mesh.receiveShadow = !!this.opts.receiveShadow && !shadow;
+      if (this.opts.dynamic || p.detail) {
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       }
-      const local = attributes.map(([name, { array, size }]) => {
-        const attr = new THREE.InstancedBufferAttribute(new Float32Array(indices.length * size), size);
+      if (shadow) setupShadowMesh(mesh);
+      if (p.detail) {
+        mesh.sourceIds = new Int32Array(count).fill(-1);
+        mesh.count = 0;
+      }
+      if (this.colors && !shadow) mesh.setColorAt(0, _c);
+      const local = shadow ? [] : attributes.map(([name, { array, size }]) => {
+        const attr = new THREE.InstancedBufferAttribute(new Float32Array(count * size), size);
         if (this.opts.dynamic) attr.setUsage(THREE.DynamicDrawUsage);
         mesh.geometry.setAttribute(name, attr);
         return { array, size, attr };
       });
       this.add(mesh);
-      return { mesh, local, ownGeometry };
+      return {
+        mesh, local, ownGeometry, changed: false, morphed: false,
+        transforms: mesh.instanceMatrix.array, tints: mesh.instanceColor?.array,
+        weights: geometry.attributes.aDetail?.array,
+      };
     };
-    this.batches = Array.from(groups.values(), (indices) => {
+    this.batches = [];
+    // 同款模型跨区块合批。每个变体最多两次颜色绘制和一次太阳投影。
+    const merged = new Map();
+    for (const indices of groups.values()) {
       const p = this.templates[indices[0] % k];
-      const batch = make(p, indices, false);
-      // 游动的鱼按当前距离分流。每个变体最多增加一次远景绘制，两个队列只在初始化时分配。
-      const far = this.opts.dynamic && p.detail ? make(p, indices, true) : null;
-      return { ...batch, indices, detail: p.detail, far };
-    });
+      if (!p.detail) {
+        this.batches.push({ ...make(p, indices.length), indices });
+        continue;
+      }
+      if (!merged.has(p)) merged.set(p, []);
+      merged.get(p).push(indices);
+    }
+    for (const [p, chunks] of merged) {
+      const count = chunks.reduce((n, list) => n + list.length, 0);
+      const batch = make(p, count);
+      const far = make(p, count);
+      far.mesh.geometry.setIndex(p.detail.reduced);
+      far.mesh.geometry.attributes.aDetail.array.fill(1);
+      const shadow = this.opts.castShadow ? make(p, count, true) : null;
+      this.batches.push({ ...batch, chunks, detail: p.detail, far, shadow, bounds: null });
+    }
     this.parts = this.batches.flatMap(({ mesh, far }) => far ? [mesh, far.mesh] : [mesh]);
   }
 
@@ -103,7 +135,10 @@ export class VariantInstances extends THREE.Group {
   }
 
   setColorAt(i, color) {
-    if (!this.colors) this.colors = new Float32Array(this.count * 3).fill(1);
+    if (!this.colors) {
+      this.colors = new Float32Array(this.count * 3).fill(1);
+      this.layoutDirty = true;
+    }
     color.toArray(this.colors, i * 3);
   }
 
@@ -117,63 +152,130 @@ export class VariantInstances extends THREE.Group {
   }
 
   /** 以镜头空间的深度计算雾，整块的最近点都被雾遮住时才跳过。各块的实例矩阵使用世界坐标。 */
-  updateChunks(camera, fogDensity, density = 1) {
+  updateChunks(camera, fogDensity, density = 1, details = null) {
     if (this.density !== density) {
       this.density = density;
       this.sync();
     }
     const view = camera.matrixWorldInverse.elements;
     const far = FOG_LIMIT / fogDensity;
-    for (const { mesh, detail } of this.batches) {
+    for (const batch of this.batches) {
+      if (batch.detail) {
+        this.#packDetail(batch, details, far);
+        continue;
+      }
+      const { mesh } = batch;
       const { center, radius } = mesh.boundingSphere;
       const depth = -(view[2] * center.x + view[6] * center.y + view[10] * center.z + view[14]);
       mesh.visible = mesh.count > 0 && depth - radius <= far;
-      if (mesh.visible && detail) updateStaticDetail(mesh, detail, camera);
     }
   }
 
-  /** 把 CPU 端的矩阵与颜色写到各个网格；静态物体（bounds = true）同时重算视锥剔除范围 */
-  sync(bounds = !this.opts.dynamic, camera = null) {
+  /** 把 CPU 端的矩阵与颜色写到各个网格；静态物体同时重算视锥剔除范围 */
+  sync(bounds = !this.opts.dynamic, details = null) {
     if (this.layoutDirty) this.#rebuild();
-    const view = camera?.matrixWorldInverse.elements;
-    const focal = camera && this.opts.detail ? focalPixels(camera) : 0;
     for (const batch of this.batches) {
-      const { mesh, indices, detail, far } = batch;
+      if (batch.detail) {
+        if (details) this.#packDetail(batch, details, Infinity);
+        else if (!this.opts.dynamic) {
+          batch.mesh.sourceIds.fill(-1);
+          batch.far.mesh.sourceIds.fill(-1);
+          batch.shadow?.mesh.sourceIds.fill(-1);
+          batch.bounds = staticBounds(batch.chunks, this.matrices, batch.mesh.geometry, this.density);
+        }
+        continue;
+      }
+      const { mesh, indices } = batch;
       mesh.count = 0;
-      if (far) far.mesh.count = 0;
       const limit = Math.round(indices.length * this.density);
       for (let n = 0; n < limit; n++) {
-        // 每块均匀抽取，保留原始变体和颜色，不会整片删掉一端的植物。
         const i = indices[limit === indices.length ? n : Math.floor(n * indices.length / limit)];
         if (this.opts.skipHidden && this.#isHidden(i)) continue;
-        const weight = far && view ? detailProgress(detail, this.matrices, i * 16, view, focal) : 0;
-        const dest = weight === 1 ? far : batch;
-        const j = dest.mesh.count++;
-        dest.mesh.setMatrixAt(j, _m.fromArray(this.matrices, i * 16));
-        if (this.colors) dest.mesh.setColorAt(j, _c.fromArray(this.colors, i * 3));
-        if (far && dest === batch) mesh.geometry.attributes.aDetail.setX(j, weight);
-        // aPhase、aRate 跟随鱼的原始编号，压实或进出远景后仍是各自的摆尾节奏。
-        for (const { array, size, attr } of dest.local) {
-          for (let c = 0; c < size; c++) attr.array[j * size + c] = array[i * size + c];
-        }
+        this.#write(batch, i);
       }
-      if (far) {
-        mesh.geometry.attributes.aDetail.needsUpdate = true;
-        this.#upload(far, bounds);
+      this.#upload(batch);
+      if (bounds) {
+        mesh.computeBoundingSphere();
+        mesh.boundingSphere.radius += this.opts.padding || 0;
       }
-      this.#upload(batch, bounds);
     }
   }
 
-  #upload({ mesh, local }, bounds) {
-    if (this.opts.dynamic) mesh.visible = mesh.count > 0;
+  #packDetail(batch, view, fogLimit) {
+    const { mesh, detail, bounds, far, shadow } = batch;
+    mesh.count = far.mesh.count = 0;
+    if (shadow) shadow.mesh.count = 0;
+    const sun = shadow && view.shadow;
+    const padding = this.opts.padding || 0;
+    const indices = batch.chunks[0]; // 动态实例没有静态分块
+    const limit = bounds ? bounds.length / 5 : indices.length;
+    const m = view.view;
+    const focal = view.focal;
+    for (let n = 0; n < limit; n++) {
+      const i = bounds ? bounds[n * 5 + 4] : indices[n];
+      if (bounds) {
+        _sphere.center.fromArray(bounds, n * 5);
+        _sphere.radius = bounds[n * 5 + 3];
+      } else {
+        if (this.opts.skipHidden && this.#isHidden(i)) continue;
+        fishSphere(mesh.geometry.boundingSphere, this.matrices, i);
+      }
+      const radius = _sphere.radius;
+      _sphere.radius = bounds ? radius + padding : radius * SWIM_RADIUS;
+      const { x, y, z } = _sphere.center;
+      const depth = -(m[2] * x + m[6] * y + m[10] * z + m[14]);
+      if (depth - _sphere.radius > fogLimit || (!sun && depth + _sphere.radius < 0)) continue;
+      const visible = view.main.intersectsSphere(_sphere);
+      const casts = sun && sun.intersectsSphere(_sphere);
+      if (!visible && !casts) continue;
+      const weight = detailProgress(detail, depth, radius, focal);
+      if (visible) this.#write(weight === 1 ? far : batch, i, weight);
+      if (casts) this.#write(shadow, i, weight);
+    }
+    this.#upload(batch);
+    this.#upload(far);
+    if (shadow) this.#upload(shadow);
+  }
+
+  #write(batch, i, weight) {
+    const { mesh, weights, transforms, tints, local } = batch;
+    const j = mesh.count++;
+    if (weights) {
+      // 渐变值和变换矩阵分别更新。停在原地时不会重复上传整片静态植被。
+      if (weights[j] !== Math.fround(weight)) {
+        weights[j] = weight;
+        batch.morphed = true;
+      }
+      if (!this.opts.dynamic && mesh.sourceIds[j] === i) return;
+      mesh.sourceIds[j] = i;
+    }
+    batch.changed = true;
+    for (let k = 0; k < 16; k++) transforms[j * 16 + k] = this.matrices[i * 16 + k];
+    if (tints) {
+      tints[j * 3] = this.colors[i * 3];
+      tints[j * 3 + 1] = this.colors[i * 3 + 1];
+      tints[j * 3 + 2] = this.colors[i * 3 + 2];
+    }
+    if (!local.length) return;
+    // aPhase、aRate 跟随鱼的原始编号，压实或进出远景后仍是各自的摆尾节奏。
+    for (const { array, size, attr } of local) {
+      for (let c = 0; c < size; c++) attr.array[j * size + c] = array[i * size + c];
+    }
+  }
+
+  #upload(batch) {
+    const { mesh, local } = batch;
+    mesh.visible = mesh.count > 0;
+    if (!mesh.visible) return;
+    if (batch.morphed) {
+      mesh.geometry.attributes.aDetail.needsUpdate = true;
+      batch.morphed = false;
+    }
+    if (!batch.changed) return;
+    batch.changed = false;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     for (const { attr } of local) attr.needsUpdate = true;
-    if (bounds) {
-      mesh.computeBoundingSphere();
-      mesh.boundingSphere.radius += this.opts.padding || 0;
-    }
   }
 
   /** 实例 i 是否被缩放为 0（矩阵左上 3×3 全为 0，见 hideInstance） */

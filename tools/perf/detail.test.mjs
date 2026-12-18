@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxGeometry, Color, Matrix4, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SphereGeometry } from 'three';
+import { BoxGeometry, Color, DirectionalLight, Matrix4, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SphereGeometry } from 'three';
 
 globalThis.location = new URL('http://localhost/');
 globalThis.innerHeight = 900;
-const { clusterVertices, coralDetail, fishDetail, plantDetail, prepareDetail } = await import('../../src/core/distance-detail.js');
+const { DetailView, clusterVertices, coralDetail, fishDetail, plantDetail, prepareDetail } = await import('../../src/core/distance-detail.js');
 const { VariantInstances, hideInstance } = await import('../../src/core/variant-instances.js');
 
 const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 400);
 camera.updateMatrixWorld();
+const main = new DetailView().update(camera, false, innerHeight);
 
 function fixture(settings, distances, geometry = new SphereGeometry(1, 64, 40)) {
   const material = new MeshStandardMaterial();
@@ -36,21 +37,29 @@ test('远景只去掉已经缩到零面积的面，保留其余面的顺序、�
   assert.equal(clusterVertices(geo.toNonIndexed(), 15), null);
 });
 
-test('珊瑚逐株平滑过渡，前进和后退一致，最后一株完全收拢才精简整组索引', () => {
+test('珊瑚逐株平滑过渡，前进和后退一致，每株完全收拢才精简索引', () => {
   const { group, detail, geometry } = fixture(coralDetail('table'), [40, 47]);
-  const mesh = group.parts[0];
-  const weights = mesh.geometry.attributes.aDetail.array;
-  assert.equal(group.parts.length, 1);
+  const [mesh, far] = group.parts;
+  assert.equal(group.parts.length, 2);
   assert.equal(geometry.attributes.uv, mesh.geometry.attributes.uv);
   assert.equal(geometry.attributes.normal, mesh.geometry.attributes.normal);
-  assert.ok(mesh.customDepthMaterial);
+  assert.ok(group.batches[0].shadow.mesh.customDepthMaterial);
   const view = camera.clone();
+  const details = new DetailView();
   function sample(z) {
     view.position.z = z;
     view.updateMatrixWorld();
-    group.updateChunks(view, 0.013);
-    assert.equal(mesh.geometry.index, weights.every(w => w === 1) ? detail.reduced : detail.full);
-    return [...weights];
+    group.updateChunks(view, 0.013, 1, details.update(view, false, innerHeight));
+    assert.equal(mesh.geometry.index, detail.full);
+    assert.equal(far.geometry.index, detail.reduced);
+    assert.equal(mesh.count + far.count, 2);
+    const weights = [];
+    for (const part of group.parts) for (let j = 0; j < part.count; j++) {
+      const w = part.geometry.attributes.aDetail.getX(j);
+      assert.equal(part === far, w === 1);
+      weights[part.sourceIds[j]] = w;
+    }
+    return weights;
   }
   const history = [];
   for (let i = -20; i <= 25; i++) {
@@ -83,8 +92,10 @@ test('细海草保留横向宽度，大株植物等到投影足够小才开始�
   const { group } = fixture(plantDetail('kelp'), [80, 80], new PlaneGeometry(0.3, 1, 16, 96));
   group.setMatrixAt(1, new Matrix4().makeScale(16, 16, 16).setPosition(3, 0, -80));
   group.sync();
-  group.updateChunks(camera, 0.013);
-  assert.deepEqual([...group.parts[0].geometry.attributes.aDetail.array], [1, 0]);
+  group.updateChunks(camera, 0.013, 1, main);
+  assert.deepEqual(group.parts.map(m => m.count), [1, 1]);
+  assert.deepEqual(group.parts.map(m => m.sourceIds[0]), [1, 0]);
+  assert.deepEqual(group.parts.map(m => m.geometry.attributes.aDetail.getX(0)), [0, 1]);
 });
 
 test('鱼群往返穿过远景时只画一次，保留各自的颜色、相位、速度和隐藏状态', () => {
@@ -105,17 +116,18 @@ test('鱼群往返穿过远景时只画一次，保留各自的颜色、相位�
   assert.equal(near.geometry.index, detail.full);
   assert.equal(far.geometry.index, detail.reduced);
   assert.equal(near.geometry.attributes.position, far.geometry.attributes.position);
-  assert.equal(near.customDepthMaterial, far.customDepthMaterial);
+  assert.equal(near.castShadow || far.castShadow, false);
   for (const distance of [12, 31, 39, 46, 47, 105, 46, 39, 12]) {
     const depths = [distance, 10, 90, 60 - distance / 2, 12];
     depths.forEach((d, i) => fish.setMatrixAt(i, matrix.makeTranslation(i, 0, -d)));
     hideInstance(fish, 4);
-    fish.sync(false, camera);
+    fish.sync(false, main);
     const visible = [];
     for (const mesh of fish.parts) {
       const { aDetail, aPhase, aRate } = mesh.geometry.attributes;
       for (let j = 0; j < mesh.count; j++) {
         const id = mesh.instanceMatrix.array[j * 16 + 12];
+        assert.equal(mesh.sourceIds[j], id);
         visible.push(id);
         assert.equal(aPhase.getX(j), phases[id]);
         assert.equal(aRate.getX(j), rates[id]);
@@ -129,6 +141,112 @@ test('鱼群往返穿过远景时只画一次，保留各自的颜色、相位�
     assert.deepEqual(visible.sort(), [0, 1, 2, 3]);
   }
   for (let i = 0; i < fish.count; i++) hideInstance(fish, i);
-  fish.sync(false, camera);
+  fish.sync(false, main);
   assert.ok(fish.parts.every(mesh => !mesh.visible && !mesh.count));
+});
+
+test('画外的珊瑚仍在阴影里，转向后相机和太阳各自只画可见实例', () => {
+  const { group } = fixture(coralDetail('table'), [40, 40]);
+  group.setMatrixAt(0, new Matrix4().makeTranslation(-65, 0, -40));
+  group.setMatrixAt(1, new Matrix4().makeTranslation(65, 0, -40));
+  group.sync();
+  const sun = new DirectionalLight();
+  sun.position.set(0, 0, 10);
+  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 0.1, far: 200 });
+  sun.shadow.camera.updateProjectionMatrix();
+  const details = new DetailView(sun);
+  const view = camera.clone();
+  const sample = () => group.updateChunks(view, 0.013, 1, details.update(view, true, innerHeight));
+  sample();
+  const { mesh, shadow } = group.batches[0];
+  assert.equal(mesh.visible, false);
+  assert.equal(shadow.mesh.count, 2);
+  assert.ok(shadow.mesh.castShadow && !mesh.castShadow);
+  assert.ok(sun.shadow.camera.layers.test(shadow.mesh.layers));
+  assert.equal(view.layers.test(shadow.mesh.layers), false);
+  view.position.x = 65;
+  view.updateMatrixWorld();
+  sample();
+  assert.equal(mesh.count, 1);
+  assert.equal(mesh.sourceIds[0], 1);
+  assert.equal(shadow.mesh.count, 2);
+  assert.equal(mesh.geometry.attributes.aDetail.getX(0), shadow.mesh.geometry.attributes.aDetail.getX(1));
+});
+
+test('同款植物跨区块合批，降低密度时保留和原版逐块抽取相同的植株', () => {
+  const { group } = fixture(plantDetail('grass'), [10, 12, 14, 38, 40, 42, 72, 74, 76]);
+  const ids = () => group.parts.flatMap(m => [...m.sourceIds.slice(0, m.count)]).sort();
+  group.updateChunks(camera, 0.013, 1, main);
+  assert.equal(group.parts.length, 2);
+  assert.equal(ids().length, 9);
+  group.updateChunks(camera, 0.013, 0.6, main);
+  assert.deepEqual(ids(), [0, 1, 3, 4, 6, 7]);
+  group.updateChunks(camera, 0.013, 1, main);
+  assert.equal(ids().length, 9);
+});
+
+test('停留时不重复传静态实例，游近时只更新实际变化的渐变值', () => {
+  const { group } = fixture(plantDetail('grass'), [34, 37, 82]);
+  const [near, far] = group.parts;
+  const view = camera.clone();
+  const details = new DetailView();
+  const versions = () => group.parts.map(m => [m.instanceMatrix.version, m.geometry.attributes.aDetail.version]);
+  const sample = () => group.updateChunks(view, 0.013, 1, details.update(view, false, innerHeight));
+  sample();
+  assert.equal(near.count, 2);
+  assert.equal(far.count, 1);
+  const initial = versions();
+  sample();
+  assert.deepEqual(versions(), initial);
+  view.position.z = -1;
+  view.updateMatrixWorld();
+  sample();
+  assert.deepEqual(versions(), [[initial[0][0], initial[0][1] + 1], initial[1]]);
+});
+
+test('鱼群位于镜头外时不提交颜色绘制，返回视野后仍用原实例和相位', () => {
+  const material = new MeshStandardMaterial();
+  const geometry = new SphereGeometry(0.35, 40, 28);
+  const detail = prepareDetail(geometry, material, fishDetail('blueTang'));
+  const fish = new VariantInstances(2, { dynamic: true, skipHidden: true });
+  fish.setAttribute('aPhase', new Float32Array([0.3, 0.5]));
+  fish.setParts([{ geometry, material, detail }]);
+  fish.setMatrixAt(1, new Matrix4().makeTranslation(1, 0, -17));
+  for (const x of [0, 100, -100, 2]) {
+    fish.setMatrixAt(0, new Matrix4().makeTranslation(x, 0, -18));
+    fish.sync(false, main);
+    const [near, far] = fish.parts;
+    assert.equal(far.count, 0);
+    assert.equal(near.count, Math.abs(x) > 10 ? 1 : 2);
+    assert.equal(near.sourceIds[near.count - 1], 1);
+    assert.equal(near.geometry.attributes.aPhase.getX(near.count - 1), 0.5);
+  }
+});
+
+test('一片海草整片进入远景、被视野裁切、重新出现时保持位置、颜色和数量', () => {
+  const geometry = new SphereGeometry(0.35, 40, 28);
+  const material = new MeshStandardMaterial();
+  const detail = prepareDetail(geometry, material, plantDetail('grass'));
+  const plants = new VariantInstances(8, { chunked: true, padding: 0.4 });
+  for (let i = 0; i < plants.count; i++) {
+    plants.setMatrixAt(i, new Matrix4().makeTranslation(3 + 2 * i, 0, -104));
+    plants.setColorAt(i, new Color(i / 8, 0.5, 1));
+  }
+  plants.setParts([{ geometry, material, detail }]);
+  const view = camera.clone();
+  const details = new DetailView();
+  const [near, far] = plants.parts;
+  for (const [x, z] of [[0, 0], [0, 0], [116, 0], [200, 0], [0, 0], [0, -68], [0, 0]]) {
+    view.position.set(x, 0, z);
+    view.updateMatrixWorld();
+    plants.updateChunks(view, 0.013, 1, details.update(view, false, innerHeight));
+    assert.equal(near.count, z ? 8 : 0);
+    if (x === 116) assert.ok(far.count > 0 && far.count < 8);
+    else assert.equal(far.count, !x && !z ? 8 : 0);
+    for (const m of plants.parts) for (let i = 0; i < m.count; i++) {
+      const source = m.sourceIds[i];
+      assert.equal(m.instanceMatrix.array[i * 16 + 12], 3 + 2 * source);
+      assert.equal(m.instanceColor.getX(i), source / 8);
+    }
+  }
 });

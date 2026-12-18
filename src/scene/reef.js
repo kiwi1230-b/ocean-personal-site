@@ -308,7 +308,7 @@ export function createReef(quality, sections = [], obstacles = []) {
   return {
     object: group, corals, blocked, anemones,
     update(dt, ctx) {
-      for (const inst of group.children) inst.updateChunks(ctx.camera, shared.uFogDensity.value);
+      for (const inst of group.children) inst.updateChunks(ctx.camera, shared.uFogDensity.value, 1, ctx.details);
     },
   };
 }

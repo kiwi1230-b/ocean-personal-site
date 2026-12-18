@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { shared, updateEnvironment, depthFactor, baseHeight } from './core/env.js';
 import { lookFocus } from './core/look.js';
 import { detectQuality, createFpsGuard, pixelLimit } from './core/quality.js';
+import { DetailView } from './core/distance-detail.js';
 import { patchSettings } from './core/material-patch.js';
 import { Travel, isSceneKey } from './core/travel.js';
 import { Pointer } from './core/pointer.js';
@@ -166,7 +167,8 @@ restoreDistance(travel);
 const modelsReady = loadModels(quality.tier, warmup, content.sections, travel.distance);
 const pointer = new Pointer(renderer.domElement, quality.lens);
 const rig = createCameraRig(camera, travel, pointer, quality, fishSchools.vortex);
-const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion, time: 0 };
+const details = quality.tier === 'high' ? new DetailView(quality.shadows ? lights.sun : null) : null;
+const ctx = { camera, travel, pointer, quality, details, reducedMotion: quality.reducedMotion, time: 0 };
 
 // —— 导航：网址决定打开哪个内容；近处游过去，远处转场瞬移 ——
 const SWIM_RANGE = 40; // 小于这个距离直接游过去，否则转场瞬移
@@ -332,6 +334,7 @@ function frame(dt, now = performance.now()) {
     renderer.shadowMap.needsUpdate = active && shadowFrame++ % SHADOW_INTERVAL === 0;
   }
 
+  details?.update(camera, renderer.shadowMap.needsUpdate);
   ctx.panelOpen = panel.isOpen || !!dream?.isOpen;
   ctx.avoidSide = stations.arrived ? Math.sign(stations.spotOf(stations.arrived).x) : 0; // 到站时站点物件在哪一侧（向导海龟让开）
   if (stations.arrived) progress.add('stations', stations.arrived.id); // 潜水日志：记下到过的站

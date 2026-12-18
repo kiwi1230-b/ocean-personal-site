@@ -170,8 +170,8 @@ export function createPlants(quality, corals = [], blocked = () => false) {
   return {
     object: group,
     update(dt, ctx) {
-      grass.updateChunks(ctx.camera, shared.uFogDensity.value, quality.density);
-      kelp.updateChunks(ctx.camera, shared.uFogDensity.value);
+      grass.updateChunks(ctx.camera, shared.uFogDensity.value, quality.density, ctx.details);
+      kelp.updateChunks(ctx.camera, shared.uFogDensity.value, 1, ctx.details);
     },
   };
 }

@@ -1,17 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxGeometry, Matrix4, MeshStandardMaterial, PerspectiveCamera, SphereGeometry } from 'three';
+import { BoxGeometry, Matrix4, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SphereGeometry } from 'three';
 
 globalThis.location = new URL('http://localhost/');
 globalThis.innerHeight = 900;
-const { clusterVertices, coralDetail, prepareDetail } = await import('../../src/core/distance-detail.js');
+const { clusterVertices, coralDetail, plantDetail, prepareDetail } = await import('../../src/core/distance-detail.js');
 const { VariantInstances } = await import('../../src/core/variant-instances.js');
 
 const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 400);
 camera.updateMatrixWorld();
 
-function fixture(settings, distances) {
-  const geometry = new SphereGeometry(1, 64, 40);
+function fixture(settings, distances, geometry = new SphereGeometry(1, 64, 40)) {
   const material = new MeshStandardMaterial();
   const detail = prepareDetail(geometry, material, settings);
   const group = new VariantInstances(distances.length, { chunked: true, castShadow: true });
@@ -72,4 +71,18 @@ test('没有指定高清远景策略的模型沿用原几何和材质', () => {
   assert.equal(group.parts[0].geometry, geometry);
   assert.equal(group.parts[0].customDepthMaterial, undefined);
   assert.equal(geometry.attributes.aDetail, undefined);
+});
+
+test('细海草保留横向宽度，大株植物等到投影足够小才开始简化', () => {
+  const blade = new PlaneGeometry(0.02, 1, 12, 72);
+  const detail = prepareDetail(blade, new MeshStandardMaterial(), plantDetail('grass'));
+  const { aDistant } = blade.attributes;
+  const xs = Array.from({ length: aDistant.count }, (_, i) => aDistant.getX(i));
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 0.015);
+  assert.ok(detail.reduced.count < detail.full.count / 2);
+  const { group } = fixture(plantDetail('kelp'), [80, 80], new PlaneGeometry(0.3, 1, 16, 96));
+  group.setMatrixAt(1, new Matrix4().makeScale(16, 16, 16).setPosition(3, 0, -80));
+  group.sync();
+  group.updateChunks(camera, 0.013);
+  assert.deepEqual([...group.parts[0].geometry.attributes.aDetail.array], [1, 0]);
 });

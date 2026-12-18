@@ -5,7 +5,10 @@ import { shared, smoothstep } from './env.js';
 // near 是完整保留原模型的最短距离。尺寸大的物件按投影大小推迟简化。
 const CORAL = { near: 34, fade: 19, pixels: 100, cells: 18 };
 const BRANCH_DEPTH = 12;
-const MAX_GRID = 64;
+const GRASS = { near: 29, fade: 16, pixels: 72, cells: 16, thinCells: 128, chunkDepth: 16 };
+const KELP = { near: 40, fade: 27, pixels: 150, cells: 22, across: 55 };
+const THIN_RATIO = 0.18;
+const MAX_GRID = 128;
 const MIN_TRIANGLES = 800;
 const MIN_SAVING = 0.15;
 
@@ -15,24 +18,28 @@ export function coralDetail(slot) {
   return CORAL;
 }
 
+export function plantDetail(slot) {
+  return slot === 'kelp' ? KELP : GRASS;
+}
+
 // 按三维位置分组，接缝两侧的重复顶点也会落在同一点。保留各自的法线和 UV，避免串色。
-export function clusterVertices(geometry, cells) {
+export function clusterVertices(geometry, cells, across = cells) {
   const pos = geometry.getAttribute('position');
   const indices = geometry.index?.array;
   if (!indices || geometry.groups.length || indices.length < 3 * MIN_TRIANGLES) return null;
-  geometry.computeBoundingBox();
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox;
   const extent = Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
-  if (!extent || cells < 1 || cells > MAX_GRID) return null;
-  const scale = cells / extent, stride = cells + 1;
-  const bins = new Uint32Array(stride ** 3);
+  if (!extent || cells < 1 || cells > MAX_GRID || across < 1 || across > MAX_GRID) return null;
+  const scale = cells / extent, lateral = across / extent, stride = across + 1;
+  const bins = new Uint32Array(stride * stride * (cells + 1));
   const groups = new Uint32Array(pos.count);
   const sums = new Float32Array(pos.count * 4);
   let count = 0;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const key = Math.round((x - min.x) * scale) + stride *
-      (Math.round((y - min.y) * scale) + stride * Math.round((z - min.z) * scale));
+    const key = Math.round((x - min.x) * lateral) + stride *
+      (Math.round((z - min.z) * lateral) + stride * Math.round((y - min.y) * scale));
     if (!bins[key]) bins[key] = ++count;
     const j = groups[i] = (bins[key] - 1) * 4;
     sums[j] += x;
@@ -74,7 +81,14 @@ shadow.onBeforeCompile = morph;
 
 export function prepareDetail(geometry, material, settings) {
   if (!settings || Array.isArray(material)) return null;
-  const collapsed = clusterVertices(geometry, settings.cells);
+  let across = settings.across;
+  if (settings.thinCells) {
+    // 扁长的草叶横向很薄。细分横截面，避免把叶片两侧挤成一条线。
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    if (Math.min(max.x - min.x, max.z - min.z) < THIN_RATIO * (max.y - min.y)) across = settings.thinCells;
+  }
+  const collapsed = clusterVertices(geometry, settings.cells, across);
   if (!collapsed) return null;
   geometry.computeBoundingSphere();
   geometry.setAttribute('aDistant', collapsed.target);

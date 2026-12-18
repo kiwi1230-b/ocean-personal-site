@@ -6,6 +6,7 @@ import { forEachZoneCount, randomZ, RHYTHM, rhythmAt } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { variantInstances } from '../core/variant-instances.js';
+import { plantDetail } from '../core/distance-detail.js';
 
 // 换成模型后：每 modelEvery 片叶子的位置放一个模型（一个模型本身就是一小丛），模型高度 = 该叶片高度 × modelScale
 // count：占 quality.grass 的比例；clump：每丛几株；spread：丛的半径；height / width：缩放范围；x：离中线的距离范围
@@ -37,13 +38,13 @@ function bladeGeometry() {
 }
 
 const SWAY = /* glsl */ `
-  vBladeY = position.y;
+  vBladeY = transformed.y;
   #ifdef USE_INSTANCING
     vec3 ip = vec3(instanceMatrix[3]);
   #else
     vec3 ip = vec3(0.0);
   #endif
-  float bend = position.y * position.y;
+  float bend = vBladeY * vBladeY;
   float s = sin(uTime * 0.9 + ip.x * 0.3 + ip.z * 0.2) + 0.3 * sin(uTime * 1.9 + ip.z * 0.8);
   transformed.x += s * 0.2 * bend;
   transformed.z += cos(uTime * 0.7 + ip.x * 0.45) * 0.1 * bend;
@@ -131,6 +132,7 @@ function createPlantInstances(kind, quality, rand, corals, blocked) {
   const inst = variantInstances(kind, {
     count: blades.length,
     chunked: true,
+    detail: quality.tier === 'high' ? plantDetail(kind) : null,
     padding: SWAY_PADDING * def.height[1] * def.clumpSize[1] * def.modelScale,
     receiveShadow: false,
     skipHidden: true, // 模型版本只在部分叶片位置放模型，其余位置缩放为 0，不交给显卡

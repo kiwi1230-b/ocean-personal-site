@@ -60,7 +60,7 @@ export async function phoneModel(file) {
   return Buffer.concat([header, metadata, Buffer.alloc(jsonSize - metadata.length, 32), chunk, ...parts]);
 }
 
-// 起点离地约十米，先发送真实贴图的远景层。色彩、法线和粗糙度在第一帧就成套可用。
+// 起点从水面俯视，先发送真实贴图的远景层。色彩、法线和粗糙度在第一帧就成套可用。
 async function surfaceAtlas(directory, files) {
   const images = {}, parts = [];
   let offset = 0;

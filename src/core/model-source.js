@@ -31,6 +31,7 @@ export function createModelSource({ tier, mobile }) {
   const packs = new Map();
   const parsers = createParsers();
   const high = tier === 'high';
+  let preferHtml = false;
 
   async function bytesFor(entry, retry) {
     const slice = entry[high ? 'high' : 'lite'];
@@ -47,10 +48,13 @@ export function createModelSource({ tier, mobile }) {
 
   return (entry) => retryAsset(async (retry) => {
     const [{ normal, html }, bytes] = await Promise.all([parsers, bytesFor(entry, retry)]);
+    if (preferHtml) return parse(html, bytes);
     try { return await parse(normal, bytes); } catch (error) {
       if (typeof createImageBitmap !== 'function') throw error;
-      // 同一份数据再走 Image 解码，避免一次位图解码失败就重下整个文件。
-      return parse(html, bytes);
+      // 同一份数据改走 Image。确认能成功才记住，避免每个模型都要解码两次。
+      const gltf = await parse(html, bytes);
+      preferHtml = true;
+      return gltf;
     }
   });
 }

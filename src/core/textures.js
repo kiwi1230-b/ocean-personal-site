@@ -41,18 +41,23 @@ export function surfaceTextures(pack, distance) {
     const bytes = await fetchAsset(root + 'textures/' + asset.path, retry);
     install(asset, await decode(bytes));
   });
+  async function overview(asset, slice) {
+    bundle ??= fetchAsset(root + pack.file);
+    install(asset, await decode((await bundle).slice(...slice)));
+  }
   const first = Array.from(assets.values(), async (asset) => {
     const slice = pack.images[asset.path];
-    if (distance <= SURFACE_END && slice) {
-      try {
-        bundle ??= fetchAsset(root + pack.file);
-        const image = await decode((await bundle).slice(...slice));
-        install(asset, image);
-        details.push(asset);
-        return;
-      } catch { /* 合包不可用时独立加载原图 */ }
+    if (!slice) return original(asset);
+    if (distance > SURFACE_END) {
+      // 在深处切换画质或打开直达链接，单张原图重试失败也能用远景层保住亮度。
+      return original(asset).catch(() => overview(asset, slice));
     }
-    await original(asset);
+    try {
+      await overview(asset, slice);
+      details.push(asset);
+    } catch {
+      await original(asset); // 远景合包不可用时，回退到独立原图
+    }
   });
   // 近景图陆续到达，先到先换。即使连接中断，也有完整的真实地表贴图。
   async function refine() {
@@ -67,10 +72,13 @@ export function surfaceTextures(pack, distance) {
     }
   }
   // 近景贴图一次传一张，先细化占画面较大的沙地，给前方模型留出带宽。
-  return { first, finish() {
-    details.sort((a, b) => a.path.localeCompare(b.path));
-    return refine();
-  } };
+  return {
+    first,
+    finish() {
+      details.sort((a, b) => a.path.localeCompare(b.path));
+      return refine();
+    },
+  };
 }
 
 /** 返回一组可直接放进 MeshStandardMaterial 的贴图参数（同一 id 只加载一次） */

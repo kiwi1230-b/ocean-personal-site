@@ -10,6 +10,12 @@ const TOOLBAR_HEIGHT = 65, GAUGE_WIDTH = 58, EDGE_FADE = 26;
 const LOOK_AHEAD = 3.4; // 沿鱼头朝向预看几倍身长，避免刚亮就游进工具栏
 const SAFE_MARGIN = 0.13; // 预判游向后，离操作区至少留出这部分屏高的鱼优先
 const GLINTS = { high: 15, medium: 11, low: 8 };
+// 本体为线性光颜色，外晕按生物尺寸缩放。只影响试读对象，不改变海底的全屏泛光。
+const GLOW = {
+  plant: { light: [1.08, 0.56, 0.085], color: 0xffcd6b, width: 1.16, opacity: 0.145 },
+  fish: { light: [0.24, 1.03, 1.38], color: 0x79f6ff, width: 1.96, opacity: 0.18 },
+};
+const GLINT_LIGHT = 1.36;
 const _matrix = new THREE.Matrix4();
 const _eye = new THREE.Vector3();
 const _size = new THREE.Vector3();
@@ -34,14 +40,18 @@ export function createDreamLight(texture, quality) {
         vec3 dr = instanceMatrix[3].xyz - uDream.xyz;
         vDream = ${falloff};
       #endif`);
-    const detail = plant ? 'smoothstep(0.03, 0.81, vBladeY)' : '0.3 + 0.9 * (1. - abs(dot(normal, viewDir)))';
-    const color = plant ? 'vec3(2.6, 1.38, 0.23)' : 'vec3(0.68, 2.4, 3.2)';
+    // 微光集中到叶尖和鱼身轮廓，正面仍能读出原来的纹理。
+    const detail = plant
+      ? 'smoothstep(0.19, 0.92, vBladeY) * (0.65 + 0.35 * rim)'
+      : '0.19 + 0.81 * rim';
     shader.fragmentShader = 'varying float vDream;\n' + shader.fragmentShader.replace(
       '#include <opaque_fragment>', `
       if (vDream > 0.) {
         vec3 viewDir = normalize(vViewPosition);
+        float rim = 1. - clamp(abs(dot(normal, viewDir)), 0., 1.);
         float shine = vDream * (${detail});
-        outgoingLight += ${color} * shine;
+        vec3 headroom = 1. - 0.65 * clamp(outgoingLight, 0., 1.);
+        outgoingLight += vec3(${GLOW[type].light.join(', ')}) * shine * headroom;
       }
       #include <opaque_fragment>`);
   };
@@ -64,9 +74,10 @@ export function createDreamLight(texture, quality) {
       spot.value.set(host.origin.x, host.origin.y, host.origin.z, host.plant ? -intensity : intensity);
       object.position.copy(host.point);
       object.scale.setScalar(host.size * THREE.MathUtils.clamp(56 / host.pixels, 0.82, 1.65));
-      halo.scale.setScalar(host.plant ? 1.48 : 2.5);
-      material.color.set(host.plant ? 0xffcd6b : 0x79f6ff);
-      material.opacity = intensity * (host.plant ? 0.4 : 0.55);
+      const glow = host.plant ? GLOW.plant : GLOW.fish;
+      halo.scale.setScalar(glow.width);
+      material.color.set(glow.color);
+      material.opacity = intensity * glow.opacity;
       if (trail) {
         trail.material.uniforms.uPlant.value = host.plant;
         trail.material.uniforms.uAxis.value.copy(host.axis);
@@ -99,7 +110,7 @@ function createTrail(count, spot, color) {
         p.xz += vec2(cos(angle), sin(angle)) * (0.1 + 0.13 * life);
         if (!uPlant) p.y += sin(angle) * (0.05 + 0.16 * life) + 0.1 * life;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
-        gl_PointSize = uPixelRatio * (5. + 5. * position.z);
+        gl_PointSize = uPixelRatio * (4.5 + 4.5 * position.z);
         vFade = smoothstep(0., 0.26, life) * (1. - smoothstep(0.53, 1., life));
       }`,
     fragmentShader: /* glsl */ `
@@ -110,7 +121,7 @@ function createTrail(count, spot, color) {
         vec2 uv = gl_PointCoord * 2. - 1.;
         float d = dot(uv, uv);
         float glow = exp(-d * 18.) + 0.22 * exp(-d * 4.);
-        gl_FragColor = vec4(uColor * 2.3, glow * vFade * abs(uDream.w));
+        gl_FragColor = vec4(uColor * ${GLINT_LIGHT.toFixed(2)}, glow * vFade * abs(uDream.w));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

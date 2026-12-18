@@ -148,10 +148,15 @@ test('微光跟随生物，光屑数量按画质分级，减少动态效果时�
   const fish = choose(false), plant = choose(true);
   const counts = ['high', 'medium', 'low'].map((tier) => {
     const light = createDreamLight(new Texture(), { tier });
+    const halo = light.object.children.find((c) => c.isSprite);
     light.update(fish, 1);
     assert(light.object.visible && light.object.position.equals(fish.point));
+    assert(halo.material.opacity > 0 && halo.material.opacity < 0.2);
+    const fishWidth = halo.scale.x;
     light.update(plant, 1);
     assert(light.object.position.equals(plant.point));
+    assert(halo.scale.x < fishWidth);
+    assert(halo.material.opacity > 0 && halo.material.opacity < 0.16);
     light.update(null, 0);
     assert.equal(light.object.visible, false);
     return light.object.children.find((c) => c.isPoints).geometry.attributes.position.count;

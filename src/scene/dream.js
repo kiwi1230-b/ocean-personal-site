@@ -11,6 +11,8 @@ const FADE = 0.8;
 const WAIT = 1.8;
 const MAX_SPEED = 18;
 const DURATION = [10, 17];
+const HOVER_LIGHT = 1.15;
+const PULSE = 0.11;
 const TAP_HOLD = 450; // 已经按下时给手指留一点抬起的时间，避免鱼恰好游离热区
 
 export function createDream(book, { fish, plants, halo, quality, startAt, sections }) {
@@ -87,8 +89,8 @@ export function createDream(book, { fish, plants, halo, quality, startAt, sectio
       }
       if (!host) return;
       const k = host.visibility * smoothstep(0, host.plant ? FADE : FADE * 0.55, time - born) * smoothstep(0, FADE, expires - time);
-      const breath = ctx.reducedMotion ? 1 : 0.93 + 0.23 * Math.sin((time - born) * 2.45);
-      light.update(host, k * (engaged ? 1.5 : breath));
+      const breath = ctx.reducedMotion ? 1 : 0.9 + PULSE * Math.sin((time - born) * 2.45);
+      light.update(host, k * (engaged ? HOVER_LIGHT : breath));
       const w = Math.max(54, host.pixels * (host.plant ? 0.65 : 1.15));
       const h = Math.max(54, host.pixels * (host.plant ? 1.03 : 0.8));
       const x = (host.screen.x + 1) * innerWidth / 2;

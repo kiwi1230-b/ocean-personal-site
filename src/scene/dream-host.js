@@ -8,6 +8,7 @@ const NEAR = 3.8, FAR = 23;
 const MIN_WIDTH = 28, TOUCH_WIDTH = 18;
 const TOOLBAR_HEIGHT = 65, GAUGE_WIDTH = 58, EDGE_FADE = 26;
 const LOOK_AHEAD = 3.4; // 沿鱼头朝向预看几倍身长，避免刚亮就游进工具栏
+const SAFE_MARGIN = 0.13; // 预判游向后，离操作区至少留出这部分屏高的鱼优先
 const GLINTS = { high: 15, medium: 11, low: 8 };
 const _matrix = new THREE.Matrix4();
 const _eye = new THREE.Vector3();
@@ -120,7 +121,7 @@ function createTrail(count, spot, color) {
 
 function candidate(mesh, index, plant) {
   return {
-    mesh, index, plant,
+    mesh, index, plant, spaceAhead: 1,
     phase: mesh.geometry.getAttribute('aPhase')?.getX(index),
     origin: new THREE.Vector3(), point: new THREE.Vector3(), screen: new THREE.Vector3(), axis: new THREE.Vector3(),
   };
@@ -174,7 +175,10 @@ export function locate(host, ctx, first = false) {
     if (Math.abs(along) > 0.88 || host.pixels * Math.sqrt(1 - along * along) < minimum) return false;
     const advance = host.size * LOOK_AHEAD * (ctx.reducedMotion ? 0.35 : 1);
     projectLens(_eye.copy(point).addScaledVector(host.axis, -advance).project(camera), ctx.quality.lens);
-    if (clearance(_eye, width, height) < EDGE_FADE * 0.6) return false;
+    const ahead = clearance(_eye, width, height);
+    if (ahead < EDGE_FADE * 0.6) return false;
+    // 三叶结里的鱼会转弯。优先点亮折射后前方还有余量的鱼，窄屏仅有一条时仍能选中。
+    host.spaceAhead = smoothstep(0, height * SAFE_MARGIN, ahead);
   }
   // 不选被前方海床挡住的植株。
   if (first) for (const w of [0.45, 0.72, 0.9]) {
@@ -198,7 +202,8 @@ export function chooseHost(fish, plants, ctx, preferPlant) {
           if (!locate(host, ctx, true)) continue;
           // 更倾向选正游向画面中间的鱼，给人留出注意它、移近和点击的时间。
           const inward = plant ? 0 : host.screen.x * host.axis.x + host.screen.y * host.axis.y;
-          const weight = Math.random() + Math.min(host.pixels / 60, 1) + inward - (host.screen.x ** 2 + host.screen.y ** 2) * 0.4;
+          const weight = host.spaceAhead * (Math.random() + Math.min(host.pixels / 60, 1) + inward
+            - (host.screen.x ** 2 + host.screen.y ** 2) * 0.4);
           if (weight > score) { score = weight; best = host; }
         }
       }

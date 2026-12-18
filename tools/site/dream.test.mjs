@@ -63,6 +63,24 @@ test('试读避开边缘、远处、太小的生物和隐藏植被', () => {
   }
 });
 
+test('优先选择游向安全区域的鱼，只有一条候选鱼时仍然能读', (t) => {
+  const { ctx } = setup();
+  const mesh = new InstancedMesh(new BoxGeometry(), undefined, 2);
+  const group = new Group();
+  group.parts = [mesh];
+  group.add(mesh);
+  const pick = () => chooseHost({ children: [group] }, new Group(), ctx, false);
+  // 第一条眼下可点，但按游向预判会靠近顶栏。第二条横穿开阔水域。
+  mesh.setMatrixAt(0, new Matrix4().makeRotationZ(Math.PI / 2).setPosition(0, 5.55, -12));
+  mesh.setMatrixAt(1, new Matrix4().makeTranslation(0, 4, -12));
+  // 即使随机值最有利于第一条，也应给更容易点到的第二条留出机会。
+  let call = 0;
+  t.mock.method(Math, 'random', () => call++ % 2 === 0 ? 0.999 : 0);
+  assert.equal(pick().index, 1);
+  mesh.count = 1;
+  assert.equal(pick().index, 0);
+});
+
 test('鱼群压实后仍跟着同一条鱼，原鱼被裁掉时不转移到邻鱼', () => {
   const { ctx } = setup();
   const mesh = new InstancedMesh(new BoxGeometry(), undefined, 2);

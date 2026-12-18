@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, PerspectiveCamera, Texture } from 'three';
+import { BoxGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, PerspectiveCamera, ShaderLib, Texture } from 'three';
 
 globalThis.location = new URL('http://localhost/');
 globalThis.innerHeight = 840;
 const { buildZoneLayout } = await import('../../src/core/zones.js');
+const { patchMaterial, patchSettings } = await import('../../src/core/material-patch.js');
 const { chooseHost, locate, createDreamLight } = await import('../../src/scene/dream-host.js');
 buildZoneLayout([]);
 
@@ -141,6 +142,30 @@ test('横屏鱼向上游时能选中，快游进工具栏时不再选它，已�
     fish.mesh.setMatrixAt(0, matrix.setPosition(0, 6, -12));
     assert.equal(choose(false), null);
   } finally { globalThis.innerHeight = height; }
+});
+
+test('不依赖开发模式，试读只给鱼和草注入不同的发光程序，同类仍能共享程序', (t) => {
+  const saved = { ...patchSettings };
+  t.after(() => {
+    delete patchSettings.dream;
+    delete patchSettings.dreamKey;
+    Object.assign(patchSettings, saved);
+  });
+  const make = (key) => patchMaterial(new MeshStandardMaterial(), { key });
+  const fish = make('fish-blueTang'), plant = make('plants-grass'), rock = make('reef');
+  createDreamLight(new Texture(), { tier: 'high' });
+  const compile = (mat) => {
+    const shader = { ...ShaderLib.standard, uniforms: {} };
+    mat.onBeforeCompile(shader);
+    return shader;
+  };
+  const blue = compile(fish), blade = compile(plant), stone = compile(rock);
+  assert(blue.uniforms.uDream && blue.uniforms.uDream === blade.uniforms.uDream);
+  assert.match(blue.vertexShader, /max\(0\., uDream\.w\)/);
+  assert.match(blade.fragmentShader, /vBladeY/);
+  assert.equal(stone.uniforms.uDream, undefined);
+  assert.equal(fish.customProgramCacheKey(), make('fish-chromis').customProgramCacheKey());
+  assert.equal(new Set([fish, plant, rock].map((m) => m.customProgramCacheKey())).size, 3);
 });
 
 test('微光跟随生物，光屑数量按画质分级，减少动态效果时只保留柔光', () => {

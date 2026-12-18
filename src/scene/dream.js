@@ -1,4 +1,4 @@
-// 仅供本地试读。发光对象随机出现，内容顺着下潜方向展开，同一处可以反复读。
+// 发光对象随机出现，内容顺着下潜方向展开，同一处可以反复读。
 import { world } from '../core/zones.js';
 import { smoothstep } from '../core/env.js';
 import { TAP_DISTANCE } from '../core/pointer.js';
@@ -26,7 +26,7 @@ export function createDream(book, { fish, plants, halo, quality, startAt, sectio
   let view = 0;
   if (Number.isInteger(startAt) && startAt > 0 && startAt <= book.scenes.length) {
     view = START + (startAt - 0.5) * span;
-    // 本地直达镜头避开已有的站点大标题。正常潜水没有任何额外停靠点。
+    // 直达镜头避开已有的站点大标题。正常潜水没有任何额外停靠点。
     const nearby = sections.find((s) => Math.abs(view - s.distance) < 10);
     if (nearby) view = nearby.distance + (view < nearby.distance ? -10.6 : 10.6);
   }

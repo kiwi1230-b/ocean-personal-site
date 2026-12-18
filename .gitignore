@@ -6,7 +6,7 @@ dist/
 .env.*
 .claude/settings.local.json
 
-# 私人试读稿仅供本地开发时按需阅读
+# 保留本机草稿，公开版只读取 content/dream.json
 /content/dream.local.json
 
 # 站主的工作素材（原始模型、参考图），不纳入版本管理；网站用的模型在 models-src/

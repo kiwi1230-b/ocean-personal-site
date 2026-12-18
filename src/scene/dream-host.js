@@ -23,9 +23,9 @@ const _size = new THREE.Vector3();
 // 直接在所选实例身上加光，沿用它本来的纹理、摆尾、叶片摆动、雾和深度遮挡。
 export function createDreamLight(texture, quality) {
   const spot = { value: new THREE.Vector4(0, 0, 0, 0) };
-  patchSettings.previewKey = (key) => key.startsWith('plants-') ? 'plant' : key.startsWith('fish-') ? 'fish' : '';
-  patchSettings.preview = (shader, key) => {
-    const type = patchSettings.previewKey(key);
+  patchSettings.dreamKey = (key) => key.startsWith('plants-') ? 'plant' : key.startsWith('fish-') ? 'fish' : '';
+  patchSettings.dream = (shader, key) => {
+    const type = patchSettings.dreamKey(key);
     if (!type) return;
     const plant = type === 'plant';
     shader.uniforms.uDream = spot;

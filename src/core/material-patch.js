@@ -31,7 +31,7 @@ const SHADOW_LINE = /directLight\.color \*= (\( directLight\.visible && receiveS
 /**
  * @param {THREE.MeshStandardMaterial} material
  * @param {object} opts
- * @param {string} opts.key              材质标识（用于本地试读的发光效果）
+ * @param {string} opts.key              材质标识（用于沿途试读的发光效果）
  * @param {string} [opts.vertexHead]     顶点着色器头部额外声明
  * @param {string} [opts.vertexTransform] 修改 transformed（局部坐标）的代码
  * @param {string} [opts.fragmentHead]   片元着色器头部额外声明
@@ -114,12 +114,12 @@ ${caustics ? `{
   gl_FragColor.rgb *= exp(-vFogDepth * vec3(${ABSORB.map((v) => v.toFixed(4)).join(', ')}));
 #endif
 #include <fog_fragment>`);
-    if (import.meta.env?.DEV) patchSettings.preview?.(shader, key);
+    patchSettings.dream?.(shader, key);
   };
   // 长度、自发光等 uniform 仍按材质独立更新。试读补丁在材质创建之后注册，编译时再判断。
   const program = patchProgram(chroma, fastCaustics, vertexHead, vertexTransform, fragmentHead, fragmentColor, caustics, shade);
-  material.customProgramCacheKey = () => import.meta.env?.DEV && patchSettings.preview
-    ? `${program}-${patchSettings.previewKey?.(key) ?? key}`
+  material.customProgramCacheKey = () => patchSettings.dream
+    ? `${program}-${patchSettings.dreamKey(key)}`
     : program;
   return material;
 }

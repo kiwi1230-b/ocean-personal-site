@@ -28,6 +28,7 @@ import { createGodRays } from './scene/godrays.js';
 import { createParticles } from './scene/particles.js';
 import { createBubbles } from './scene/bubbles.js';
 import { createStations, haloTexture } from './scene/stations.js';
+import { createDream } from './scene/dream.js';
 import { loadContent } from './content/loader.js';
 import { createRouter } from './ui/router.js';
 import { createPanel } from './ui/panel.js';
@@ -133,21 +134,18 @@ const modules = [
   stations,
 ];
 const params = new URLSearchParams(location.search);
+// 公开稿随三维场景载入。普通首页也能遇见微光，网址参数只决定从哪一段附近开始。
+const book = import.meta.glob('/content/dream.json', { eager: true, import: 'default' })['/content/dream.json'];
 let dream;
-// 只有显式打开本地预览才读稿。正常入口和生产包都不包含试读数据。
-if (import.meta.env.DEV && params.has('dream')) {
-  const draft = import.meta.glob('/content/dream.local.json', { import: 'default' })['/content/dream.local.json'];
-  if (draft) {
-    try {
-      const [{ createDream }, book] = await Promise.all([import('./scene/dream.js'), draft()]);
-      dream = createDream(book, {
-        fish: fishSchools.object, plants: plants.object, halo: haloTexture(), quality,
-        startAt: Number(params.get('dream')), sections: content.sections,
-      });
-      modules.push(dream);
-    } catch (error) {
-      console.warn('本地试读稿未载入，继续正常潜水。', error);
-    }
+if (book) {
+  try {
+    dream = createDream(book, {
+      fish: fishSchools.object, plants: plants.object, halo: haloTexture(), quality,
+      startAt: Number(params.get('dream')), sections: content.sections,
+    });
+    modules.push(dream);
+  } catch (error) {
+    console.warn('试读稿未载入，继续正常潜水。', error);
   }
 }
 modules.forEach((m) => scene.add(m.object));

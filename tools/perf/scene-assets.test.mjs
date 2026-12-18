@@ -23,7 +23,14 @@ function inspect(file) {
 }
 
 test('两档浅滩包可还原原始文件，手机高清保留全部网格、材质和动画，仅缩小大图', async () => {
-  const { files, manifest } = await sceneAssets('public/models');
+  const { files, manifest, shore } = await sceneAssets('public/models');
+  assert.ok(shore.images['coast_sand_01/coast_sand_01_diff_1k.webp']);
+  assert.ok(shore.images['coral_ground_02/coral_ground_02_nor_gl_1k.webp']);
+  for (const slice of Object.values(shore.images)) {
+    const { width, height } = await sharp(files.get(shore.file).subarray(...slice)).metadata();
+    assert.equal(width, 256);
+    assert.equal(height, 256);
+  }
   assert.ok(manifest.yellowTang[0].high);
   assert.ok(manifest.sign[0].mobile);
   for (const entry of Object.values(manifest).flat()) {

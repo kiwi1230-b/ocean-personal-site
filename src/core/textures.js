@@ -5,31 +5,78 @@ import { fetchAsset, retryAsset } from './asset-request.js';
 
 const loader = new THREE.ImageLoader();
 const cache = new Map();
-const tasks = [];
+const assets = new Map();
+const SURFACE_END = 12; // 开场在远处俯视沙洲，从深处恢复或直接进站则使用原图
 
-// 第一个可见画面需要所有地表通道。去掉其中任意一张，法线、遮蔽或底色都有可能采到黑色。
-export function surfaceTextures() { return tasks; }
-
-function load(url, srgb) {
+function load(path, srgb) {
   const tex = new THREE.Texture();
-  tasks.push(retryAsset(async (retry) => {
-    const bytes = await fetchAsset(url, retry);
-    const objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
-    try {
-      tex.image = await loader.loadAsync(objectUrl);
-      tex.needsUpdate = true; // 所有平铺副本共享同一个 Source，首绘前一起就绪
-    } finally { URL.revokeObjectURL(objectUrl); }
-  }));
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  assets.set(tex, { path, copies: [tex] });
   return tex;
+}
+
+async function decode(bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+  try { return await loader.loadAsync(url); }
+  finally { URL.revokeObjectURL(url); }
+}
+
+function install(asset, image) {
+  // WebGL 已分配的纹理不能原地改尺寸。换 Source 时所有平铺副本共享新的显存和像素。
+  const source = new THREE.TextureSource(image);
+  for (const texture of asset.copies) {
+    if (texture.image) texture.dispose();
+    texture.source = source;
+    texture.needsUpdate = true;
+  }
+}
+
+export function surfaceTextures(pack, distance) {
+  const root = import.meta.env.BASE_URL;
+  let bundle;
+  const details = [];
+  const original = (asset) => retryAsset(async (retry) => {
+    const bytes = await fetchAsset(root + 'textures/' + asset.path, retry);
+    install(asset, await decode(bytes));
+  });
+  const first = Array.from(assets.values(), async (asset) => {
+    const slice = pack.images[asset.path];
+    if (distance <= SURFACE_END && slice) {
+      try {
+        bundle ??= fetchAsset(root + pack.file);
+        const image = await decode((await bundle).slice(...slice));
+        install(asset, image);
+        details.push(asset);
+        return;
+      } catch { /* 合包不可用时独立加载原图 */ }
+    }
+    await original(asset);
+  });
+  // 近景图陆续到达，先到先换。即使连接中断，也有完整的真实地表贴图。
+  async function refine() {
+    while (details.length) {
+      const asset = details.shift();
+      try {
+        await original(asset);
+        await new Promise(requestAnimationFrame);
+      } catch (error) {
+        console.warn('暂用远景贴图', asset.path, error);
+      }
+    }
+  }
+  // 近景贴图一次传一张，先细化占画面较大的沙地，给前方模型留出带宽。
+  return { first, finish() {
+    details.sort((a, b) => a.path.localeCompare(b.path));
+    return refine();
+  } };
 }
 
 /** 返回一组可直接放进 MeshStandardMaterial 的贴图参数（同一 id 只加载一次） */
 export function pbrSet(id) {
   if (!cache.has(id)) {
-    const base = `${import.meta.env.BASE_URL}textures/${id}/${id}`; // BASE_URL 以 / 结尾，部署在子路径时也对
+    const base = `${id}/${id}`;
     const arm = load(`${base}_arm_1k.webp`, false);
     cache.set(id, {
       map: load(`${base}_diff_1k.webp`, true),
@@ -47,6 +94,7 @@ export function applyPbr(material, id, repeatX, repeatY = repeatX, normalStrengt
   // 同一组贴图被多个材质共用时平铺次数可能不同，所以克隆一份
   for (const [key, tex] of Object.entries(set)) {
     const t = tex.clone();
+    assets.get(tex).copies.push(t);
     t.repeat.set(repeatX, repeatY);
     material[key] = t;
   }

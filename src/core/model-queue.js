@@ -1,8 +1,8 @@
 // 按游览路线而非文件名排队。先保证初始视野，再在游动中预取；瞬移时未发出的请求重新排序。
 const PARALLEL = 4;
-const AHEAD = 38; // 海域交界之前，留出看清下一段鱼群和珊瑚的距离
+const AHEAD = 26; // 当前站点能看清的范围。再远一段的模型按距离继续预取。
 const BEHIND = 10;
-const MARKER_AHEAD = 54; // 站点物件和它前方的路牌一起就绪
+const MARKER_AHEAD = 58; // 站点物件比普通鱼群更早预取
 
 function ranges(zones, sections) {
   const ranges = new Map();
@@ -37,7 +37,9 @@ export function createModelQueue(slots, zones, sections, download) {
   const done = Promise.allSettled(jobs.map((job) => job.ready));
 
   function pump() {
-    while (active < PARALLEL && pending.length && (streaming || pending[0].needed)) {
+    // 跳转后优先完成眼前的文件，避免最后一艘沉船和后两个海域抢带宽。
+    const required = waiting.some((job) => !job.complete);
+    while (active < PARALLEL && pending.length && (pending[0].needed || (streaming && !required))) {
       const job = pending.shift();
       active++;
       download(job.slot).then(job.resolve, job.reject).finally(() => { active--; pump(); });

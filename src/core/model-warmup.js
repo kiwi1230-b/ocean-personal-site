@@ -112,7 +112,7 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
     async start(extraMaps = []) {
       // 代码生成的鱼鳞不经过模型队列。首次贴图初始化会读显卡参数，放在批量编译之前。
       for (const map of extraMaps) renderer.initTexture(map);
-      // 当前海域由资源队列明确通知就绪，不再用两次下载的间隔猜测能否进场。
+      // 固定场景可以在下载期间预热，当前海域的模型各自在 prepare 中预热。
       // 等场景编译完再释放占位材质，避免显卡仍在查询即将被删除的程序。
       compilingScene = true;
       try {

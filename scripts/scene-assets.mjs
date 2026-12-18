@@ -1,5 +1,5 @@
 // 从同一批已授权的 GLB 生成海景资源。只读 public，开发和正式打包共用，不依赖 models-src。
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -7,6 +7,8 @@ import sharp from 'sharp';
 
 const MOBILE_SIZE = 1024;
 const MOBILE_QUALITY = 85;
+const SURFACE_SIZE = 256;
+const SURFACE_QUALITY = 87;
 const SHOAL = new Set(['clownfish', 'yellowTang', 'butterfly', 'chromis', 'grass', 'starfish', 'crab', 'anemone']);
 const MODULE = 'virtual:ocean-assets';
 const DECODER = new URL('../node_modules/meshoptimizer/', import.meta.url);
@@ -58,12 +60,35 @@ export async function phoneModel(file) {
   return Buffer.concat([header, metadata, Buffer.alloc(jsonSize - metadata.length, 32), chunk, ...parts]);
 }
 
+// 起点离地约十米，先发送真实贴图的远景层。色彩、法线和粗糙度在第一帧就成套可用。
+async function surfaceAtlas(directory, files) {
+  const images = {}, parts = [];
+  let offset = 0;
+  for (const dir of await readdir(directory, { withFileTypes: true })) {
+    if (!dir.isDirectory()) continue;
+    for (const name of (await readdir(join(directory, dir.name))).sort()) {
+      if (!/_(diff|arm|nor_gl)_1k\.webp$/.test(name)) continue;
+      const data = await sharp(join(directory, dir.name, name)).resize(SURFACE_SIZE)
+        .webp({ quality: SURFACE_QUALITY }).toBuffer();
+      images[dir.name + '/' + name] = [offset, offset + data.length];
+      parts.push(data);
+      offset += data.length;
+    }
+  }
+  const data = Buffer.concat(parts);
+  const file = 'textures/packed/shore-' + hash(data) + '.bin';
+  files.set(file, data);
+  return { file, images };
+}
+
+const hash = (data) => createHash('sha256').update(data).digest('hex').slice(0, 12);
+
 export async function sceneAssets(root) {
   const files = new Map();
+  const shore = await surfaceAtlas(join(root, '..', 'textures'), files);
   const manifest = JSON.parse(await readFile(join(root, 'models.json'), 'utf8'));
   const save = (name, data) => {
-    const hash = createHash('sha256').update(data).digest('hex').slice(0, 12);
-    const path = 'models/packed/' + name + '-' + hash + '.bin';
+    const path = 'models/packed/' + name + '-' + hash(data) + '.bin';
     files.set(path, data);
     return path.slice('models/'.length);
   };
@@ -89,7 +114,7 @@ export async function sceneAssets(root) {
       start += data.length;
     }
   }
-  return { manifest, files };
+  return { manifest, shore, files };
 }
 
 export function sceneAssetPlugin() {
@@ -103,16 +128,18 @@ export function sceneAssetPlugin() {
       if (id === 'virtual:meshopt-js') return fileURLToPath(new URL('meshopt_decoder_reference.js', DECODER));
     },
     async load(id) {
-      if (id === '\0' + MODULE) return 'export default ' + JSON.stringify((await get()).manifest);
+      if (id !== '\0' + MODULE) return;
+      const { manifest, shore } = await get();
+      return 'export const shore = ' + JSON.stringify(shore) + '; export default ' + JSON.stringify(manifest);
     },
     configureServer(server) {
       // 预先处理，避免首次在本机打开时才开始转码。
       get().catch((err) => server.config.logger.error(err.message));
       server.middlewares.use(async (req, res, next) => {
-        const path = req.url.split('?')[0];
-        if (!path.includes('/models/packed/')) return next();
+        const path = req.url.split('?')[0].match(/\/(?:models|textures)\/packed\/[^/]+$/)?.[0];
+        if (!path) return next();
         try {
-          const data = (await get()).files.get(path.slice(path.lastIndexOf('/models/') + 1));
+          const data = (await get()).files.get(path.slice(1));
           if (!data) return next();
           res.setHeader('Content-Type', 'application/octet-stream');
           res.setHeader('Content-Length', data.length);

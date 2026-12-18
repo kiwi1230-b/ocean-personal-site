@@ -40,7 +40,7 @@ import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels, registerModels } from './core/models.js';
 import { surfaceTextures } from './core/textures.js';
-import modelFiles from 'virtual:ocean-assets';
+import modelFiles, { shore } from 'virtual:ocean-assets';
 import { createModelWarmup } from './core/model-warmup.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
@@ -256,12 +256,14 @@ let lastJump = -1;
 const sunTarget = new THREE.Vector3();
 // ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
 const frozen = quality.debug && params.has('freeze');
-const firstView = [...surfaceTextures(), ...models.at(travel.distance).map((job) => job.ready)];
-const sceneReady = loader.waitFor(firstView, () => warmup.start(fishSchools.preload), frozen);
+const surface = surfaceTextures(shore, travel.distance);
+const firstView = [...surface.first, ...models.at(travel.distance).map((job) => job.ready)];
+// 固定场景的着色器和资源包同时准备，下载结束后不再串行地多等一轮编译。
+const sceneReady = loader.waitFor(firstView, warmup.start(fishSchools.preload), frozen);
 const loading = sceneReady.then((started) => {
   if (!started) return;
   models.stream();
-  return models.done;
+  return Promise.all([models.done, surface.finish()]);
 });
 if (frozen) {
   // 冻结动画时仍需让预热队列跑完。

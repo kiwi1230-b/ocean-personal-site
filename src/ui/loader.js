@@ -34,8 +34,8 @@ export function createLoader() {
     removeTimer = setTimeout(() => loader.remove(), 850);
   };
 
-  async function waitFor(tasks, prepare, manual = false) {
-    const route = !prepare;
+  async function waitFor(tasks, compiling, manual = false) {
+    const route = !compiling;
     ready = false;
     frames = 0;
     let done = 0, failed = false;
@@ -60,15 +60,13 @@ export function createLoader() {
     };
     report();
     try {
-      await Promise.all(tasks.map(async (task) => {
+      const downloads = tasks.map(async (task) => {
         await task;
         if (!failed) { done++; report(); }
-      }));
-      if (prepare) {
-        status.textContent = '正在准备光影';
-        await prepare();
-        bar.style.transform = 'scaleX(1)';
-      }
+        if (!failed && !route && done === tasks.length) status.textContent = '正在准备光影';
+      });
+      await Promise.all([...downloads, compiling]);
+      bar.style.transform = 'scaleX(1)';
       ready = true;
       if (manual) hide();
       return true;

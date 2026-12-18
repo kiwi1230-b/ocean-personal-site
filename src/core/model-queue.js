@@ -3,6 +3,7 @@ const PARALLEL = 4;
 const AHEAD = 26; // 当前站点能看清的范围。再远一段的模型按距离继续预取。
 const BEHIND = 10;
 const MARKER_AHEAD = 58; // 站点物件比普通鱼群更早预取
+const NEXT_LANDMARKS = 2;
 
 function ranges(zones, sections) {
   const ranges = new Map();
@@ -80,5 +81,16 @@ export function createModelQueue(slots, zones, sections, download) {
     return waiting;
   }
 
-  return { at, done, stream() { streaming = true; pump(); } };
+  // 只读队列。下一段的两件地标可先下载字节，不提前解码、编译或触发就绪。
+  function nextLandmarks() {
+    if (streaming) return [];
+    const first = pending.find((job) => job.priority > 0);
+    if (!first || !Number.isFinite(first.priority)) return [];
+    const landmarks = new Set([...sections.map((s) => s.marker), ...zones.map((z) => z.prop)]);
+    return pending.filter(({ slot, priority }) =>
+      priority > 0 && priority <= first.priority + AHEAD && landmarks.has(slot)
+    ).slice(0, NEXT_LANDMARKS).map((job) => job.slot);
+  }
+
+  return { at, done, nextLandmarks, stream() { streaming = true; pump(); } };
 }

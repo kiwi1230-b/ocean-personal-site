@@ -40,6 +40,11 @@ export function primeAsset(url) {
   request.catch(() => early.delete(url)); // 失败后由正式请求接管
 }
 
+// 在加载器取走首屏的请求前保留完成信号。静态页、深处直达和首屏传输失败都不抢跑。
+export function afterFirstRequests(run) {
+  if (early.size) Promise.all(early.values()).then(run, () => {});
+}
+
 export function fetchAsset(url, retry = false) {
   const pending = early.get(url);
   early.delete(url);

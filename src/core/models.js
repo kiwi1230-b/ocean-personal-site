@@ -4,6 +4,7 @@
 // 模型要求见 docs/模型制作规范.md
 import * as THREE from 'three';
 import { createModelSource } from './model-source.js';
+import { afterFirstRequests, modelResource, primeAsset } from './asset-request.js';
 import { createModelQueue } from './model-queue.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from './zones.js';
@@ -68,7 +69,7 @@ export function hasModel(slot) { return Object.hasOwn(manifest, slot); }
 export function loadModels(quality, warmup, sections) {
   const load = createModelSource(quality);
   const slots = Object.keys(manifest).filter((slot) => MODEL_SLOTS[slot] && listeners.has(slot));
-  return createModelQueue(slots, world.zones, sections, async (slot) => {
+  const queue = createModelQueue(slots, world.zones, sections, async (slot) => {
     const variants = await Promise.all([manifest[slot]].flat().map(async (entry) => {
       const gltf = await load(entry);
       normalize(gltf.scene, MODEL_SLOTS[slot], entry);
@@ -81,6 +82,15 @@ export function loadModels(quality, warmup, sections) {
     // 贴图已上传、正式模型已装进场景后，才能让相机进入这一段。
     await warmup.enqueue(() => callbacks.map((fn) => fn()));
   });
+  if (!navigator.connection?.saveData) afterFirstRequests(() => {
+    for (const slot of queue.nextLandmarks()) {
+      for (const entry of [manifest[slot]].flat()) {
+        const { path, slice } = modelResource(entry, quality);
+        if (!slice) primeAsset(import.meta.env.BASE_URL + 'models/' + path);
+      }
+    }
+  });
+  return queue;
 }
 
 // 统一朝向与大小：先按清单里的 rotateX/Y/Z（角度）旋转，再缩放、对齐

@@ -12,10 +12,13 @@ const settle = (jobs) => Promise.all(jobs.map((job) => job.ready));
 test('初始视野等待浅滩和近处的地标，先不和后方的模型抢下载', async () => {
   const calls = [];
   const queue = createModelQueue(slots, zones, sections, async (id) => calls.push(id));
+  assert.deepEqual(queue.nextLandmarks(), []);
   await settle(queue.at(0));
+  assert.deepEqual(queue.nextLandmarks(), ['sign', 'shipwreck']);
   assert.deepEqual(calls.sort(), ['bottle', 'clownfish', 'grass', 'yellowTang']);
   assert.deepEqual(queue.at(21), []);
   queue.stream();
+  assert.deepEqual(queue.nextLandmarks(), []);
   await queue.done;
   assert.equal(new Set(calls).size, slots.length);
   assert.equal(calls.length, slots.length);

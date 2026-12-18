@@ -2,7 +2,7 @@
 // 用法和 InstancedMesh 类似：setMatrixAt / setColorAt 写入每个实例，写完调用 sync()。
 // 实例 i 分给第 i % N 个变体。静态物体再沿路线分块，各块共享模型几何和材质，独立剔除。
 import * as THREE from 'three';
-import { onModelReady, variantCount, modelGeometry, eachMaterial } from './models.js';
+import { onModelReady, variantCount, modelGeometry, eachMaterial, enableModelShadow } from './models.js';
 import { detailGeometry, detailProgress, prepareDetail, setupShadowMesh, staticBounds } from './distance-detail.js';
 import { OPAQUE_ORDER } from './env.js';
 import { InstanceChanges } from './instance-upload.js';
@@ -82,7 +82,7 @@ export class VariantInstances extends THREE.Group {
       const ownGeometry = !!p.detail || (this.opts.chunked && attributes.length > 0);
       const geometry = p.detail ? detailGeometry(p.geometry, count) : ownGeometry ? p.geometry.clone() : p.geometry;
       const mesh = new THREE.InstancedMesh(geometry, p.material, count);
-      mesh.castShadow = !!this.opts.castShadow && !p.detail;
+      if (this.opts.castShadow && !p.detail) enableModelShadow(mesh);
       mesh.receiveShadow = !!this.opts.receiveShadow && !shadow;
       if (this.opts.dynamic || p.detail) {
         mesh.frustumCulled = false;

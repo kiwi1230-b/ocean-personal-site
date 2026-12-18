@@ -198,6 +198,19 @@ function toFloat32(attr) {
   return new THREE.BufferAttribute(out, n);
 }
 
+// Three 为每次投影从原材质重新填入 map。实心物体的深度只由几何决定，
+// 去掉本次深度绘制用不到的颜色贴图，让螃蟹、地标等沿用已经编译的投影程序。
+function skipShadowColorMap(_renderer, object, _camera, _shadowCamera, _geometry, depth) {
+  if (depth.isMeshDepthMaterial && !object.customDepthMaterial && !depth.alphaTest && !depth.alphaHash) {
+    depth.map = null;
+  }
+}
+
+export function enableModelShadow(mesh) {
+  mesh.castShadow = true;
+  mesh.onBeforeShadow = skipShadowColorMap;
+}
+
 /** 克隆一份完整模型（带骨骼动画时用于海龟等少量生物），返回 { object, mixer } */
 export function instantiateModel(slot, variant = 0) {
   const list = loaded.get(slot);
@@ -209,7 +222,7 @@ export function instantiateModel(slot, variant = 0) {
     mixer = new THREE.AnimationMixer(object);
     mixer.clipAction(m.animations[0]).play(); // 播放第一个动画（如游泳）
   }
-  object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  object.traverse((o) => { if (o.isMesh) enableModelShadow(o); });
   return { object, mixer };
 }
 

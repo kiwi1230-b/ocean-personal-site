@@ -5,7 +5,7 @@ import { groundHeight, world } from '../core/env.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
 import { ROCK_TEXTURE, ROCK_LOOK } from './reef.js';
-import { swapGroupWhenReady } from '../core/models.js';
+import { enableModelShadow, swapGroupWhenReady } from '../core/models.js';
 
 const SHIP_OFFSET = 36; // 沉船放在区域起点后多远（镜头停靠点右前方）
 const SHIP_X = 11; // 沉船横向位置（右侧，避开左侧的站点物件）
@@ -150,7 +150,7 @@ export function createProps() {
   world.zones.forEach((zone) => {
     if (!PROPS[zone.prop]) return;
     const obj = PROPS[zone.prop](zone);
-    obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    obj.traverse((o) => { if (o.isMesh) { enableModelShadow(o); o.receiveShadow = true; } });
     group.add(obj);
   });
   return { object: group };

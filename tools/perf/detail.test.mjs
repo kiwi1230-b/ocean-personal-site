@@ -8,6 +8,25 @@ globalThis.innerHeight = 900;
 const { DetailView, clusterVertices, coralDetail, fishDetail, plantDetail, prepareDetail } = await import('../../src/core/distance-detail.js');
 const { VariantInstances, hideInstance } = await import('../../src/core/variant-instances.js');
 const { OPAQUE_ORDER } = await import('../../src/core/env.js');
+const { enableModelShadow } = await import('../../src/core/models.js');
+
+test('实心模型共用无颜色贴图的投影，保留主材质、镂空和自定义投影', () => {
+  const map = {};
+  const mesh = { material: { map } };
+  enableModelShadow(mesh);
+  assert.equal(mesh.castShadow, true);
+  const shadow = (props, object = mesh) => {
+    const depth = { isMeshDepthMaterial: true, map, ...props };
+    mesh.onBeforeShadow(null, object, null, null, null, depth);
+    return depth.map;
+  };
+  assert.equal(shadow({}), null);
+  assert.equal(mesh.material.map, map);
+  assert.equal(shadow({ alphaTest: 0.1 }), map);
+  assert.equal(shadow({ alphaHash: true }), map);
+  assert.equal(shadow({ isMeshDepthMaterial: false }), map);
+  assert.equal(shadow({}, { customDepthMaterial: {} }), map);
+});
 
 const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 400);
 camera.updateMatrixWorld();

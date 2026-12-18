@@ -3,6 +3,7 @@
 // 实例 i 分给第 i % N 个变体。静态物体再沿路线分块，各块共享模型几何和材质，独立剔除。
 import * as THREE from 'three';
 import { onModelReady, variantCount, modelGeometry, eachMaterial } from './models.js';
+import { detailGeometry, prepareDetail, updateStaticDetail, useDetailShadow } from './distance-detail.js';
 
 const CHUNK_DEPTH = 32; // 每块沿路线的长度（米）
 // 指数雾中，剩余颜色占比 exp(-3²) 约万分之一。按区域雾浓度换算距离，水面附近比深海看得更远。
@@ -49,7 +50,10 @@ export class VariantInstances extends THREE.Group {
     for (let i = 0; i < this.count && k; i++) {
       // 静态物体只需在布局变化时分组；动态物体为所有实例预留容量，每帧再压实。
       if (this.opts.chunked && (!this.matrices[i * 16 + 15] || (this.opts.skipHidden && this.#isHidden(i)))) continue;
-      const chunk = this.opts.chunked ? Math.floor(-this.matrices[i * 16 + 14] / CHUNK_DEPTH) : 0;
+      // 高面数物件分左右岸和更短的小块，避免一株近处珊瑚拖着整排远景一起绘制。
+      const step = this.templates[i % k].detail?.chunkDepth;
+      let chunk = this.opts.chunked ? Math.floor(-this.matrices[i * 16 + 14] / (step || CHUNK_DEPTH)) : 0;
+      if (step) chunk = chunk * 2 + Number(this.matrices[i * 16 + 12] < 0);
       const key = chunk * k + i % k;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(i);
@@ -57,11 +61,12 @@ export class VariantInstances extends THREE.Group {
     const attributes = Object.entries(this.attributes);
     this.batches = Array.from(groups.values(), (indices) => {
       const p = this.templates[indices[0] % k];
-      // 自定义属性属于几何体，只有同时分块且带自定义属性时才需要独立几何体。
-      const ownGeometry = this.opts.chunked && attributes.length > 0;
-      const mesh = new THREE.InstancedMesh(ownGeometry ? p.geometry.clone() : p.geometry, p.material, indices.length);
+      const ownGeometry = !!p.detail || (this.opts.chunked && attributes.length > 0);
+      const geometry = p.detail ? detailGeometry(p.geometry, indices.length) : ownGeometry ? p.geometry.clone() : p.geometry;
+      const mesh = new THREE.InstancedMesh(geometry, p.material, indices.length);
       mesh.castShadow = !!this.opts.castShadow;
       mesh.receiveShadow = !!this.opts.receiveShadow;
+      if (p.detail) useDetailShadow(mesh);
       if (this.opts.dynamic) {
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -73,7 +78,7 @@ export class VariantInstances extends THREE.Group {
         return { array, size, attr };
       });
       this.add(mesh);
-      return { mesh, indices, local, ownGeometry };
+      return { mesh, indices, local, ownGeometry, detail: p.detail };
     });
     this.parts = this.batches.map(({ mesh }) => mesh);
   }
@@ -105,10 +110,11 @@ export class VariantInstances extends THREE.Group {
     }
     const view = camera.matrixWorldInverse.elements;
     const far = FOG_LIMIT / fogDensity;
-    for (const mesh of this.parts) {
+    for (const { mesh, detail } of this.batches) {
       const { center, radius } = mesh.boundingSphere;
       const depth = -(view[2] * center.x + view[6] * center.y + view[10] * center.z + view[14]);
       mesh.visible = mesh.count > 0 && depth - radius <= far;
+      if (mesh.visible && detail) updateStaticDetail(mesh, detail, camera);
     }
   }
 
@@ -163,6 +169,7 @@ export class VariantInstances extends THREE.Group {
  * @param {Function} cfg.material 代码生成版本的材质
  * @param {Function} cfg.patch    (material, key, isModel) => 注入焦散、动画后的材质（模型和代码版本都会经过它）
  * @param {Function} [cfg.onModel] (inst) => 换成模型后的回调（例如把颜色调白、重算矩阵），之后会自动 sync
+ * @param {object} [cfg.detail] 高清远景的距离、过渡宽度、屏幕尺寸与网格精度
  * @param {boolean} [cfg.castShadow] [cfg.receiveShadow] [cfg.dynamic]
  */
 export function variantInstances(slot, cfg) {
@@ -173,11 +180,12 @@ export function variantInstances(slot, cfg) {
     const parts = Array.from({ length: variantCount(slot) }, (_, v) => {
       const model = modelGeometry(slot, v);
       const material = eachMaterial(model.material, (m, i) => cfg.patch(m, `${slot}-${v}-${i}`, true));
+      const detail = prepareDetail(model.geometry, material, cfg.detail);
       // 按正式绘制的实例化和颜色标记预编译，只需每种材质一个样本。
       const sample = new THREE.InstancedMesh(model.geometry, material, 1);
       if (inst.colors) sample.setColorAt(0, _c);
       object.add(sample);
-      return { geometry: model.geometry, material };
+      return { geometry: model.geometry, material, detail };
     });
     return {
       object,

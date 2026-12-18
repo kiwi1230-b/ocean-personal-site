@@ -6,6 +6,7 @@ import { stationSpot } from './stations.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
 import { VariantInstances, variantInstances } from '../core/variant-instances.js';
+import { coralDetail } from '../core/distance-detail.js';
 import { createRandom } from '../core/random.js';
 import { branchCoral, brainCoral, tubeSponge, vaseSponge, tableCoral, anemone, rock } from './coral-shapes.js';
 
@@ -23,7 +24,7 @@ const PALETTE = {
 
 // 珊瑚表面：根部暗、顶端亮的渐变 + 珊瑚虫孔洞纹理
 const CORAL_VERT = 'varying float vLocalY;';
-const CORAL_TRANSFORM = 'vLocalY = position.y;';
+const CORAL_TRANSFORM = 'vLocalY = transformed.y;';
 const CORAL_COLOR = /* glsl */ `
 {
   float g = smoothstep(-0.1, 1.8, vLocalY);
@@ -34,15 +35,16 @@ const CORAL_COLOR = /* glsl */ `
 
 // 海葵触手摆动
 const ANEMONE_SWAY = /* glsl */ `
-  vLocalY = position.y;
+  vec3 rest = transformed;
+  vLocalY = rest.y;
   #ifdef USE_INSTANCING
     vec3 ip = vec3(instanceMatrix[3]);
   #else
     vec3 ip = vec3(0.0);
   #endif
-  float b = max(0.0, position.y - 0.15);
-  transformed.x += sin(uTime * 1.6 + ip.x + position.z * 3.0) * 0.12 * b * b;
-  transformed.z += cos(uTime * 1.3 + ip.z + position.x * 3.0) * 0.12 * b * b;
+  float b = max(0.0, rest.y - 0.15);
+  transformed.x += sin(uTime * 1.6 + ip.x + rest.z * 3.0) * 0.12 * b * b;
+  transformed.z += cos(uTime * 1.3 + ip.z + rest.x * 3.0) * 0.12 * b * b;
 `;
 
 export const ROCK_TEXTURE = 'coral_ground_02'; // 礁石与岩拱共用的珊瑚岩贴图
@@ -254,6 +256,7 @@ export function createReef(quality, sections = [], obstacles = []) {
     const inst = variantInstances(type.name, {
       count: list.length,
       chunked: true,
+      detail: quality.tier === 'high' ? coralDetail(type.name) : null,
       padding: type.sway ? ANEMONE_PADDING : 0,
       castShadow: true,
       receiveShadow: true,

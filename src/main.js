@@ -43,7 +43,7 @@ import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
 import { watchGraphics } from './ui/graphics-recovery.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels, registerModels } from './core/models.js';
-import { surfaceTextures } from './core/textures.js';
+import { surfaceReadable, surfaceTextures } from './core/textures.js';
 import modelFiles, { shore } from 'virtual:ocean-assets';
 import { createModelWarmup } from './core/model-warmup.js';
 import { startupMaterials } from './core/startup-materials.js';
@@ -120,9 +120,10 @@ const pearls = createPearls(pearlTexts.length, haloTexture(), progress, (i, pos)
 const fishSchools = createFishSchools(quality, reef.anemones); // 小丑鱼住在路线附近的海葵上
 const turtles = createTurtles(2);
 const plants = createPlants(quality, reef.corals, reef.blocked);
+const seabed = createSeabed(quality);
 const modules = [
   water,
-  createSeabed(quality),
+  seabed,
   reef,
   plants,
   createProps(),
@@ -233,6 +234,7 @@ debugEl.hidden = !quality.debug;
 const fpsGuard = createFpsGuard(quality);
 const graphics = watchGraphics(renderer.domElement, travel, {
   reading: () => dream?.isOpen,
+  verify: quality.nativeImages ? () => surfaceReadable(renderer, seabed.object.material.normalMap) : null,
   resume: resumeDrawing,
 });
 

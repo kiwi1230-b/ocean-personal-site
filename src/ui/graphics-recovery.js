@@ -6,6 +6,7 @@ import { depthLabel } from './depth-gauge.js';
 import { requireTap } from '../core/tap.js';
 
 const RETRY_DELAY = 4000;
+const RETRY_TEXTURE_MS = [150, 500, 1400];
 
 function showPause(travel) {
   const dialog = el('dialog', 'scene-pause');
@@ -40,8 +41,8 @@ function showPause(travel) {
   };
 }
 
-export function watchGraphics(canvas, travel, { reading, resume, show = showPause }) {
-  let lost = false, dismiss;
+export function watchGraphics(canvas, travel, { reading, resume, verify, show = showPause }) {
+  let lost = false, dismiss, retry;
   function pause() {
     lost = true;
     travel.impulse = travel.velocity = 0;
@@ -51,12 +52,27 @@ export function watchGraphics(canvas, travel, { reading, resume, show = showPaus
   }
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
+    clearTimeout(retry);
     pause();
   });
-  // 在 Three 重新初始化渲染器之后，同步画布尺寸并重绘阴影。
-  canvas.addEventListener('webglcontextrestored', () => {
+  // 画布恢复事件可能先于贴图恢复。只在此时验证，失败则停留在原深度并保留手动重试。
+  function restore(attempt = 0) {
+    if (verify) {
+      let ok = false;
+      try { ok = verify(); } catch { /* 恢复过程中可能再次中断 */ }
+      if (!ok) {
+        if (attempt < RETRY_TEXTURE_MS.length) {
+          retry = setTimeout(() => restore(attempt + 1), RETRY_TEXTURE_MS[attempt]);
+        }
+        return;
+      }
+    }
     lost = false;
     if (!reading()) resume();
+  }
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(retry);
+    restore();
   });
   return {
     get lost() { return lost; },

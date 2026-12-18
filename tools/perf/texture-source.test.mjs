@@ -1,7 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ImageLoader } from 'three';
-import { decodeSurface } from '../../src/core/textures.js';
+import { ImageLoader, Texture } from 'three';
+import { decodeSurface, surfaceReadable } from '../../src/core/textures.js';
+
+test('恢复前只读海床法线图单像素，忽略透明度，每次归还临时缓冲', () => {
+  const normal = new Texture();
+  let released = 0, sample = [0, 0, 0, 255];
+  const renderer = {
+    initTexture(map) { assert.equal(map, normal); },
+    initRenderTarget(rt) { rt.addEventListener('dispose', () => released++); },
+    copyTextureToTexture(map, dest, rect) {
+      assert.equal(map, normal);
+      assert.deepEqual(rect.max.toArray(), [1, 1]);
+    },
+    readRenderTargetPixels(rt, x, y, w, h, out) {
+      assert.deepEqual([rt.width, rt.height, x, y, w, h], [1, 1, 0, 0, 1, 1]);
+      out.set(sample);
+    },
+  };
+  assert.ok(surfaceReadable(renderer, normal)); // 首次下载未完成
+  assert.equal(normal.version, 0);
+  normal.image = {};
+  assert.equal(surfaceReadable(renderer, normal), false);
+  sample = [116, 171, 238, 255];
+  assert.ok(surfaceReadable(renderer, normal));
+  assert.equal(normal.version, 2);
+  renderer.readRenderTargetPixels = () => { throw new Error('中断'); };
+  assert.throws(() => surfaceReadable(renderer, normal), /中断/);
+  assert.equal(released, 3);
+});
 
 for (const native of [true, false]) {
   test(`${native ? '手机高清' : '常规'}地表使用对应图源，解码失败用同一份字节重试并释放临时地址`, async (t) => {

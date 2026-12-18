@@ -8,6 +8,22 @@ const cache = new Map();
 const assets = new Map();
 const SURFACE_END = 12; // 开场在远处俯视沙洲，从深处恢复或直接进站则使用原图
 
+// 仅手机高清画布中断后检查。法线图的蓝色通道不受深海光照影响，采到全黑说明上传异常。
+export function surfaceReadable(renderer, normalMap) {
+  if (!normalMap?.image) return true; // 首次下载还没结束，继续由进场队列接管。
+  const sample = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const rect = new THREE.Box2(new THREE.Vector2(), new THREE.Vector2(1, 1));
+  const pixel = new Uint8Array(4);
+  try {
+    normalMap.needsUpdate = true;
+    renderer.initTexture(normalMap);
+    renderer.initRenderTarget(sample);
+    renderer.copyTextureToTexture(normalMap, sample.texture, rect);
+    renderer.readRenderTargetPixels(sample, 0, 0, 1, 1, pixel);
+    return !!(pixel[0] || pixel[1] || pixel[2]);
+  } finally { sample.dispose(); }
+}
+
 function load(path, srgb) {
   const tex = new THREE.Texture();
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;

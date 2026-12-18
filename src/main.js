@@ -282,7 +282,9 @@ let priming = !frozen && !quality.mobile && quality.tier === 'high' && !travel.d
   ? startupMaterials(scene) : null;
 if (priming) models.done.then(priming.dispose);
 // 固定场景的着色器和资源包同时准备，下载结束后不再串行地多等一轮编译。
-const sceneReady = loader.waitFor(firstView, warmup.start(fishSchools.preload), frozen);
+// 先让海景主体完成编译，在贴图分段上传期间准备后期，避免同时提交所有程序。
+const preparing = warmup.start(fishSchools.preload).then(() => postfx?.prepare());
+const sceneReady = loader.waitFor(firstView, preparing, frozen);
 const loading = sceneReady.then((started) => {
   if (!started) return;
   models.stream();

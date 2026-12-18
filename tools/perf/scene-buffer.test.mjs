@@ -45,3 +45,27 @@ test('手机从两次采样开始，跳过不支持的采样数，失败后不�
   assert.deepEqual(probe(true, 0), [[2, 0], 0]);
   assert.deepEqual(probe(true, 4, [4]), [[4], 4]);
 });
+
+test('预热时使用实际后期材质和全屏三角形的属性，最终调色单独对准屏幕', async () => {
+  const { preparePostMaterials } = await import('../../src/core/startup-materials.js');
+  const drawn = [];
+  let current = 'previous';
+  const renderer = {
+    info: { programs: [] },
+    getRenderTarget: () => current,
+    setRenderTarget: (target) => { current = target; },
+    async compileAsync(object) {
+      object.traverse((node) => {
+        if (!node.isMesh) return;
+        assert.deepEqual(Object.keys(node.geometry.attributes), ['position', 'uv']);
+        drawn.push([node.material, current]);
+      });
+    },
+  };
+  await preparePostMaterials(renderer, new PerspectiveCamera(), 'hdr', {
+    dof: { material: 'focus' }, grade: { material: 'grade' }, sanitize: { material: 'clean' },
+    bloom: { materialHighPassFilter: 'threshold', separableBlurMaterials: ['blur'], compositeMaterial: 'compose', blendMaterial: 'blend' },
+  });
+  assert.deepEqual(drawn, [['focus', 'hdr'], ['threshold', 'hdr'], ['blur', 'hdr'], ['compose', 'hdr'], ['blend', 'hdr'], ['grade', null]]);
+  assert.equal(current, 'previous');
+});

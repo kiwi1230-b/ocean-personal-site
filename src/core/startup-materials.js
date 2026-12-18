@@ -1,11 +1,32 @@
 // 有些驱动在第一次真正绘制时才生成本机指令。利用进场的几帧，每帧只试绘一种迟到的材质。
 // 复用正式模型的光照、实例颜色和动画补丁，不提前下载远处珊瑚的大贴图。
 import { Color, DataTexture, DoubleSide, InstancedBufferAttribute, InstancedMesh,
-  MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
+  Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Scene } from 'three';
 import { patchDetail } from './distance-detail.js';
+import { compileForScene } from './model-warmup.js';
 
 const SLOTS = ['shrimp', 'vase', 'branchA'];
 const SAMPLE_HEIGHT = -10000;
+
+export function preparePostMaterials(renderer, camera, sceneTarget, { dof, ao, bloom, sanitize, grade }) {
+  // 后期通道不在海景的对象树里。提前编译景深、泛光和最终调色，避免首次绘制串行等候。
+  const passes = new Scene();
+  // 与 Three 的全屏三角形保持相同的属性，空几何或额外法线都会生成不同的程序。
+  const geometry = new PlaneGeometry().deleteAttribute('normal');
+  const materials = [dof?.material];
+  if (bloom) {
+    if (!dof || ao) materials.push(sanitize.material);
+    materials.push(bloom.materialHighPassFilter, ...bloom.separableBlurMaterials,
+      bloom.compositeMaterial, bloom.blendMaterial);
+  }
+  for (const material of materials) if (material) passes.add(new Mesh(geometry, material));
+  const screen = new Mesh(geometry, grade.material);
+  return Promise.all([
+    compileForScene(renderer, passes, camera, passes, sceneTarget),
+    compileForScene(renderer, screen, camera, new Scene(), null),
+  ]);
+
+}
 
 export function startupMaterials(scene) {
   const map = new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);

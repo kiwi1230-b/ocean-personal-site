@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { LOOK_ON, CINE } from './look.js';
 import { shared } from './env.js';
 import { LENS_GLSL } from './lens.js';
+import { preparePostMaterials } from './startup-materials.js';
 
 const SCENE_SAMPLES = 4;
 const PHONE_SAMPLES = 2;
@@ -347,6 +348,9 @@ export function createPostFX(renderer, scene, camera, quality, dust) {
 
   return {
     sceneTarget, dof, bloom,
+    prepare() {
+      return preparePostMaterials(renderer, camera, sceneTarget, { dof, ao: gtao, bloom, sanitize, grade });
+    },
     render() {
       const previous = renderer.getRenderTarget();
       renderer.setRenderTarget(sceneTarget);

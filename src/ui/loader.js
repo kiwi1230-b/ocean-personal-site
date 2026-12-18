@@ -13,11 +13,6 @@ export function modeUrl(read) {
   return url.href;
 }
 
-// 已经启动的场景遇到显卡故障时，重新进入无渲染循环的阅读版，保留当前文章。
-export function restartInReader() {
-  location.replace(modeUrl(true));
-}
-
 export function createLoader() {
   const loader = document.getElementById('loader');
   const bar = loader.querySelector('.loader-bar span');

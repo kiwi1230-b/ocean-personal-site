@@ -5,6 +5,10 @@ import { el } from './dom.js';
 
 const MAX_DEPTH_M = 60; // 终点显示的深度（米）
 
+export function depthLabel(progress) {
+  return Math.round(2 + progress * (MAX_DEPTH_M - 2)) + ' m';
+}
+
 /** @param onSurface 点击顶部「水面」时调用（回到旅程起点） */
 export function createDepthGauge(root, sections, { onSurface } = {}) {
   const gauge = el('nav', 'gauge');
@@ -49,9 +53,9 @@ export function createDepthGauge(root, sections, { onSurface } = {}) {
       lastProgress = p;
       fill.style.height = `${p * 100}%`;
       marker.style.top = `${p * 100}%`;
-      const depth = Math.round(2 + p * (MAX_DEPTH_M - 2));
+      const depth = depthLabel(p);
       if (depth !== lastDepth) {
-        readout.textContent = `${depth} m`;
+        readout.textContent = depth;
         lastDepth = depth;
       }
       // 当前所在板块高亮：最后一个已经游过的站点

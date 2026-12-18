@@ -37,7 +37,8 @@ import { createDepthGauge } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
-import { createQualityMenu, restartAt, restoreDistance } from './ui/quality-menu.js';
+import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
+import { watchGraphics } from './ui/graphics-recovery.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels, registerModels } from './core/models.js';
 import { surfaceTextures } from './core/textures.js';
@@ -227,6 +228,10 @@ pointer.onClick((p) => {
 const debugEl = document.getElementById('debug');
 debugEl.hidden = !quality.debug;
 const fpsGuard = createFpsGuard(quality);
+const graphics = watchGraphics(renderer.domElement, travel, {
+  reading: () => dream?.isOpen,
+  resume: () => resumeDrawing(true),
+});
 
 function pauseForDream() {
   travel.impulse = travel.velocity = 0;
@@ -239,16 +244,21 @@ function pauseForDream() {
 }
 
 function resumeAfterDream() {
-  if (renderer.getContext().isContextLost()) return restartAt(travel.distance);
   parked = false;
-  if (quality.mobile) resize();
+  if (graphics.lost || renderer.getContext().isContextLost()) return graphics.pause();
+  resumeDrawing(quality.mobile);
+}
+
+function resumeDrawing(syncSize) {
+  if (syncSize) resize();
   shadowFrame = 0;
   last = performance.now();
+  nextFrame = 0;
   fpsGuard.pause();
 }
 
 function resize() {
-  if (parked) return;
+  if (parked || graphics.lost) return;
   panelSince = null; // 旋转手机或改窗口后，重新画出面板背后的海
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -303,7 +313,7 @@ if (quality.debug) {
 }
 if (!frozen) renderer.setAnimationLoop((stamp) => {
   const now = performance.now();
-  if (parked) { last = now; return; }
+  if (parked || graphics.lost) { last = now; return; }
   // 等当前海域的贴图、模型和着色器。后续区域在正常游动中预取。
   if (!loader.canRender) {
     warmup.tick(true);
@@ -401,6 +411,7 @@ function frame(dt, now = performance.now()) {
     renderer.render(scene, camera);
     directLens?.();
   }
+  graphics.drawn();
   loader.tick();
 
   if (quality.debug) {

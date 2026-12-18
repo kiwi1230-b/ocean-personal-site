@@ -78,6 +78,18 @@ body:not(.hero-on) .loader.is-route .loader-progress { top: 46%; }
 .loader-text { font-size: var(--fs-sm); letter-spacing: 0.13em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 5px #003954; }
 .loader.is-done .loader-progress { visibility: hidden; }
 #retry-scene { font: inherit; background: white; color: #044475; border: 0; border-radius: 99px; padding: 11px 22px; cursor: pointer; }
+.scene-pause {
+  margin: auto; padding: 16px; border: none; background: transparent;
+  color: #fff; text-align: center; letter-spacing: 0.1em;
+}
+.scene-pause::backdrop {
+  background: radial-gradient(ellipse at 42% -20%, #2890ac, #06456a 55%, #042039);
+}
+.scene-pause small { color: #b6e6f4; font-variant-numeric: tabular-nums; }
+.scene-pause p { font-size: var(--fs-lg); margin: 6px 0 16px; }
+.scene-pause div:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.scene-pause :is(button, a) { font: inherit; font-size: var(--fs-sm); padding: 12px 18px; color: inherit; cursor: pointer; }
+.scene-pause button { border: 0; border-radius: 99px; background: white; color: #06456a; }
 @media (max-height: 480px) {
   .loader-progress { top: 62%; gap: 5px; }
   body .loader.has-error .loader-progress { top: auto; bottom: 5%; flex-flow: row wrap; justify-content: center; }

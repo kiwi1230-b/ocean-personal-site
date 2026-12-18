@@ -1,5 +1,5 @@
 // 阅读版不加载 Three.js。即使图形模块无法下载或显卡无法建立上下文，正文仍在当前页面。
-import { modeUrl, restartInReader } from './ui/loader.js';
+import { modeUrl } from './ui/loader.js';
 import { bindArticle } from './ui/article.js';
 import { DISTANCE_KEY } from './ui/quality-menu.js';
 import { detectQuality } from './core/quality.js';
@@ -91,11 +91,6 @@ async function start() {
   const picture = reader.querySelector('.reader-home picture').cloneNode(true);
   picture.querySelector('img').loading = 'eager';
   document.getElementById('loader').prepend(picture);
-  document.getElementById('app').addEventListener('webglcontextlost', (event) => {
-    // 正文是独立的 HTML。显卡中断时保留阅读，允许浏览器在后台恢复画布。
-    if (document.querySelector('.dream-reader[open]')) return event.preventDefault();
-    restartInReader();
-  }, { capture: true });
   // 保留原链接的纯 HTML 入口，但在三维模式下移除重复锚点，避免浏览器把键盘焦点交给隐藏正文。
   import('./main.js').then(() => reader.remove(), (error) => {
     console.warn('无法启动三维场景', error);

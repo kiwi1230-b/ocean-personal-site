@@ -149,11 +149,9 @@ if (import.meta.env.DEV && params.has('dream')) {
 }
 modules.forEach((m) => scene.add(m.object));
 
-const tuneLens = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  && params.get('lens') !== '0' && params.get('tune') !== '0';
 const dust = quality.lensDust ? createLensDust(quality) : null;
 const postfx = createPostFX(renderer, scene, camera, quality, dust);
-const directLens = !postfx && (quality.lens || dust || tuneLens) ? createDirectLens(renderer, quality.uLens, dust) : null;
+const directLens = !postfx ? createDirectLens(renderer, quality.lens, dust) : null;
 const sceneTarget = postfx?.sceneTarget ?? null;
 const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx && quality.tier === 'low' ? applyDirectGrade : null);
 loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
@@ -166,7 +164,7 @@ else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get(
 }
 restoreDistance(travel);
 const modelsReady = loadModels(quality.tier, warmup, content.sections, travel.distance);
-const pointer = new Pointer(renderer.domElement, quality);
+const pointer = new Pointer(renderer.domElement, quality.lens);
 const rig = createCameraRig(camera, travel, pointer, quality, fishSchools.vortex);
 const ctx = { camera, travel, pointer, quality, reducedMotion: quality.reducedMotion, time: 0 };
 
@@ -187,13 +185,6 @@ createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
 const sound = createSound(uiRoot);
 createQualityMenu(uiRoot, quality, travel);
-if (tuneLens) {
-  const { createLensTuner } = await import('./ui/lens-tuner.js');
-  createLensTuner(uiRoot, quality, (strength) => {
-    quality.uLens.value = strength;
-    pointer.syncLens();
-  });
-}
 const router = createRouter(content.byRoute, (node) => {
   rig.setFocus(node ? stations.spotOf(node.section) : null); // 打开内容时镜头转向对应物件
   if (!node) { panel.close(); return; }

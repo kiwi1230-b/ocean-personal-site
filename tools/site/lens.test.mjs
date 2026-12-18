@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, ShaderMaterial, Vector3 } from 'three';
-import { edgeIOR, lensStrength, MAX_IOR, projectLens, sampleLens } from '../../src/core/lens.js';
+import { lensStrength, projectLens, sampleLens } from '../../src/core/lens.js';
+import { detectQuality } from '../../src/core/quality.js';
 import { createLensDust } from '../../src/core/lens-dust.js';
 import { Pointer } from '../../src/core/pointer.js';
 
@@ -61,43 +62,31 @@ test('清晰区外的拉伸从零平滑起步，视野外的标签沿切线移�
   assert.ok(project(2) > project(1) && project(1) > 1);
 });
 
-test('可以单独关闭折射，越界和无效的镜片参数不会让画面折返', () => {
-  assert.equal(edgeIOR(false), 1.30);
-  assert.equal(edgeIOR(true), 1.08);
-  assert.equal(edgeIOR(false, '1.20'), 1.2);
-  assert.equal(lensStrength(false, false, '1'), 0);
-  assert.equal(lensStrength(false, false, '1.08'), lensStrength(true, false));
-  for (const bad of [null, '', '0', '-1', 'Infinity', 'abc']) {
-    assert.equal(lensStrength(false, false, bad), lensStrength(false, false));
-  }
-  assert.equal(MAX_IOR, 2);
-  const max = lensStrength(false, false, MAX_IOR);
-  assert.equal(max, 3);
-  assert.equal(lensStrength(false, false, '20'), max);
-  let prev = -1;
-  for (let i = -1000; i <= 1000; i++) {
-    const x = i / 1000;
-    const p = sampleLens({ x, y: -0.84 }, max);
-    assert.ok(p.x > prev);
-    prev = p.x;
-    projectLens(p, max);
-    assert.ok(Math.abs(p.x - x) < 1e-10 && Math.abs(p.y + 0.84) < 1e-10);
+test('旧试调地址不能更改电脑或手机的折射率', (t) => {
+  const env = ['location', 'matchMedia', 'innerWidth', 'innerHeight', 'devicePixelRatio'];
+  t.after(() => { for (const key of env) delete globalThis[key]; });
+  Object.assign(globalThis, { innerWidth: 1000, innerHeight: 500, devicePixelRatio: 1 });
+  for (const mobile of [false, true]) {
+    globalThis.matchMedia = (q) => ({ matches: q.includes('coarse') && mobile });
+    for (const query of ['ior=1', 'ior=2&tune=1', 'lens=0']) {
+      globalThis.location = new URL('http://localhost/?quality=high&' + query);
+      assert.equal(detectQuality().lens, lensStrength(mobile, false));
+    }
   }
 });
 
-test('拖动折射率时停在画面边缘的鼠标仍对准同一屏幕位置', () => {
-  const quality = { lens: 0 };
-  const pointer = new Pointer(new EventTarget(), quality);
+test('电脑和手机触点在折射后都对准画面边缘', (t) => {
+  globalThis.window = { innerWidth: 1000, innerHeight: 500 };
+  t.after(() => { delete globalThis.window; });
   const camera = new PerspectiveCamera();
-  const screen = pointer.screen.set(0.98, 0.6).clone();
-  for (const index of [1, 1.12, 2, 1.99, 1]) {
-    quality.lens = lensStrength(false, false, index);
-    pointer.syncLens();
+  for (const mobile of [false, true]) {
+    const lens = lensStrength(mobile, false);
+    const dom = new EventTarget();
+    const pointer = new Pointer(dom, lens);
+    dom.dispatchEvent(Object.assign(new Event('pointerdown'), { clientX: 990, clientY: 100 }));
     pointer.update(1 / 60, camera);
-    const hit = pointer.ray.at(10, new Vector3()).project(camera);
-    projectLens(hit, quality.lens);
-    assert.ok(pointer.screen.equals(screen));
-    assert.ok(Math.abs(hit.x - screen.x) < 1e-10 && Math.abs(hit.y - screen.y) < 1e-10);
+    const hit = projectLens(pointer.ray.at(10, new Vector3()).project(camera), lens);
+    assert.ok(Math.abs(hit.x - 0.98) < 1e-10 && Math.abs(hit.y - 0.6) < 1e-10);
   }
 });
 

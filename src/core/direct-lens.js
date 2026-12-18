@@ -3,10 +3,10 @@ import { FramebufferTexture, LinearFilter, ShaderMaterial } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { LENS_GLSL } from './lens.js';
 
-export function createDirectLens(renderer, uLens, dust) {
+export function createDirectLens(renderer, strength, dust) {
   const screen = { value: null };
   const quad = new FullScreenQuad(new ShaderMaterial({
-    uniforms: { tScreen: screen, uLens },
+    uniforms: { tScreen: screen, uLens: { value: strength } },
     depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -24,7 +24,6 @@ export function createDirectLens(renderer, uLens, dust) {
   }));
   dust?.attach(quad.material);
   return () => {
-    if (!uLens.value && !dust) return;
     const { width, height } = renderer.domElement;
     if (screen.value?.image.width !== width || screen.value.image.height !== height) {
       screen.value?.dispose();

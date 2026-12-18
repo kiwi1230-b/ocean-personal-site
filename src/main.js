@@ -7,6 +7,7 @@ import { DetailView } from './core/distance-detail.js';
 import { patchSettings } from './core/material-patch.js';
 import { Travel, isSceneKey } from './core/travel.js';
 import { resumeDistance, trackDive } from './core/dive-position.js';
+import { watchViewport } from './core/viewport.js';
 import { Pointer } from './core/pointer.js';
 import { createCameraRig } from './core/camera-rig.js';
 import { createPostFX, applyDirectGrade } from './core/postfx.js';
@@ -261,16 +262,17 @@ function resumeDrawing(syncSize) {
 function resize() {
   if (parked || graphics.lost) return;
   panelSince = null; // 旋转手机或改窗口后，重新画出面板背后的海
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
   renderer.setDrawingBufferSize(innerWidth, innerHeight, quality.pixelRatio);
   shared.uPixelRatio.value = quality.pixelRatio;
   postfx?.setSize(window.innerWidth, window.innerHeight);
 }
-window.addEventListener('resize', () => {
+watchViewport(window, quality.mobile, (aspect) => {
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
   if (panel.isOpen) rig.setPanelWidth(panel.width);
-  fpsGuard.setLimit(pixelLimit(quality.tier, innerWidth, innerHeight, devicePixelRatio, quality.mobile));
   fpsGuard.pause();
+}, () => {
+  fpsGuard.setLimit(pixelLimit(quality.tier, innerWidth, innerHeight, devicePixelRatio, quality.mobile));
   resize();
 });
 document.addEventListener('visibilitychange', () => fpsGuard.pause());

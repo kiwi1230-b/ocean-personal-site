@@ -1,11 +1,47 @@
 // 把编译、贴图上传和替换分散到不同帧。预热的是最终材质，包含摆尾、焦散等注入。
-import { Group } from 'three';
+import { Box2, Group, Texture, Vector2 } from 'three';
 
 const UPLOADS_PER_FRAME = 1;
 const STARTUP_UPLOADS = 4;
 const STARTUP_BUDGET_MS = 9;
 const MAX_DRAIN_MS = 2500;
 const RESOURCE_GAP_MS = 140;
+const STREAM_PIXELS = 1024 * 1024; // 游动时大图分成约一百万像素的小段
+const STREAM_JOBS = 2; // 海景可见后，限制同时编译和上传的模型种类
+
+// 迟到的 2K 位图分行上传。用原来的 ImageBitmap 做来源，不重采样，也不复制一张 CPU 像素表。
+function textureUpload(renderer, texture) {
+  let source, rows, y = 0;
+  return (starting) => {
+    const image = texture.image;
+    if (!source) {
+      if (starting || typeof ImageBitmap === 'undefined' || !(image instanceof ImageBitmap)
+        || image.width * image.height <= STREAM_PIXELS || texture.flipY || texture.mipmaps.length
+        || Math.max(image.width, image.height) > renderer.capabilities.maxTextureSize) {
+        renderer.initTexture(texture);
+        return true;
+      }
+      rows = Math.max(1, Math.floor(STREAM_PIXELS / image.width));
+      source = new Texture(image);
+      // 只分配原尺寸的显存，恢复标志以便上下文重建时仍可整张上传。
+      texture.source.dataReady = false;
+      try { renderer.initTexture(texture); } finally { texture.source.dataReady = true; }
+    }
+
+    const end = Math.min(image.height, y + rows);
+    const start = new Vector2(0, y);
+    const rect = new Box2(start, new Vector2(image.width, end));
+    const auto = texture.mipmapsAutoUpdate;
+    texture.mipmapsAutoUpdate = auto && end === image.height;
+    try {
+      renderer.copyTextureToTexture(source, texture, rect, start);
+    } finally {
+      texture.mipmapsAutoUpdate = auto;
+    }
+    y = end;
+    return y === image.height;
+  };
+}
 
 // compileAsync 在返回 Promise 之前同步选择程序，必须立即还原目标，避免影响正在渲染的画面。
 export async function compileForScene(renderer, object, camera, scene, target) {
@@ -51,13 +87,19 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
     const initialized = new Promise((resolve, reject) => {
       if (!textures.size) return resolve();
       let left = textures.size;
-      for (const texture of textures) uploads.push(() => {
-        if (!uploaded.has(texture)) {
-          try { renderer.initTexture(texture); } catch (err) { reject(err); return; }
-          uploaded.add(texture);
-        }
-        if (--left === 0) resolve();
-      });
+      for (const texture of textures) {
+        const upload = textureUpload(renderer, texture);
+        uploads.push((starting) => {
+          if (!uploaded.has(texture)) {
+            try {
+              if (!upload(starting)) return false;
+              uploaded.add(texture);
+            } catch (err) { reject(err); return true; }
+          }
+          if (--left === 0) resolve();
+          return true;
+        });
+      }
     });
     preparing++;
     Promise.all([compiled, initialized]).then(() => {
@@ -96,14 +138,14 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
     // 每个渲染帧只替换一类模型，同类的多个变体一起切换，保持分配顺序不变。
     tick(starting = false) {
       const deadline = starting ? performance.now() + STARTUP_BUDGET_MS : 0;
-      if (pending.length) {
+      if (pending.length && (starting || preparing < STREAM_JOBS)) {
         const job = pending.shift();
         try { prepare(job); } catch (err) { job.reject(err); }
       }
-      // 还没开始绘制海景时利用空隙多传几张。一旦开始游动，仍按每帧一张处理迟到的模型。
+      // 还没开始绘制海景时利用空隙多传几张。游动时每帧只传一张小图或一段大图。
       const limit = starting ? STARTUP_UPLOADS : UPLOADS_PER_FRAME;
       for (let i = 0; i < limit && uploads.length; i++) {
-        uploads.shift()();
+        if (uploads[0](starting)) uploads.shift();
         if (starting && performance.now() >= deadline) break;
       }
       if (compilingScene || !ready.length) return false;

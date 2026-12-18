@@ -26,7 +26,7 @@ test('面镜中心无畸变，两侧拉伸连续、不反转，画面与触点�
 });
 
 test('折射率从中心的 1 逐渐升到边缘设定值，折射方向与入射方向匹配', () => {
-  for (const [mobile, edge] of [[false, 1.12], [true, 1.08]]) {
+  for (const [mobile, edge] of [[false, 1.30], [true, 1.08]]) {
     const strength = lensStrength(mobile, false);
     for (const t of [0.01, 0.1, 0.25, 0.5, 0.9, 1]) {
       const { x } = sampleLens({ x: 0.34 + 0.66 * t, y: 0 }, strength);
@@ -43,16 +43,18 @@ test('清晰区外的拉伸从零平滑起步，视野外的标签沿切线移�
   const strength = lensStrength(false, false);
   const sample = x => sampleLens({ x, y: 0.6 }, strength).x;
   const project = x => projectLens({ x, y: 0.6 }, strength).x;
-  const dt = 1e-5;
+  const dt = 1e-6;
   const curvature = (sample(0.34 + dt) + sample(0.34 - dt) - 0.68) / (dt * dt);
   assert.ok(Math.abs(curvature) < 1e-4);
   let prev = 1;
   for (let i = 35; i <= 100; i++) {
     const x = i / 100;
     const stretch = dt / (sample(x) - sample(x - dt));
-    assert.ok(stretch > prev && stretch < 1.7);
+    assert.ok(stretch > prev && stretch < 3.1);
     prev = stretch;
   }
+  // 桌面默认折射率 1.30 时只在最外沿达到约 3.07 倍的横向放大。
+  assert.ok(Math.abs(prev - 3.072) < 0.001);
   const edge = sample(1);
   assert.ok(Math.abs(project(edge) - 1) < 1e-10);
   assert.ok(Math.abs((project(edge + dt) - project(edge)) / dt - prev) < 1e-4);
@@ -60,7 +62,7 @@ test('清晰区外的拉伸从零平滑起步，视野外的标签沿切线移�
 });
 
 test('可以单独关闭折射，越界和无效的镜片参数不会让画面折返', () => {
-  assert.equal(edgeIOR(false), 1.12);
+  assert.equal(edgeIOR(false), 1.30);
   assert.equal(edgeIOR(true), 1.08);
   assert.equal(edgeIOR(false, '1.20'), 1.2);
   assert.equal(lensStrength(false, false, '1'), 0);

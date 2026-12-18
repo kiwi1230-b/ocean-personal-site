@@ -2,7 +2,7 @@
 const CENTER = 0.34;
 const WIDTH = 1 - CENTER;
 const VERTICAL = 0.42; // 让两边的上下轮廓也略微弯曲
-const EDGE_IOR = { desktop: 1.12, mobile: 1.08 };
+const EDGE_IOR = { desktop: 1.30, mobile: 1.08 };
 export const MAX_IOR = 2; // 保证 (折射率² - 1) × SLOPE_SQ < 1，最外沿仍能单调映射。
 const SLOPE_SQ = 0.25; // 镜片最外沿的入射角正切平方，与窗口比例无关
 

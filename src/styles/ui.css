@@ -310,6 +310,13 @@
 /* —— 加载期间：首屏只留名字和介绍，按钮、提示、导航先藏起来，加载完再淡入 —— */
 .hero-actions, .gauge, .toc-button, .sound-button, .log-button { transition: opacity 1s ease 0.4s; }
 .is-loading .hero-actions, .is-loading .gauge, .is-loading .toc-button, .is-loading .sound-button, .is-loading .log-button { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
+/* 提前光栅化刻度、文字和阴影，避免海景刚出现时才集中绘制。透明度低于 8 位的半个色阶。
+   只有能同时禁用点击和键盘焦点时才预绘，其他浏览器仍按上面的规则隐藏。 */
+@supports (interactivity: inert) {
+  .is-loading :is(.hero-actions, .gauge, .toc-button, .sound-button, .log-button) {
+    interactivity: inert; visibility: visible; opacity: 0.001; will-change: opacity;
+  }
+}
 
 /* —— 结尾：游到终点时浮现在画面下方，按钮沿用首屏的样式 —— */
 .ending {

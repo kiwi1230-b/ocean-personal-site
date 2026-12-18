@@ -1,7 +1,7 @@
 // 加载画面：等着色器编译完、场景画出头几帧后再淡出，避免看到空白或卡顿。
 // 加载期间 body 带 is-loading：首屏的名字和介绍照常显示在水色底上，按钮和导航先藏起来，加载完再出现
 const MAX_WAIT_MS = 10000; // 最长等待，超时也会淡出
-const FRAMES_BEFORE_HIDE = 3; // 编译完成后再渲染几帧，让画面稳定
+const FRAMES_BEFORE_HIDE = 5; // 留出首轮阴影、后期和浏览器合成的时间，再开始淡入
 
 export function modeUrl(read) {
   const url = new URL(location.href);

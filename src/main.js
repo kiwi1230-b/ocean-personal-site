@@ -346,7 +346,6 @@ function frame(dt, now = performance.now()) {
   if (stations.arrived) progress.add('stations', stations.arrived.id); // 潜水日志：记下到过的站
   for (const m of modules) m.update?.(dt, ctx);
   gauge.update(travel);
-  loader.tick();
   hero.update(travel, panel.isOpen);
   ending.update(travel, panel.isOpen);
   panel.restoreFocus();
@@ -359,6 +358,7 @@ function frame(dt, now = performance.now()) {
     renderer.render(scene, camera);
     directLens?.();
   }
+  loader.tick();
 
   if (quality.debug) {
     debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${quality.pixelRatio.toFixed(2)}  景深 ${postfx?.dof?.enabled ? '开' : '关'}  泛光 ${postfx?.bloom?.enabled ? '开' : '关'}  阴影 ${shadowsActive ? quality.shadows : '关'}  密度 ${quality.density}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;

@@ -87,6 +87,10 @@ export function surfaceTextures(pack, distance, { nativeImages } = {}) {
   // 近景贴图一次传一张，先细化占画面较大的沙地，给前方模型留出带宽。
   return {
     first,
+    release() {
+      // 远景原图可能在中断后才换成近景。先解除旧上下文对所有平铺副本的监听。
+      for (const asset of assets.values()) for (const texture of asset.copies) texture.dispose();
+    },
     finish() {
       details.sort((a, b) => a.path.localeCompare(b.path));
       return refine();

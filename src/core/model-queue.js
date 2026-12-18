@@ -48,7 +48,7 @@ export function createModelQueue(slots, zones, sections, download) {
     while (active.size < PARALLEL && pending.length && pending[0].priority <= limit) {
       const job = pending.shift();
       active.add(job);
-      download(job.slot).then(job.resolve, job.reject).finally(() => { active.delete(job); pump(); });
+      download(job.slot, job.ranges).then(job.resolve, job.reject).finally(() => { active.delete(job); pump(); });
     }
   }
 

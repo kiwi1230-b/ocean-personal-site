@@ -1,5 +1,6 @@
 // 把编译、贴图上传和替换分散到不同帧。预热的是最终材质，包含摆尾、焦散等注入。
 import { Box2, Group, Texture, Vector2 } from 'three';
+import { createTextureWindow } from './texture-window.js';
 
 const UPLOADS_PER_FRAME = 1;
 const STARTUP_UPLOADS = 2;
@@ -64,10 +65,11 @@ export async function compileForScene(renderer, object, camera, scene, target) {
 export function createModelWarmup(renderer, scene, camera, target, grade) {
   const pending = [], uploads = [], ready = [];
   const uploaded = new WeakSet();
+  let windowed;
   let preparing = 0;
   let compilingScene = false;
 
-  function prepare(job) {
+  function prepare(job, distance) {
     const stage = new Group();
     const changes = job.build();
     for (const change of changes) stage.add(change.object);
@@ -80,6 +82,13 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
       }
     });
     job.swap = () => changes.forEach((change) => change.swap());
+    if (job.span) {
+      if (!windowed) {
+        windowed = createTextureWindow(renderer);
+        renderer.domElement.addEventListener('webglcontextlost', windowed.release);
+      }
+      if (!windowed.register(textures, job.span, distance)) textures.clear();
+    }
     const compiled = compileForScene(renderer, stage, camera, scene, target);
     const initialized = new Promise((resolve, reject) => {
       if (!textures.size) return resolve();
@@ -121,18 +130,19 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
         compilingScene = false;
       }
     },
-    enqueue(build) {
-      return new Promise((resolve, reject) => pending.push({ build, resolve, reject }));
+    enqueue(build, span) {
+      return new Promise((resolve, reject) => pending.push({ build, span, resolve, reject }));
     },
     // 每个渲染帧只替换一类模型，同类的多个变体一起切换，保持分配顺序不变。
-    tick(starting = false) {
+    tick(starting = false, distance = 0) {
       const deadline = starting ? performance.now() + STARTUP_BUDGET_MS : 0;
       if (pending.length && (starting || preparing < STREAM_JOBS)) {
         const job = pending.shift();
-        try { prepare(job); } catch (err) { job.reject(err); }
+        try { prepare(job, distance); } catch (err) { job.reject(err); }
       }
       // 还没开始绘制海景时利用空隙多传几张。游动时每帧只传一张小图或一段大图。
       const limit = starting ? STARTUP_UPLOADS : UPLOADS_PER_FRAME;
+      windowed?.update(distance, uploads.length === 0);
       for (let i = 0; i < limit && uploads.length; i++) {
         if (uploads[0]()) uploads.shift();
         if (starting && performance.now() >= deadline) break;

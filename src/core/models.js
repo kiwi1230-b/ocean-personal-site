@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createModelSource } from './model-source.js';
 import { afterFirstRequests, modelResource, primeAsset } from './asset-request.js';
 import { createModelQueue } from './model-queue.js';
+import { textureSpan } from './texture-window.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from './zones.js';
 
@@ -69,7 +70,7 @@ export function hasModel(slot) { return Object.hasOwn(manifest, slot); }
 export function loadModels(quality, warmup, sections) {
   const load = createModelSource(quality);
   const slots = Object.keys(manifest).filter((slot) => MODEL_SLOTS[slot] && listeners.has(slot));
-  const queue = createModelQueue(slots, world.zones, sections, async (slot) => {
+  const queue = createModelQueue(slots, world.zones, sections, async (slot, ranges) => {
     const variants = await Promise.all([manifest[slot]].flat().map(async (entry) => {
       const gltf = await load(entry);
       normalize(gltf.scene, MODEL_SLOTS[slot], entry);
@@ -79,8 +80,10 @@ export function loadModels(quality, warmup, sections) {
     loaded.set(slot, variants);
     const callbacks = listeners.get(slot);
     listeners.delete(slot);
-    // 贴图已上传、正式模型已装进场景后，才能让相机进入这一段。
-    await warmup.enqueue(() => callbacks.map((fn) => fn()));
+    // 眼前模型上传完成才放行。手机高清的远处模型先保留原图，临近时再预热。
+    const span = quality.mobile && quality.tier === 'high'
+      ? textureSpan(ranges, world.zones.some((zone) => zone.wanderers.includes(slot))) : null;
+    await warmup.enqueue(() => callbacks.map((fn) => fn()), span);
   });
   if (!navigator.connection?.saveData) afterFirstRequests(() => {
     for (const slot of queue.nextLandmarks()) {

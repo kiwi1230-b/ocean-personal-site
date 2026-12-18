@@ -169,6 +169,7 @@ else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get(
   travel.jumpTo(fishSchools.vortex.view);
 }
 restoreDistance(travel);
+const prepareModels = (starting) => warmup.tick(starting, travel.distance);
 const models = loadModels(quality, warmup, content.sections);
 const pointer = new Pointer(renderer.domElement, quality.lens);
 const rig = createCameraRig(camera, travel, pointer, quality, fishSchools.vortex);
@@ -299,6 +300,7 @@ const sunTarget = new THREE.Vector3();
 // ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
 const frozen = quality.debug && params.has('freeze');
 const surface = surfaceTextures(shore, travel.distance, quality);
+renderer.domElement.addEventListener('webglcontextlost', surface.release);
 const firstView = [...surface.first, ...models.at(travel.distance).map((job) => job.ready)];
 let priming = !frozen && postfx && quality.tier === 'high' && !travel.distance
   ? startupMaterials(scene) : null;
@@ -324,7 +326,7 @@ const loading = sceneReady.then((started) => {
 if (frozen) {
   // 冻结动画时仍需让预热队列跑完。
   let task;
-  const tick = () => { warmup.tick(true); task = requestAnimationFrame(tick); };
+  const tick = () => { prepareModels(true); task = requestAnimationFrame(tick); };
   tick();
   loading.finally(() => cancelAnimationFrame(task));
 }
@@ -337,7 +339,7 @@ if (!frozen) renderer.setAnimationLoop((stamp) => {
   if (parked || graphics.lost) { last = now; return; }
   // 等当前海域的贴图、模型和着色器。后续区域在正常游动中预取。
   if (!loader.canRender) {
-    warmup.tick(true);
+    prepareModels(true);
     last = now;
     return;
   }
@@ -349,7 +351,7 @@ if (!frozen) renderer.setAnimationLoop((stamp) => {
   if ((dream?.isOpen || (panel.isOpen && fullPanel.matches)) && loader.isDone) {
     panelSince ??= now;
     if (now - panelSince >= PANEL_TRANSITION && travel.flyTarget === null && travel.jumps === lastJump) {
-      if (warmup.tick()) shadowFrame = 0;
+      if (prepareModels()) shadowFrame = 0;
       last = now;
       return;
     }
@@ -365,7 +367,7 @@ if (!frozen) renderer.setAnimationLoop((stamp) => {
 
 function frame(dt, now = performance.now()) {
   if (quality.debug) renderer.info.reset();
-  if (warmup.tick(!loader.isDone) || lastJump !== travel.jumps) {
+  if (prepareModels(!loader.isDone) || lastJump !== travel.jumps) {
     shadowFrame = 0;
     // 模型到达会扰动常规帧率统计，但不能反复重置持续过载的检测窗口。
     if (lastJump !== travel.jumps) fpsGuard.pause(now);

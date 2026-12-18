@@ -105,7 +105,11 @@
 .gauge-stop.is-active .gauge-dot::after, .gauge-link:hover .gauge-dot::after { opacity: 1; }
 /* 空站点（还没填内容的板块）：只有一个淡一些的点，没有名字、不能点 */
 .gauge-blank { display: block; padding: 8px; }
-.gauge-stop.is-empty:not(.is-active) .gauge-dot { opacity: 0.45; }
+/* 把空刻度原来的 45% 透明度分到填色和边框，避免缩回时为整枚刻度和发光层重建合成层。 */
+.gauge-stop.is-empty:not(.is-active) .gauge-dot {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.336); /* 边框下还有底色，叠加后约 0.396 */
+}
 
 /* —— 目录树 —— */
 .tree { list-style: none; }

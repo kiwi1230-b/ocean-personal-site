@@ -232,8 +232,15 @@ debugEl.hidden = !quality.debug;
 const fpsGuard = createFpsGuard(quality);
 const graphics = watchGraphics(renderer.domElement, travel, {
   reading: () => dream?.isOpen,
-  resume: () => resumeDrawing(true),
+  resume: resumeDrawing,
 });
+
+// 旧画布的缓冲不能在新上下文里释放。中断时先归还它们，保留原始网格和贴图。
+function releaseBuffers() {
+  renderer.setDrawingBufferSize(1, 1, 1);
+  postfx?.setSize();
+}
+renderer.domElement.addEventListener('webglcontextlost', releaseBuffers);
 
 function pauseForDream() {
   travel.impulse = travel.velocity = 0;
@@ -241,18 +248,17 @@ function pauseForDream() {
   if (!quality.mobile) return;
   // 先释放手机的大画布、抗锯齿、景深和泛光缓冲。模型和贴图留在原处。
   parked = true;
-  renderer.setDrawingBufferSize(1, 1, 1);
-  postfx?.setSize();
+  releaseBuffers();
 }
 
 function resumeAfterDream() {
   parked = false;
   if (graphics.lost || renderer.getContext().isContextLost()) return graphics.pause();
-  resumeDrawing(quality.mobile);
+  resumeDrawing();
 }
 
-function resumeDrawing(syncSize) {
-  if (syncSize) resize();
+function resumeDrawing() {
+  if (renderer.domElement.width === 1) resize();
   shadowFrame = 0;
   last = performance.now();
   nextFrame = 0;
@@ -296,7 +302,16 @@ const surface = surfaceTextures(shore, travel.distance);
 const firstView = [...surface.first, ...models.at(travel.distance).map((job) => job.ready)];
 let priming = !frozen && postfx && quality.tier === 'high' && !travel.distance
   ? startupMaterials(scene) : null;
-if (priming) models.done.then(priming.dispose);
+if (priming) {
+  const { dispose } = priming;
+  const finish = () => {
+    renderer.domElement.removeEventListener('webglcontextlost', finish);
+    dispose();
+    priming = null;
+  };
+  renderer.domElement.addEventListener('webglcontextlost', finish);
+  models.done.then(finish);
+}
 // 固定场景的着色器和资源包同时准备，下载结束后不再串行地多等一轮编译。
 // 先让海景主体完成编译，在贴图分段上传期间准备后期，避免同时提交所有程序。
 const preparing = warmup.start(fishSchools.preload).then(() => postfx?.prepare());

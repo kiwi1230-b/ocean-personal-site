@@ -58,6 +58,7 @@ export function startupMaterials(scene) {
   });
   for (const sample of samples) scene.add(sample);
   let next = -1; // 第一帧先准备光影和后期，从第二帧起依次试绘。
+  let disposed = false;
   return {
     step() {
       if (next > 0) samples[next - 1].removeFromParent();
@@ -67,6 +68,8 @@ export function startupMaterials(scene) {
       return true;
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
       for (const sample of samples) {
         sample.removeFromParent();
         sample.dispose();

@@ -36,6 +36,7 @@ test('高清进场的试绘不占第一帧，每次只准备一种材质，随�
   }
   assert.equal(scene.children.length, 4);
   warm.dispose();
+  warm.dispose(); // 画布中断后，异步模型队列结束不能再释放旧画布的试绘资源
   assert.equal(disposed, 10);
   assert.equal(warm.step(), false);
 });

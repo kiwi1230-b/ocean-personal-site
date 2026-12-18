@@ -8,7 +8,7 @@ test('软件渲染、手机、集显和独显分档', () => {
     assert.equal(chooseTier(gpu, false, 8, 8), 'low', gpu);
   }
   for (const gpu of ['Apple GPU', 'Adreno 730', 'Mali-G78', '']) {
-    assert.equal(chooseTier(gpu, true, 6, undefined), 'high');
+    assert.equal(chooseTier(gpu, true, 6, undefined), 'low');
   }
   assert.equal(chooseTier('SwiftShader', true, 8, 8), 'low');
   for (const gpu of ['Intel(R) Arc(TM) Graphics', 'Intel Arc 140V', 'Intel Iris Xe', 'Intel(R) UHD Graphics',
@@ -32,7 +32,7 @@ test('像素预算跟随窗口尺寸，低像素比设备不放大', () => {
   assert.ok(pixelLimit('high', 1366, 1024, 2, true) ** 2 * 1366 * 1024 <= 1350001);
 });
 
-test('手机自动保留高清光照与完整场景，记住手动流畅，临时链接仍能覆盖偏好', (t) => {
+test('手机自动选流畅，保留手动高清设置，临时链接优先且不覆盖已保存的选择', (t) => {
   const saved = new Map();
   const env = {
     innerWidth: 393, innerHeight: 695, devicePixelRatio: 3, location: new URL('http://localhost/'),
@@ -43,10 +43,26 @@ test('手机自动保留高清光照与完整场景，记住手动流畅，临�
   t.after(() => { for (const key of Object.keys(env)) delete globalThis[key]; });
   const q = detectQuality();
   assert.equal(q.preference, 'auto');
-  assert.equal(q.tier, 'high');
-  assert.equal(q.pixelRatio, 2);
-  assert.ok(q.nativeImages);
-  assert.ok(q.dof && q.bloom && q.chroma && q.shadows && q.godrays === 16);
+  assert.equal(q.tier, 'low');
+  assert.equal(q.pixelRatio, 1.5);
+  assert.ok(!q.nativeImages && !q.dof && !q.bloom && !q.shadows);
+  assert.equal(saved.size, 0);
+  saved.set(QUALITY_KEY, 'high');
+  const hd = detectQuality();
+  assert.equal(hd.preference, 'high');
+  assert.equal(hd.tier, 'high');
+  assert.equal(hd.pixelRatio, 2);
+  assert.ok(hd.nativeImages && hd.dof && hd.bloom && hd.chroma);
+  assert.equal(hd.shadows, 1536);
+  assert.equal(hd.dofTaps, 16);
+  assert.equal(hd.godrays, 16);
+  location.search = '?quality=low';
+  assert.equal(detectQuality().tier, 'low');
+  assert.equal(saved.get(QUALITY_KEY), 'high');
+  location.search = '?quality=medium';
+  assert.equal(detectQuality().tier, 'medium');
+  location.search = '';
+  assert.equal(detectQuality().tier, 'high');
   saved.set(QUALITY_KEY, 'low');
   assert.equal(detectQuality().tier, 'low');
   assert.ok(!detectQuality().nativeImages);
@@ -54,7 +70,10 @@ test('手机自动保留高清光照与完整场景，记住手动流畅，临�
   assert.equal(detectQuality().tier, 'high');
   assert.ok(detectQuality().nativeImages);
   globalThis.matchMedia = () => ({ matches: false });
-  assert.ok(!detectQuality().nativeImages);
+  const desktop = detectQuality();
+  assert.ok(!desktop.nativeImages);
+  assert.equal(desktop.shadows, 2048);
+  assert.equal(desktop.pixelRatio, 2);
   assert.equal(saved.get(QUALITY_KEY), 'low');
 });
 

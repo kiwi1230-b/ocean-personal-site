@@ -42,7 +42,7 @@ export function rendererOptions(quality) {
 
 export function chooseTier(gpu, mobile, cores, memory) {
   if (SOFTWARE.test(gpu)) return 'low';
-  if (mobile) return 'high';
+  if (mobile) return 'low';
   if (PHONE_GPU.test(gpu)) return 'low';
   if (INTEGRATED.test(gpu) || cores <= 4 || memory <= 4) return 'medium';
   return 'high';

@@ -45,7 +45,9 @@ function switchTo(value, distance) {
 
 export function createQualityMenu(root, quality, travel) {
   const current = quality.preference;
-  const button = el('button', 'sound-button quality-button', '画质 · ' + (LABELS[current] || '中档'));
+  // 手机按钮显示实际档位，菜单里仍选中「自动」，不写入手动偏好。
+  const label = quality.mobile && current === 'auto' ? quality.tier : current;
+  const button = el('button', 'sound-button quality-button', '画质 · ' + (LABELS[label] || '中档'));
   const menu = el('div', 'toc quality-options');
   menu.dataset.uiScroll = '';
   menu.setAttribute('role', 'group');

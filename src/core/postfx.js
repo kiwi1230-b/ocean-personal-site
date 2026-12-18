@@ -357,8 +357,13 @@ export function createPostFX(renderer, scene, camera, quality, dust) {
 
   return {
     sceneTarget, dof, bloom,
-    prepare() {
-      return preparePostMaterials(renderer, camera, sceneTarget, { dof, ao: gtao, bloom, sanitize, grade });
+    async prepare() {
+      await preparePostMaterials(renderer, camera, sceneTarget, { dof, ao: gtao, bloom, sanitize, grade });
+      if (!output) return;
+      // OutputPass 到首次绘制才确定色彩空间和色调映射。先在尚未展示的中间缓冲上完成这一步。
+      const previous = renderer.getRenderTarget();
+      try { output.render(renderer, first, sceneTarget); }
+      finally { renderer.setRenderTarget(previous); }
     },
     render() {
       const previous = renderer.getRenderTarget();

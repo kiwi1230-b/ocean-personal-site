@@ -46,8 +46,10 @@ test('手机从两次采样开始，跳过不支持的采样数，失败后不�
   assert.deepEqual(probe(true, 4, [4]), [[4], 4]);
 });
 
-test('预热时使用实际后期材质和全屏三角形的属性，最终调色单独对准屏幕', async () => {
+test('预热时使用实际后期材质和全屏三角形的属性，最终调色单独对准屏幕', async t => {
   const { preparePostMaterials } = await import('../../src/core/startup-materials.js');
+  globalThis.requestAnimationFrame = callback => setImmediate(callback);
+  t.after(() => { delete globalThis.requestAnimationFrame; });
   const drawn = [];
   let current = 'previous';
   const renderer = {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderLib, Texture } from 'three';
-import { compileForScene, createModelWarmup } from '../../src/core/model-warmup.js';
+import { compileForScene, compileInBatches, createModelWarmup } from '../../src/core/model-warmup.js';
 
 test('高清进场的试绘不占第一帧，每次只准备一种材质，随后归还全部资源', async () => {
   globalThis.location = new URL('http://localhost/');
@@ -105,6 +105,84 @@ test('预热等编译完成才读取参数，立即还原目标，释放的程�
   finish();
   await pending;
   assert.deepEqual(warmed, ['new']);
+});
+
+for (const parallel of [true, false]) {
+  test('分帧准备场景时按程序分批、原树不动，支持并行编译 ' + parallel, async t => {
+    const renderer = rendererStub();
+    const scene = new Group();
+    const parent = new Group();
+    scene.add(parent);
+    const nodes = Array.from({ length: 10 }, () => new Mesh());
+    parent.add(...nodes);
+    const original = globalThis.requestAnimationFrame;
+    let frames = 0;
+    globalThis.requestAnimationFrame = cb => { frames++; setImmediate(cb); };
+    t.after(() => {
+      if (original) globalThis.requestAnimationFrame = original;
+      else delete globalThis.requestAnimationFrame;
+    });
+    const seen = [], counts = [];
+    renderer.extensions = { has: () => parallel };
+    renderer.compileAsync = () => assert.fail('该驱动不支持并行编译');
+    renderer[parallel ? 'compileAsync' : 'compile'] = (batch, camera, lights) => {
+      assert.equal(lights, scene);
+      assert.equal(renderer.target, 'hdr');
+      const before = seen.length;
+      batch.traverse(node => {
+        assert.equal(node.parent, parent);
+        seen.push(node);
+        renderer.info.programs.push({});
+      });
+      counts.push(seen.length - before);
+      return Promise.resolve();
+    };
+    await compileInBatches(renderer, scene, {}, 'hdr');
+    assert.deepEqual(counts, [3, 3, 3, 1]);
+    assert.ok(frames >= counts.length);
+    assert.deepEqual(seen, nodes);
+    assert.deepEqual(parent.children, nodes);
+    assert.equal(renderer.target, 'screen');
+  });
+}
+
+test('并行编译时两批分帧提交，链接未结束时不继续堆积任务', async t => {
+  const renderer = rendererStub();
+  renderer.extensions = { has: () => true };
+  const scene = new Group();
+  scene.add(...Array.from({ length: 10 }, () => new Mesh()));
+  const frames = [], jobs = [];
+  const original = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = cb => frames.push(cb);
+  t.after(() => {
+    if (original) globalThis.requestAnimationFrame = original;
+    else delete globalThis.requestAnimationFrame;
+  });
+  const advance = async () => {
+    frames.splice(0).forEach(cb => cb());
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  renderer.compileAsync = batch => {
+    batch.traverse(() => renderer.info.programs.push({}));
+    return new Promise(resolve => jobs.push(resolve));
+  };
+  const result = compileInBatches(renderer, scene, {}, 'hdr');
+  assert.equal(jobs.length, 1);
+  await advance();
+  assert.equal(jobs.length, 2);
+  await advance();
+  assert.equal(jobs.length, 2);
+  jobs[0]();
+  jobs[1]();
+  await advance();
+  assert.equal(jobs.length, 3);
+  await advance();
+  assert.equal(jobs.length, 4);
+  jobs[2]();
+  jobs[3]();
+  await advance();
+  await result;
+  assert.equal(renderer.target, 'screen');
 });
 
 test('同一贴图只预热一次，游动中每帧只传一张，全部就绪后再换模型', async () => {

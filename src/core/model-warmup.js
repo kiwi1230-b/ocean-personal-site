@@ -8,6 +8,11 @@ const STARTUP_UPLOADS = 2;
 const STARTUP_BUDGET_MS = 6;
 const STREAM_PIXELS = 1024 * 1024; // 每段最多约一百万像素，进场时也不整张提交 2K 大图。
 const STREAM_JOBS = 2; // 海景可见后，限制同时编译和上传的模型种类
+const PROGRAM_BATCH = 3; // 同一帧不要给驱动连续提交整片海域的着色器
+
+export function nextStartupFrame() {
+  return new Promise(resolve => requestAnimationFrame(resolve));
+}
 
 // 2K 位图分行上传。用原来的 ImageBitmap 做来源，不重采样，也不复制一张 CPU 像素表。
 function textureUpload(renderer, texture) {
@@ -50,18 +55,50 @@ export async function compileForScene(renderer, object, camera, scene, target) {
   let compiled, programs;
   try {
     renderer.setRenderTarget(target);
-    compiled = renderer.compileAsync(object, camera, scene);
+    if (renderer.extensions?.has('KHR_parallel_shader_compile') === false) {
+      // 不支持并行编译的驱动不能轮询完成状态。先分帧提交，再查链接和参数。
+      renderer.compile(object, camera, scene);
+      compiled = nextStartupFrame();
+    } else compiled = renderer.compileAsync(object, camera, scene);
     programs = renderer.info.programs.filter((program) => !known.has(program));
   } finally {
     renderer.setRenderTarget(previous);
   }
   await compiled;
-  startup?.inspect(programs);
   // Three r187 只等链接完成，直到第一次可见才查询参数位置。预先填充水母等远处材质的缓存。
   // 异步期间占位模型可能已被释放。后续版本若不再提供此缓存接口，沿用首次绘制的初始化。
+  let deadline = performance.now() + STARTUP_BUDGET_MS;
   for (const program of programs) {
+    if (performance.now() > deadline) {
+      await nextStartupFrame();
+      deadline = performance.now() + STARTUP_BUDGET_MS;
+    }
+    startup?.inspect([program]);
     if (program.program && program.isReady?.()) program.getUniforms?.();
   }
+}
+
+// 固定场景里数百个对象复用少量程序。按实际新增程序分批，保持遍历顺序、父子关系和灯光不变。
+export async function compileInBatches(renderer, scene, camera, target) {
+  const meshes = [];
+  scene.traverse(node => { if (node.material) meshes.push(node); });
+  if (meshes.length <= PROGRAM_BATCH) return compileForScene(renderer, scene, camera, scene, target);
+  const batch = new Group();
+  let cursor = 0;
+  // Three 的 compile 同步访问材质。只提供这一批的只读遍历，不把物件从原场景移除。
+  batch.traverse = visit => {
+    const limit = renderer.info.programs.length + PROGRAM_BATCH;
+    while (cursor < meshes.length && renderer.info.programs.length < limit) visit(meshes[cursor++]);
+  };
+  // 能并行编译时，前一批在驱动里链接的同时，下一帧可以再交一批。最多两批，防止积压。
+  const parallel = renderer.extensions?.has('KHR_parallel_shader_compile');
+  async function submit(defer) {
+    if (defer) await nextStartupFrame();
+    if (cursor < meshes.length) {
+      await Promise.all([compileForScene(renderer, batch, camera, scene, target), nextStartupFrame()]);
+    }
+  }
+  while (cursor < meshes.length) await Promise.all([submit(false), parallel && submit(true)]);
 }
 
 export function createModelWarmup(renderer, scene, camera, target, grade) {
@@ -128,7 +165,7 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
       // 等场景编译完再释放占位材质，避免显卡仍在查询即将被删除的程序。
       compilingScene = true;
       try {
-        await compileForScene(renderer, scene, camera, scene, target);
+        await compileInBatches(renderer, scene, camera, target);
       } finally {
         compilingScene = false;
       }
@@ -139,7 +176,7 @@ export function createModelWarmup(renderer, scene, camera, target, grade) {
     // 每个渲染帧只替换一类模型，同类的多个变体一起切换，保持分配顺序不变。
     tick(starting = false, distance = 0) {
       const deadline = starting ? performance.now() + STARTUP_BUDGET_MS : 0;
-      if (pending.length && (starting || preparing < STREAM_JOBS)) {
+      if (pending.length && preparing < STREAM_JOBS) {
         const job = pending.shift();
         try { prepare(job, distance); } catch (err) { job.reject(err); }
       }

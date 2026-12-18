@@ -56,6 +56,15 @@ export function createTrace(trial, session = {}) {
     const effects = { msaa: q.msaa !== false, shadows: q.shadows, dof: q.dof, bloom: q.bloom };
     Object.assign(data, { tier: q.tier, level: q.level, off: q.off, effects });
   }
+  // 动态模块仍在下载时，正式画布也可能已被浏览器回收。同一个监听函数不会重复注册。
+  function lost() {
+    data.losses++;
+    data.lostAt = elapsed();
+    swimming = null;
+    lastCount = 0;
+    save();
+  }
+  function watch(canvas) { canvas.addEventListener('webglcontextlost', lost); }
   if (session.initial) profile(session.initial);
   function finish() {
     if (data.status !== 'starting') return;
@@ -103,11 +112,12 @@ export function createTrace(trial, session = {}) {
     }
   }
   return {
-    data, mark, inspect, effect, profile,
-    firstRender(key, pass) {
+    data, mark, inspect, effect, profile, watch,
+    firstRender(key, pass, active) {
       if (!pass) return;
       const render = pass.render;
       pass.render = function (...args) {
+        if (active && !active()) return render.apply(this, args);
         this.render = render;
         return effect(key, () => render.apply(this, args));
       };
@@ -121,13 +131,7 @@ export function createTrace(trial, session = {}) {
       // 待机时没有实际绘制，切回前台后重新计算连续的十秒。
       globalThis.document?.addEventListener?.('visibilitychange', () => { if (!stable) swimming = null; });
       size = () => ({ ratio: renderer.getPixelRatio(), width: gl.drawingBufferWidth, height: gl.drawingBufferHeight });
-      renderer.domElement.addEventListener('webglcontextlost', () => {
-        data.losses++;
-        data.lostAt = elapsed();
-        swimming = null;
-        lastCount = 0;
-        save();
-      });
+      watch(renderer.domElement);
     },
     drawn(ready) {
       const programs = renderer.info.programs;

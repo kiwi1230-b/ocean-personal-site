@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { shared, updateEnvironment, depthFactor, baseHeight } from './core/env.js';
 import { lookFocus } from './core/look.js';
-import { launchQuality as quality, createFpsGuard, pixelLimit, rendererOptions } from './core/quality.js';
+import { launchQuality as quality, createFpsGuard, pixelLimit } from './core/quality.js';
+import { drawingOptions } from './core/graphics-session.js';
 import { startup } from './core/startup-trace.js';
 import { DetailView } from './core/distance-detail.js';
 import { patchSettings } from './core/material-patch.js';
@@ -46,8 +47,9 @@ import { createLoader } from './ui/loader.js';
 import { loadModels, registerModels } from './core/models.js';
 import { surfaceReadable, surfaceTextures } from './core/textures.js';
 import modelFiles, { shore } from 'virtual:ocean-assets';
-import { createModelWarmup } from './core/model-warmup.js';
+import { createModelWarmup, nextStartupFrame } from './core/model-warmup.js';
 import { startupMaterials } from './core/startup-materials.js';
+import { createFirstDraw, createStartupFence } from './core/first-draw.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
@@ -63,20 +65,46 @@ const fullPanel = matchMedia('(max-width: 720px)');
 patchSettings.chroma = quality.chroma;
 patchSettings.fastCaustics = quality.tier !== 'high';
 const container = document.getElementById('app');
+const params = new URLSearchParams(location.search);
+// ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
+const frozen = quality.debug && params.has('freeze');
 
 // —— 渲染器 / 场景 / 相机 ——
-const options = rendererOptions(quality);
-const makeRenderer = () => new THREE.WebGLRenderer(options);
-const renderer = options.antialias ? startup.effect('msaa', makeRenderer) : makeRenderer();
+// 等加载页先合成一帧。浏览器刚创建上下文就中断时，跳过 Three 的同步扩展查询。
+await nextStartupFrame();
+await nextStartupFrame();
+const gl = drawingOptions.canvas.getContext('webgl2');
+if (!gl || gl.isContextLost()) throw new Error('画布在启动时中断');
+let startupFence = !frozen && !quality.mobile ? createStartupFence(gl) : null;
+if (startupFence) {
+  // 等驱动确认第一批命令后再查询扩展。若浏览器已经丢失上下文，停止创建渲染器。
+  startupFence.submit();
+  do { await nextStartupFrame(); } while (startupFence.pending());
+  if (gl.isContextLost()) throw new Error('画布在启动时中断');
+}
+const renderer = new THREE.WebGLRenderer(drawingOptions);
 startup.attach(renderer, quality);
 // Three 在第一次绘制时会同步读回三份编译日志。保留 ?debug 检查，正常游动不等待显卡回传。
 renderer.debug.checkShaderErrors = quality.debug;
 if (quality.debug) renderer.info.autoReset = false; // 调试计数覆盖整帧，包含最后的镜片绘制
+// 分配全屏缓冲会促使浏览器初始化合成表面，和渲染器能力查询分开，失败时不再接入大画布。
+await nextSceneStep();
 renderer.setDrawingBufferSize(innerWidth, innerHeight, quality.pixelRatio);
 renderer.toneMapping = THREE.NeutralToneMapping; // 保留高饱和色彩
 renderer.toneMappingExposure = 1.05;
 container.appendChild(renderer.domElement);
 shared.uPixelRatio.value = renderer.getPixelRatio();
+
+async function nextSceneStep() {
+  await nextStartupFrame();
+  // 还没有场景可以恢复。浏览器合成器在接入画布时失败，直接保留可浏览的静态页。
+  if (gl.isContextLost()) {
+    renderer.domElement.remove();
+    renderer.dispose();
+    throw new Error('画布在启动时中断');
+  }
+}
+await nextSceneStep();
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2('#0d96d8', 0.0125);
@@ -116,6 +144,7 @@ const water = createWaterVolume(quality);
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'), (section) => router.go(section));
 const reef = createReef(quality, content.sections, propFootprints()); // 珊瑚、海草、小生物避开沉船和岩拱脚
+await nextSceneStep();
 // 小游戏：沿途的珍珠（每颗对应 site.json 里 pearls 的一句话）、会陪游的海龟、追气泡的鱼群
 const progress = createProgress();
 const pearlTexts = content.site.pearls || [];
@@ -143,7 +172,6 @@ const modules = [
   bubbles,
   stations,
 ];
-const params = new URLSearchParams(location.search);
 let dream, parked = false;
 if (book) {
   try {
@@ -158,16 +186,20 @@ if (book) {
   }
 }
 modules.forEach((m) => scene.add(m.object));
+await nextSceneStep();
 
 const dust = quality.lensDust ? createLensDust(quality) : null;
 const postfx = createPostFX(renderer, scene, camera, quality, dust);
 if (!postfx) quality.msaa = !!renderer.getContext().getContextAttributes()?.antialias;
+// 首次上传贴图要同步读回各向异性上限。直出没有前面的浮点缓冲检测，先让驱动完成此查询。
+if (!postfx) renderer.capabilities.getMaxAnisotropy();
 startup.profile(quality);
-if (quality.shadows) startup.firstRender('shadows', renderer.shadowMap);
+if (quality.shadows) startup.firstRender('shadows', renderer.shadowMap, () => renderer.shadowMap.needsUpdate);
 startup.firstRender('dof', postfx?.dof);
 startup.firstRender('bloom', postfx?.bloom);
 const directLens = !postfx ? createDirectLens(renderer, quality.lens, dust) : null;
 const warmup = createModelWarmup(renderer, scene, camera, postfx?.sceneTarget ?? null, !postfx ? applyDirectGrade : null);
+await nextSceneStep();
 
 // —— 输入 ——
 const travel = new Travel(window);
@@ -178,6 +210,8 @@ else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get(
   travel.jumpTo(fishSchools.vortex.view);
 }
 restoreDistance(travel);
+const loader = createLoader(savedDistance ? depthLabel(travel.progress) : null);
+await nextSceneStep();
 const prepareModels = (starting) => warmup.tick(starting, travel.distance);
 const models = loadModels(quality, warmup, content.sections);
 const pointer = new Pointer(renderer.domElement, quality.lens);
@@ -241,6 +275,7 @@ pointer.onClick((p) => {
 const debugEl = document.getElementById('debug');
 debugEl.hidden = !quality.debug;
 const fpsGuard = createFpsGuard(quality);
+let submittedAt;
 const graphics = watchGraphics(renderer.domElement, travel, {
   reading: () => dream?.isOpen,
   verify: quality.nativeImages ? () => surfaceReadable(renderer, seabed.object.material.normalMap) : null,
@@ -279,6 +314,7 @@ function resumeDrawing() {
 
 function resize() {
   if (parked || graphics.lost) return;
+  submittedAt = undefined; // 调整缓冲会擦掉已有内容，等新尺寸的第一张完整画面。
   panelSince = null; // 旋转手机或改窗口后，重新画出面板背后的海
   renderer.setDrawingBufferSize(innerWidth, innerHeight, quality.pixelRatio);
   shared.uPixelRatio.value = quality.pixelRatio;
@@ -298,7 +334,7 @@ router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
 initialRoute = false;
 hero.update(travel, panel.isOpen);
 const saveDive = trackDive(travel, renderer.domElement);
-const loader = createLoader(savedDistance ? depthLabel(travel.progress) : null);
+await nextStartupFrame();
 
 // —— 主循环 ——
 let last = performance.now();
@@ -308,8 +344,13 @@ let shadowsActive = !!quality.shadows;
 let shadowFrame = 0;
 let lastJump = -1;
 const sunTarget = new THREE.Vector3();
-// ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
-const frozen = quality.debug && params.has('freeze');
+let firstDraw = startupFence ? createFirstDraw(renderer, scene, camera, postfx?.sceneTarget) : null;
+// 即使前面盖着加载页，浏览器也可能为合成尚未完成的画布而卡住。首次完整绘制确认后再展示。
+if (startupFence) renderer.domElement.style.visibility = 'hidden';
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  startupFence?.reset();
+  submittedAt = undefined;
+});
 const surface = surfaceTextures(shore, travel.distance, quality);
 renderer.domElement.addEventListener('webglcontextlost', surface.release);
 const firstView = [...surface.first, ...models.at(travel.distance).map((job) => job.ready)];
@@ -328,7 +369,7 @@ if (priming) {
 // 固定场景的着色器和资源包同时准备，下载结束后不再串行地多等一轮编译。
 // 先让海景主体完成编译，在贴图分段上传期间准备后期，避免同时提交所有程序。
 startup.mark('编译着色器');
-const preparing = warmup.start(fishSchools.preload).then(() => postfx?.prepare());
+const preparing = warmup.start(fishSchools.preload).then(() => postfx ? postfx.prepare() : directLens.prepare(camera));
 const sceneReady = loader.waitFor(firstView, preparing, frozen);
 const loading = sceneReady.then((started) => {
   if (!started) return;
@@ -348,7 +389,17 @@ if (quality.debug) {
 }
 if (!frozen) renderer.setAnimationLoop((stamp) => {
   const now = performance.now();
-  if (parked || graphics.lost) { last = now; return; }
+  if (parked || graphics.lost || startupFence?.pending()) { last = now; return; }
+  if (submittedAt != null) {
+    confirmDraw(submittedAt);
+    submittedAt = undefined;
+    if (loader.isDone) {
+      renderer.domElement.style.removeProperty('visibility');
+      startupFence = null;
+      last = now;
+      return;
+    }
+  }
   // 等当前海域的贴图、模型和着色器。后续区域在正常游动中预取。
   if (!loader.canRender) {
     prepareModels(true);
@@ -441,21 +492,34 @@ function frame(dt, now = performance.now()) {
   const focus = lookFocus(stations.spotDistance, camera.position.y - baseHeight(travel.z));
   const vortexFocus = panel.isOpen ? 0 : (fishSchools.vortex?.framing(travel.distance) ?? 0);
   postfx?.update(dt, shared.uCine.value, THREE.MathUtils.lerp(focus, 31, vortexFocus), quality.reducedMotion);
+  if (firstDraw) {
+    if (firstDraw()) firstDraw = null;
+    shadowFrame = 0;
+    startupFence.submit();
+    return;
+  }
   if (priming && !priming.step()) priming = null;
   if (postfx) postfx.render();
   else {
     renderer.render(scene, camera);
     directLens?.();
   }
+  if (startupFence) {
+    submittedAt = now;
+    startupFence.submit();
+  } else confirmDraw();
+
+  if (quality.debug) {
+    debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${quality.pixelRatio.toFixed(2)}  景深 ${postfx?.dof?.enabled ? '开' : '关'}  泛光 ${postfx?.bloom?.enabled ? '开' : '关'}  阴影 ${shadowsActive ? quality.shadows : '关'}  密度 ${quality.density}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
+  }
+}
+
+function confirmDraw(sentAt) {
   graphics.drawn();
-  loader.tick();
+  loader.tick(sentAt);
   startup.drawn(loader.isDone);
   if (pendingNotice && loader.isDone) {
     pendingNotice = false;
     showSaferPicture(uiRoot, travel);
-  }
-
-  if (quality.debug) {
-    debugEl.textContent = `fps ${fpsGuard.fps.toFixed(0)}  画质 ${quality.tier}  像素比 ${quality.pixelRatio.toFixed(2)}  景深 ${postfx?.dof?.enabled ? '开' : '关'}  泛光 ${postfx?.bloom?.enabled ? '开' : '关'}  阴影 ${shadowsActive ? quality.shadows : '关'}  密度 ${quality.density}\n距离 ${travel.distance.toFixed(0)}  速度 ${travel.velocity.toFixed(1)}  深度 ${(depthFactor(travel.z) * 100).toFixed(0)}%\ndraw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
   }
 }

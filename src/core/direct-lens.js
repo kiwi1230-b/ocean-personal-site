@@ -2,6 +2,7 @@
 import { FramebufferTexture, LinearFilter, ShaderMaterial } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { LENS_GLSL } from './lens.js';
+import { prepareScreen } from './startup-materials.js';
 
 export function createDirectLens(renderer, strength, dust) {
   const screen = { value: null };
@@ -23,7 +24,7 @@ export function createDirectLens(renderer, strength, dust) {
       }`,
   }));
   dust?.attach(quad.material);
-  return () => {
+  const draw = () => {
     const { width, height } = renderer.domElement;
     if (screen.value?.image.width !== width || screen.value.image.height !== height) {
       screen.value?.dispose();
@@ -37,4 +38,6 @@ export function createDirectLens(renderer, strength, dust) {
     try { quad.render(renderer); }
     finally { renderer.autoClear = clear; }
   };
+  draw.prepare = camera => prepareScreen(renderer, camera, quad.material);
+  return draw;
 }

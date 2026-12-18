@@ -56,8 +56,9 @@ body.is-hovering #app canvas { cursor: pointer; }
 .loader.is-route { background: rgba(1, 38, 63, 0.46); transition-duration: 0.32s; }
 .loader.is-route picture, .loader.is-route::before, .loader.is-route::after { display: none; }
 /* 两道从水面斜射下来的柔光，慢慢明暗交替 */
+.loader.is-lit::before, .loader.is-lit::after { content: ''; }
 .loader::before, .loader::after {
-  content: ''; position: absolute; top: -20%; height: 140%; width: 22vw; pointer-events: none;
+  position: absolute; top: -20%; height: 140%; width: 22vw; pointer-events: none;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 75%);
   filter: blur(28px); transform: skewX(-14deg);
   animation: loader-ray 5s ease-in-out infinite;

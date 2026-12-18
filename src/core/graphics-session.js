@@ -1,6 +1,6 @@
-import { BUILD, beginTrace, readTrace, rememberStatic } from './startup-trace.js';
+import { BUILD, beginTrace, readTrace, rememberStatic, startup } from './startup-trace.js';
 import { reserveLaunch, safetyPlan } from './graphics-safety.js';
-import { detectQuality, prepareQuality, qualityChoice, QUALITY_KEY } from './quality.js';
+import { detectQuality, prepareQuality, qualityChoice, rendererOptions, QUALITY_KEY } from './quality.js';
 
 // localStorage 不可用或只有旧版记录时，保留原来的同标签页短时重载保护。
 const KEY = 'ocean-graphics-start';
@@ -35,6 +35,26 @@ export function beginGraphics(resumingStory = false) {
 
 export function graphicsReady() {
   setTimeout(clearGraphicsStart, STABLE);
+}
+
+// 确认 WebGL2 后再执行三维模块。使用正式画布，避免先销毁探测画布再唤醒一次显卡。
+export let drawingOptions;
+export function openCanvas(quality, trace = startup) {
+  const options = rendererOptions(quality);
+  const { antialias, powerPreference } = options;
+  const canvas = options.canvas ?? document.createElement('canvas');
+  const open = () => {
+    try { return canvas.getContext('webgl2', { antialias, powerPreference }); }
+    catch { return null; } // 隐私设置会拒绝创建
+  };
+  const context = antialias ? trace.effect('msaa', open) : open();
+  if (!context) {
+    trace.mark('WebGL2 不可用');
+    return false;
+  }
+  trace.watch(canvas);
+  drawingOptions = { ...options, canvas };
+  return true;
 }
 
 export async function planLaunch(trial, recovering) {

@@ -132,9 +132,10 @@ export function sceneAssetPlugin(verified = {}) {
     async transformIndexHtml(html, { bundle }) {
       // 正式站在解析首段 HTML 时就取三维模块，省去等待入口脚本的一次往返。静态阅读不下载。
       if (!bundle || !html.includes('<!-- scene-modules -->')) return;
-      const modules = Object.values(bundle)
-        .filter((chunk) => chunk.type === 'chunk' && (chunk.name === 'three' || chunk.name === 'dream-book' || chunk.facadeModuleId?.endsWith('/src/main.js')))
-        .map((chunk) => base + chunk.fileName);
+      // 构建器可能同时生成梦境正文和仅供恢复阅读的同名入口。只抢先取三维入口真正引用的那份。
+      const main = Object.values(bundle).find(chunk => chunk.type === 'chunk' && chunk.facadeModuleId?.endsWith('/src/main.js'));
+      const modules = main ? [main.fileName, ...main.imports.filter(file => ['three', 'dream-book'].includes(bundle[file]?.name))]
+        .map(file => base + file) : [];
       const { shore } = await get();
       const sha = mirror?.files[shore.file];
       const preload = sha ? `

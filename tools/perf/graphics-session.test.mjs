@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beginGraphics, clearGraphicsStart, graphicsReady } from '../../src/core/graphics-session.js';
+import { beginGraphics, clearGraphicsStart, graphicsReady, openCanvas, drawingOptions } from '../../src/core/graphics-session.js';
+import { createTrace } from '../../src/core/startup-trace.js';
 import { detectQuality, rendererOptions } from '../../src/core/quality.js';
 
 function install(t, values) {
@@ -74,4 +75,32 @@ test('电脑自动高清检测和绘制共用画布，探测后不会主动让�
   assert.equal(config.canvas, canvas);
   assert.equal(config.antialias, false);
   assert.equal(rendererOptions({}).antialias, true);
+});
+
+test('直接在正式画布上检查 WebGL2，受限时不重试，提前中断不漏记也不重复计数', t => {
+  let count = 0;
+  const c = new EventTarget();
+  const attrs = [];
+  c.getContext = (type, options) => {
+    assert.equal(type, 'webgl2');
+    attrs.push(options.antialias);
+    if (++count === 1) return null;
+    if (count === 2) throw Error('不可用');
+    return {};
+  };
+  install(t, { document: { createElement: () => c }, localStorage: { setItem() {} } });
+  for (let n = 0; n < 2; n++) {
+    const trial = createTrace();
+    assert.equal(openCanvas({ dof: true }, trial), false);
+    assert.equal(trial.data.steps.at(-1)[0], 'WebGL2 不可用');
+  }
+  const trace = createTrace();
+  assert.ok(openCanvas({}, trace));
+  assert.equal(drawingOptions.canvas, c);
+  assert.deepEqual(attrs, [false, false, true]);
+  c.dispatchEvent(new Event('webglcontextlost'));
+  assert.equal(trace.data.losses, 1);
+  trace.attach({ domElement: c, getContext: () => ({}) }, { tier: 'low' });
+  c.dispatchEvent(new Event('webglcontextlost'));
+  assert.equal(trace.data.losses, 2);
 });

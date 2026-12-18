@@ -3,10 +3,16 @@
 import { Color, DataTexture, DoubleSide, InstancedBufferAttribute, InstancedMesh,
   Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Scene } from 'three';
 import { patchDetail } from './distance-detail.js';
-import { compileForScene } from './model-warmup.js';
+import { compileForScene, compileInBatches } from './model-warmup.js';
 
 const SLOTS = ['shrimp', 'vase', 'branchA'];
 const SAMPLE_HEIGHT = -10000;
+
+// 对齐 FullScreenQuad 的属性，避免首帧才同步查询镜片或调色程序。
+export function prepareScreen(renderer, camera, material) {
+  const screen = new Mesh(new PlaneGeometry().deleteAttribute('normal'), material);
+  return compileForScene(renderer, screen, camera, new Scene(), null);
+}
 
 export function preparePostMaterials(renderer, camera, sceneTarget, { dof, ao, bloom, sanitize, grade }) {
   // 后期通道不在海景的对象树里。提前编译景深、泛光和最终调色，避免首次绘制串行等候。
@@ -20,12 +26,10 @@ export function preparePostMaterials(renderer, camera, sceneTarget, { dof, ao, b
       bloom.compositeMaterial, bloom.blendMaterial);
   }
   for (const material of materials) if (material) passes.add(new Mesh(geometry, material));
-  const screen = new Mesh(geometry, grade.material);
   return Promise.all([
-    compileForScene(renderer, passes, camera, passes, sceneTarget),
-    compileForScene(renderer, screen, camera, new Scene(), null),
+    compileInBatches(renderer, passes, camera, sceneTarget),
+    prepareScreen(renderer, camera, grade.material),
   ]);
-
 }
 
 export function startupMaterials(scene) {

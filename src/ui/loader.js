@@ -3,6 +3,7 @@
 import { graphicsReady } from '../core/graphics-session.js';
 
 const FRAMES_BEFORE_HIDE = 5; // 留出首轮阴影、后期和浏览器合成的时间，再开始淡入
+const PRESENTED_MS = 400; // 慢驱动已确认完整首帧时，无需继续空等五次相同的全屏绘制
 const ROUTE_NOTICE_MS = 280; // 短暂的区域切换不闪进度提示
 const SKIP_MS = 5000;
 
@@ -26,11 +27,13 @@ export function offerRetry(loader, message) {
 
 export function createLoader(depth = null) {
   const loader = document.getElementById('loader');
+  // 先显示海景，等渲染器就绪再合成两层模糊光束，避免冷启动时与创建画布挤在同一帧。
+  loader.classList.add('is-lit');
   const bar = loader.querySelector('.loader-bar span');
   const status = loader.querySelector('.loader-text');
   const skip = loader.querySelector('#read-now');
   window.addEventListener('hashchange', () => { skip.href = modeUrl(true); });
-  let ready = false, frames = 0;
+  let ready = false, frames = 0, firstAt;
   let removeTimer, skipTimer;
   const hide = () => {
     if (!loader.classList.contains('is-route')) graphicsReady();
@@ -94,9 +97,10 @@ export function createLoader(depth = null) {
     get isDone() { return loader.classList.contains('is-done'); },
     get canRender() { return ready; },
     waitFor,
-    tick() {
+    tick(submittedAt) {
       if (!ready || !loader.isConnected || this.isDone) return;
-      if (++frames >= FRAMES_BEFORE_HIDE) hide();
+      if (++frames === 1) firstAt = submittedAt;
+      if (frames >= FRAMES_BEFORE_HIDE || (firstAt != null && performance.now() - firstAt >= PRESENTED_MS)) hide();
     },
   };
 }

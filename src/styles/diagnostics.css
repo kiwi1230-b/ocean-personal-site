@@ -28,7 +28,12 @@
   background: var(--foam); color: #043341; font-weight: 500;
 }
 .diag-picker { margin: 24px 0 6px; }
-.diag select { flex: 1; min-width: 0; padding: 0 10px; appearance: auto; font-size: 16px; }
+/* WebKit 的原生底色可能遮掉深色背景，保留原生选项弹窗，只自行绘制合起时的箭头。 */
+.diag select {
+  -webkit-appearance: none; appearance: none;
+  flex: 1; min-width: 0; padding: 0 32px 0 12px; font-size: 16px;
+  background: #06283b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2385f1df' stroke-width='1.5'/%3E%3C/svg%3E") right 12px center no-repeat;
+}
 .diag option { color: #052d42; background: #fff; }
 .diag :disabled { opacity: 0.5; cursor: default; }
 .diag-info { margin-top: 21px; border-top: var(--rule); }
@@ -64,6 +69,10 @@
 }
 @media (max-width: 800px) {
   .diag-bar { top: calc(60px + env(safe-area-inset-top)); left: 10px; right: 10px; }
+}
+@media (max-width: 420px) {
+  .diag-picker { flex-direction: column; align-items: stretch; gap: 8px; }
+  .diag select { width: 100%; }
 }
 @media (max-width: 380px) {
   .diag-content { padding-inline: 14px; }

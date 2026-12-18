@@ -5,7 +5,7 @@ import { requireTap } from './core/tap.js';
 import { bindArticle } from './ui/article.js';
 import { DISTANCE_KEY } from './ui/quality-menu.js';
 import { readTrace, startup } from './core/startup-trace.js';
-import { planLaunch, clearGraphicsStart } from './core/graphics-session.js';
+import { planLaunch, clearGraphicsStart, openCanvas } from './core/graphics-session.js';
 import { configureMirror, modelResource, primeAsset } from './core/asset-request.js';
 import modelFiles, { mirror, shore } from 'virtual:ocean-assets';
 
@@ -104,6 +104,10 @@ async function start(trial) {
   const quality = await planLaunch(trial, recovering);
   if (quality === null) return read('safe');
   if (!quality) return unavailable();
+  if (!openCanvas(quality)) {
+    if (trial) return offerRetry(document.getElementById('loader'), '无法启动测试');
+    return unavailable();
+  }
   configureMirror(mirror, import.meta.env.BASE_URL, location.origin, document.getElementById('ocean-shore')?.href);
   skip.href = modeUrl(true);
   // 复用静态首页的同机位海景。画布准备好之前就能看到完整的浅滩。

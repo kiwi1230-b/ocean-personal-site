@@ -6,6 +6,7 @@ globalThis.location = new URL('http://localhost/');
 globalThis.innerHeight = 900;
 const { DetailView, clusterVertices, coralDetail, fishDetail, plantDetail, prepareDetail } = await import('../../src/core/distance-detail.js');
 const { VariantInstances, hideInstance } = await import('../../src/core/variant-instances.js');
+const { OPAQUE_ORDER } = await import('../../src/core/env.js');
 
 const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 400);
 camera.updateMatrixWorld();
@@ -171,6 +172,25 @@ test('画外的珊瑚仍在阴影里，转向后相机和太阳各自只画可�
   assert.equal(mesh.sourceIds[0], 1);
   assert.equal(shadow.mesh.count, 2);
   assert.equal(mesh.geometry.attributes.aDetail.getX(0), shadow.mesh.geometry.attributes.aDetail.getX(1));
+});
+
+test('高清先写沙床深度，再画近景、远景和水体背景；透明物件仍交给原排序', () => {
+  for (const transparent of [false, true]) {
+    const material = new MeshStandardMaterial({ transparent });
+    const geometry = new SphereGeometry(1, 64, 40);
+    const detail = prepareDetail(geometry, material, coralDetail('table'));
+    const group = new VariantInstances(2, { chunked: true });
+    group.setMatrixAt(0, new Matrix4().makeTranslation(0, 0, -10));
+    group.setMatrixAt(1, new Matrix4().makeTranslation(0, 0, -100));
+    group.setParts([{ geometry, material, detail }]);
+    group.updateChunks(camera, 0.013, 1, main);
+    const [near, far] = group.parts;
+    assert.equal(near.count, 1);
+    assert.equal(far.count, 1);
+    assert.ok(OPAQUE_ORDER.seabedDepth < near.renderOrder);
+    assert.equal(far.renderOrder, transparent ? near.renderOrder : OPAQUE_ORDER.far);
+    if (!transparent) assert.ok(near.renderOrder < far.renderOrder && far.renderOrder < OPAQUE_ORDER.background);
+  }
 });
 
 test('同款植物跨区块合批，降低密度时保留和原版逐块抽取相同的植株', () => {

@@ -7,6 +7,8 @@ import { CINE } from './look.js';
 export { world };
 export const SURFACE_Y = 22; // 海面高度
 export const CAMERA_HEIGHT = 6.5; // 镜头离海底的高度
+// 高清不透明物件的绘制次序。近景和沙床颜色保持默认的 0，半透明物件仍由 Three 单独排序。
+export const OPAQUE_ORDER = { seabedDepth: -1, far: 1, background: 2 };
 const CAUSTIC_FLOOR = 0.25; // 光照低于这个值的区域（深海）没有焦散光斑
 const HEMI_LIGHT = 1.0; // 环境光强度（低一些，暗部才沉得下去）
 const SUN_LIGHT = 3.0; // 阳光强度（高一些，受光面与背光面拉开）

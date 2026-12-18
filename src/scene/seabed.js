@@ -1,6 +1,6 @@
 // 海底沙床：按 groundHeight 起伏，偶白珊瑚沙 + 细沙粒与沙纹 + 焦散光斑 + 接收阴影
 import * as THREE from 'three';
-import { groundHeight, world } from '../core/env.js';
+import { groundHeight, world, OPAQUE_ORDER } from '../core/env.js';
 import { zoneColor } from '../core/zones.js';
 import { patchMaterial } from '../core/material-patch.js';
 import { applyPbr } from '../core/textures.js';
@@ -68,5 +68,13 @@ export function createSeabed(quality) {
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'seabed';
   mesh.receiveShadow = true;
+  if (quality.tier === 'high') {
+    // 用同一张沙床只写深度，挡住礁壁背后的物件。颜色仍按原顺序画，避免草根等接触面闪烁。
+    const depth = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, toneMapped: false }));
+    depth.name = 'seabed-depth';
+    depth.userData.noAO = true;
+    depth.renderOrder = OPAQUE_ORDER.seabedDepth;
+    mesh.add(depth);
+  }
   return { object: mesh };
 }

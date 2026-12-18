@@ -1,12 +1,13 @@
 // 水体背景（抬头越亮）+ 从水下看到的、波光粼粼的海面
 import * as THREE from 'three';
-import { shared, SURFACE_Y } from '../core/env.js';
+import { shared, SURFACE_Y, OPAQUE_ORDER } from '../core/env.js';
 import { CAUSTICS_GLSL, CAUSTICS_FAST_GLSL } from './caustics.js';
 
 const SUN_DIR = new THREE.Vector3(0.25, 1, -0.35).normalize();
 
 export function createWaterVolume(quality) {
   const group = new THREE.Group();
+  const fillBackgroundLast = quality.tier === 'high';
 
   // 1) 水体穹顶：替代纯色背景，向上看时逐渐变亮
   const dome = new THREE.Mesh(
@@ -14,7 +15,7 @@ export function createWaterVolume(quality) {
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      depthTest: false,
+      depthTest: fillBackgroundLast,
       uniforms: {
         uFogColor: shared.uFogColor,
         uLight: shared.uLight,
@@ -27,6 +28,7 @@ export function createWaterVolume(quality) {
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vDir = normalize(wp.xyz - cameraPosition);
           gl_Position = projectionMatrix * viewMatrix * wp;
+          ${fillBackgroundLast ? 'gl_Position.z = gl_Position.w;' : ''}
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uFogColor; uniform vec3 uTop; uniform vec3 uBottom; uniform float uLight;
@@ -41,7 +43,8 @@ export function createWaterVolume(quality) {
         }`,
     }),
   );
-  dome.renderOrder = -10;
+  // 高清穹顶放在远裁面，只填还没有物件覆盖的像素，透明海面和光束仍在其上叠加。
+  dome.renderOrder = fillBackgroundLast ? OPAQUE_ORDER.background : -10;
   dome.userData.noAO = true; // 背景穹顶不参与环境遮蔽
   dome.frustumCulled = false;
   group.add(dome);

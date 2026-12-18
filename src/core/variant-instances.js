@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { onModelReady, variantCount, modelGeometry, eachMaterial } from './models.js';
 import { detailGeometry, detailProgress, prepareDetail, setupShadowMesh, staticBounds } from './distance-detail.js';
+import { OPAQUE_ORDER } from './env.js';
 
 const CHUNK_DEPTH = 32; // 每块沿路线的长度（米）
 // 指数雾中，剩余颜色占比 exp(-3²) 约万分之一。按区域雾浓度换算距离，水面附近比深海看得更远。
@@ -121,6 +122,8 @@ export class VariantInstances extends THREE.Group {
       const count = chunks.reduce((n, list) => n + list.length, 0);
       const batch = make(p, count);
       const far = make(p, count);
+      // 近景先写深度。不改批内顺序，保留交界处深度相同时的颜色；透明材质仍由 Three 排序。
+      if (!p.material.transparent && p.material.depthTest && p.material.depthWrite) far.mesh.renderOrder = OPAQUE_ORDER.far;
       far.mesh.geometry.setIndex(p.detail.reduced);
       far.mesh.geometry.attributes.aDetail.array.fill(1);
       const shadow = this.opts.castShadow ? make(p, count, true) : null;

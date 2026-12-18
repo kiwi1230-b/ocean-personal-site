@@ -1,18 +1,16 @@
-// 声音：用 Web Audio 实时合成海浪低鸣与气泡声（不需要音频文件）。默认静音，右上角开关，选择会被记住
+// 默认静音。记住的是访客的选择，开关显示的则是浏览器实际播放状态。
 import { el } from './dom.js';
+import { fillWaterNoise, seaWave } from './sea-wave.js';
 
 const STORAGE_KEY = 'ocean-sound';
 const VOLUME = 0.5; // 总音量
 const BLIP_INTERVAL = [3, 8]; // 环境气泡声间隔（秒）
+const START_LIMIT = 1800;
+const CHECK_MS = 80;
 
 function noiseBuffer(ctx, seconds = 3) {
   const buf = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < data.length; i++) {
-    last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; // 褐噪声：低沉的水流声
-    data[i] = last * 3.5;
-  }
+  fillWaterNoise(buf.getChannelData(0));
   return buf;
 }
 
@@ -41,51 +39,192 @@ function buildGraph(ctx) {
   return { master, lowpass };
 }
 
-export function createSound(root) {
+export function createSound(root, mobile = false) {
   let ctx = null;
   let graph = null;
-  let on = false;
-  try { on = localStorage.getItem(STORAGE_KEY) === 'on'; } catch { /* 禁止存储时默认静音 */ }
+  let track, effect, previousSession;
+  const ios = mobile && (/iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  let preferMedia = ios;
+  let wanted = false;
+  try { wanted = localStorage.getItem(STORAGE_KEY) === 'on'; } catch { /* 禁止存储时默认静音 */ }
+  let playing = false, starting = false, failed = false;
+  let attempt = 0, timer;
   let nextBlip = 0;
 
   const button = el('button', 'sound-button');
+  button.type = 'button';
+  button.setAttribute('aria-label', '海浪和气泡声');
   root.appendChild(button);
   const render = () => {
-    button.textContent = on ? '♪ 声音开' : '♪ 声音关';
-    button.setAttribute('aria-pressed', String(on));
+    const label = playing ? '声音开' : starting ? '开启中' : failed ? '点按重试' : wanted ? '点按开声' : '开启声音';
+    button.textContent = '♪ ' + label;
+    button.setAttribute('aria-pressed', String(playing));
+    button.setAttribute('aria-busy', String(starting));
   };
 
-  const ensure = () => {
-    if (!ctx) {
-      ctx = new AudioContext();
-      graph = buildGraph(ctx);
+  // iOS 支持时将主动开启的海声设为媒体播放，离开页面和关声时归还原来的会话。
+  function mediaSession(enable) {
+    if (!mobile) return;
+    try {
+      const session = navigator.audioSession;
+      if (!session) return;
+      if (enable) {
+        previousSession ??= session.type;
+        if (session.type !== 'playback') session.type = 'playback';
+        return session.type === 'playback';
+      } else if (!enable && previousSession !== undefined) {
+        if (session.type === 'playback') session.type = previousSession;
+        previousSession = undefined;
+      }
+    } catch { /* 部分内置浏览器没有开放会话设置 */ }
+  }
+
+  function pause() {
+    attempt++;
+    clearTimeout(timer);
+    playing = starting = false;
+    if (graph) {
+      graph.master.gain.cancelScheduledValues(ctx.currentTime);
+      graph.master.gain.value = 0;
+      if (ctx.state === 'running') ctx.suspend?.()?.catch(() => {});
     }
-    if (ctx.state === 'suspended') ctx.resume();
-  };
+    track?.pause();
+    effect?.pause();
+    mediaSession(false);
+    render();
+  }
 
-  const apply = () => {
+  function makeTrack(short = false) {
+    const audio = new Audio(URL.createObjectURL(seaWave(VOLUME, short)));
+    audio.loop = !short;
+    audio.playsInline = true;
+    return audio;
+  }
+
+  function interrupted() {
+    if (playing && (ctx ? ctx.state !== 'running' : track.paused)) pause();
+  }
+
+  function discardContext() {
     if (!ctx) return;
-    graph.master.gain.setTargetAtTime(on ? VOLUME : 0, ctx.currentTime, 0.4);
-  };
+    ctx.removeEventListener?.('statechange', interrupted);
+    if (ctx.state !== 'closed') ctx.close?.()?.catch(() => {});
+    ctx = graph = null;
+  }
+
+  // 必须在点击或触摸完成的同一次回调里请求播放，不能先等网络或计时器。
+  function start(gesture = true) {
+    if (!wanted || starting || playing || document.hidden) return;
+    const id = ++attempt;
+    starting = true;
+    failed = false;
+    render();
+    // 部分 iPhone 内置浏览器没有会话接口，此时先用原生媒体通道播放水声。
+    const nativeFirst = !mediaSession(true) && preferMedia;
+    const AudioEngine = window.AudioContext || window.webkitAudioContext;
+    if (ctx?.state === 'closed') discardContext();
+    if (!nativeFirst && !track && !ctx && AudioEngine) {
+      try {
+        ctx = new AudioEngine();
+        graph = buildGraph(ctx);
+        ctx.addEventListener('statechange', interrupted);
+      } catch { discardContext(); }
+    }
+
+    const fail = () => {
+      if (id !== attempt || !starting) return;
+      failed = gesture;
+      pause();
+      if (gesture && preferMedia && !ctx && AudioEngine) {
+        preferMedia = false;
+        if (track) URL.revokeObjectURL(track.src);
+        track = null;
+      }
+    };
+    // 部分内置浏览器的 resume() 既不报错也不完成。时钟确实前进后再显示已开启。
+    function confirm(player, initialTime, deadline = performance.now() + START_LIMIT) {
+      if (id !== attempt || !starting) return;
+      const ready = ctx ? ctx.state === 'running' : !player.paused;
+      if (ready && player.currentTime !== initialTime) {
+        playing = true;
+        starting = false;
+        if (graph) {
+          graph.master.gain.setTargetAtTime(VOLUME, ctx.currentTime, 0.06);
+          bubbles(2);
+          nextBlip = 0;
+        }
+        render();
+      } else if (performance.now() >= deadline) {
+        if (ctx && gesture) playTrack();
+        else fail();
+      } else timer = setTimeout(() => confirm(player, initialTime, deadline), CHECK_MS);
+    }
+    const playTrack = () => {
+      if (id !== attempt || !starting) return;
+      clearTimeout(timer);
+      discardContext();
+      try {
+        if (!track) {
+          track = makeTrack();
+          track.addEventListener('pause', interrupted);
+        }
+        const time = track.currentTime;
+        track.play()?.catch(fail);
+        confirm(track, time);
+      } catch { fail(); }
+    };
+    if (!ctx) return playTrack();
+    try {
+      const time = ctx.currentTime;
+      if (ctx.state !== 'running') {
+        const current = ctx;
+        ctx.resume().catch(() => {
+          if (current !== ctx) return;
+          if (gesture) playTrack();
+          else fail();
+        });
+      }
+      confirm(ctx, time);
+    } catch { playTrack(); }
+  }
 
   button.addEventListener('click', () => {
-    on = !on;
-    try { localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off'); } catch { /* 只在本次访问生效 */ }
-    if (on) ensure();
-    apply();
-    render();
+    wanted = !(playing || starting);
+    failed = false;
+    try { localStorage.setItem(STORAGE_KEY, wanted ? 'on' : 'off'); } catch { /* 只在本次访问生效 */ }
+    if (wanted) start();
+    else pause();
   });
-  // 上次是开着的：浏览器要求用户先交互，第一次点击或滚动后再开始播放
-  if (on) {
-    const start = () => { ensure(); apply(); };
-    window.addEventListener('pointerdown', start, { once: true });
-    window.addEventListener('wheel', start, { once: true, passive: true });
+  // 手机按下手指时可能还没有播放许可。保留后续手势的恢复机会，跳过开关自己的触摸事件。
+  const activate = (event) => {
+    if (!wanted || playing || starting || failed || event.target === button) return;
+    if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
+    start();
+  };
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown', 'wheel']) {
+    window.addEventListener(type, activate, { capture: true, passive: true });
   }
+  const restore = () => {
+    if ((ctx || track) && !failed) start(false);
+  };
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : restore());
+  window.addEventListener('pagehide', pause);
+  window.addEventListener('pageshow', restore);
   render();
 
   // 一串气泡"咕噜"声：几个快速上扬的正弦音
   const bubbles = (count = 3) => {
-    if (!on || !ctx || ctx.state !== 'running') return;
+    if (!playing) return;
+    if (track) {
+      try {
+        effect ??= makeTrack(true);
+        effect.currentTime = 0;
+        effect.play()?.catch(() => {});
+      } catch { /* 不影响环境声 */ }
+      return;
+    }
+    if (ctx.state !== 'running') return;
     for (let i = 0; i < count; i++) {
       const t = ctx.currentTime + i * (0.06 + Math.random() * 0.08);
       const osc = ctx.createOscillator();
@@ -106,10 +245,10 @@ export function createSound(root) {
     bubbles,
     // 越深越闷（低通频率降低），并偶尔冒出环境气泡声
     update(light, time) {
-      if (!ctx || !on) return;
+      if (!ctx || !playing) return;
       graph.lowpass.frequency.setTargetAtTime(180 + 420 * light, ctx.currentTime, 0.5);
-      if (time > nextBlip) {
-        bubbles(2 + Math.floor(Math.random() * 3));
+      if (!nextBlip || time > nextBlip) {
+        if (nextBlip) bubbles(2 + Math.floor(Math.random() * 3));
         nextBlip = time + BLIP_INTERVAL[0] + Math.random() * (BLIP_INTERVAL[1] - BLIP_INTERVAL[0]);
       }
     },

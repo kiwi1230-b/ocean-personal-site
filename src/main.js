@@ -187,7 +187,7 @@ const diveLog = createDiveLog(uiRoot, { pearls: pearlTexts, sections: content.se
 const gauge = createDepthGauge(uiRoot, content.allSections, { onSurface: toSurface }); // 空站点在深度计上只留一个点
 createToc(uiRoot, content.site, content.sections);
 const veil = createVeil(uiRoot);
-const sound = createSound(uiRoot);
+const sound = createSound(uiRoot, quality.mobile);
 createQualityMenu(uiRoot, quality, travel);
 let initialRoute = true;
 const router = createRouter(content.byRoute, (node) => {

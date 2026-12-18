@@ -7,6 +7,9 @@ const CORAL = { near: 34, fade: 19, pixels: 100, cells: 18 };
 const BRANCH_DEPTH = 12;
 const GRASS = { near: 29, fade: 16, pixels: 72, cells: 16, thinCells: 128, chunkDepth: 16 };
 const KELP = { near: 40, fade: 27, pixels: 150, cells: 22, across: 55 };
+// 试读和鼠标交互的近鱼保留原网格。三叶结的主体在观赏点也要完整显示。
+const FISH = { near: 30, fade: 16, pixels: 30, cells: 14 };
+const KNOT_FISH = { ...FISH, near: 40 };
 const THIN_RATIO = 0.18;
 const MAX_GRID = 128;
 const MIN_TRIANGLES = 800;
@@ -20,6 +23,11 @@ export function coralDetail(slot) {
 
 export function plantDetail(slot) {
   return slot === 'kelp' ? KELP : GRASS;
+}
+
+export function fishDetail(slot) {
+  if (slot === 'shrimp') return null;
+  return slot === 'chromis' ? KNOT_FISH : FISH;
 }
 
 // 按三维位置分组，接缝两侧的重复顶点也会落在同一点。保留各自的法线和 UV，避免串色。

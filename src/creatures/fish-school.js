@@ -1,4 +1,4 @@
-// 热带鱼群：每种鱼一个 InstancedMesh，按鱼群（school）组织
+// 热带鱼群：按鱼种和远近批量绘制，按鱼群（school）组织
 // - 平时按各自的节奏缓慢巡游，珊瑚花园的两群蓝色雀鲷交织成三叶结
 // - 鼠标靠近时受惊散开
 // - 被镜头甩在身后的鱼群会在前方重新出现
@@ -11,6 +11,7 @@ import { patchMaterial } from '../core/material-patch.js';
 import { createRandom } from '../core/random.js';
 import { buildFishGeometry } from './fish-geometry.js';
 import { variantInstances } from '../core/variant-instances.js';
+import { fishDetail } from '../core/distance-detail.js';
 import { createFishTexture } from './fish-textures.js';
 import { residentPlan, household, residentScale, updateHousehold, steerResident, homeFloor } from './anemone-homes.js';
 import { createVortex } from './vortex.js';
@@ -30,7 +31,7 @@ const SPECIES = [
 
 // 鱼尾摆动：越靠近尾部摆幅越大
 const SWIM = /* glsl */ `
-  float bodyT = clamp((uHalfLen - position.x) / (uHalfLen * 2.0), 0.0, 1.4);
+  float bodyT = clamp((uHalfLen - transformed.x) / (uHalfLen * 2.0), 0.0, 1.4);
   float freq = 5.0 * aRate;
   float amp = 0.07 * uHalfLen * 2.0;
   transformed.z += sin(uTime * freq - bodyT * 4.0 + aPhase) * amp * bodyT * bodyT;
@@ -98,7 +99,7 @@ function createSmallFish(def, vortex) {
 }
 
 class Species {
-  constructor(def, count, rand, homes, castShadow) {
+  constructor(def, count, rand, homes, high) {
     this.def = def;
     this.rand = rand;
     this.count = count;
@@ -108,7 +109,8 @@ class Species {
       count,
       dynamic: true,
       skipHidden: true,
-      castShadow,
+      castShadow: high,
+      detail: high ? fishDetail(def.name) : null,
       geometry: () => buildFishGeometry(def.body),
       material: () => new THREE.MeshStandardMaterial({ map: createFishTexture(def.name), roughness: 0.45, metalness: 0.05 }),
       patch: (m, key) => swimmingMaterial(m, key, def.body.length),
@@ -314,7 +316,7 @@ class Species {
       this.mesh.setMatrixAt(i, _m);
     }
     this.vortex?.draw(dt, ctx, initial, this);
-    this.mesh.sync();
+    this.mesh.sync(false, ctx.camera);
   }
 }
 

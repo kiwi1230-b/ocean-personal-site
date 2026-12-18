@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxGeometry, Matrix4, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SphereGeometry } from 'three';
+import { BoxGeometry, Color, Matrix4, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SphereGeometry } from 'three';
 
 globalThis.location = new URL('http://localhost/');
 globalThis.innerHeight = 900;
-const { clusterVertices, coralDetail, plantDetail, prepareDetail } = await import('../../src/core/distance-detail.js');
-const { VariantInstances } = await import('../../src/core/variant-instances.js');
+const { clusterVertices, coralDetail, fishDetail, plantDetail, prepareDetail } = await import('../../src/core/distance-detail.js');
+const { VariantInstances, hideInstance } = await import('../../src/core/variant-instances.js');
 
 const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 400);
 camera.updateMatrixWorld();
@@ -85,4 +85,50 @@ test('细海草保留横向宽度，大株植物等到投影足够小才开始�
   group.sync();
   group.updateChunks(camera, 0.013);
   assert.deepEqual([...group.parts[0].geometry.attributes.aDetail.array], [1, 0]);
+});
+
+test('鱼群往返穿过远景时只画一次，保留各自的颜色、相位、速度和隐藏状态', () => {
+  const shape = new SphereGeometry(0.35, 40, 28);
+  const material = new MeshStandardMaterial();
+  const settings = fishDetail('blueTang');
+  const detail = prepareDetail(shape, material, settings);
+  const fish = new VariantInstances(5, { dynamic: true, skipHidden: true, castShadow: true, detail: settings });
+  const matrix = new Matrix4();
+  const phases = new Float32Array([0.1, 0.4, 0.8, 1.2, 1.8]);
+  const rates = new Float32Array([1.2, 0.7, 0.9, 0.8, 1.05]);
+  fish.setAttribute('aPhase', phases);
+  fish.setAttribute('aRate', rates);
+  for (let i = 0; i < fish.count; i++) fish.setColorAt(i, new Color(i / 8, 0.5, 1));
+  fish.setParts([{ geometry: shape, material, detail }]);
+  assert.equal(fish.parts.length, 2);
+  const [near, far] = fish.parts;
+  assert.equal(near.geometry.index, detail.full);
+  assert.equal(far.geometry.index, detail.reduced);
+  assert.equal(near.geometry.attributes.position, far.geometry.attributes.position);
+  assert.equal(near.customDepthMaterial, far.customDepthMaterial);
+  for (const distance of [12, 31, 39, 46, 47, 105, 46, 39, 12]) {
+    const depths = [distance, 10, 90, 60 - distance / 2, 12];
+    depths.forEach((d, i) => fish.setMatrixAt(i, matrix.makeTranslation(i, 0, -d)));
+    hideInstance(fish, 4);
+    fish.sync(false, camera);
+    const visible = [];
+    for (const mesh of fish.parts) {
+      const { aDetail, aPhase, aRate } = mesh.geometry.attributes;
+      for (let j = 0; j < mesh.count; j++) {
+        const id = mesh.instanceMatrix.array[j * 16 + 12];
+        visible.push(id);
+        assert.equal(aPhase.getX(j), phases[id]);
+        assert.equal(aRate.getX(j), rates[id]);
+        assert.equal(mesh.instanceColor.getX(j), id / 8);
+        assert.equal(aDetail.getX(j) === 1, mesh === far);
+        if (depths[id] <= 30) assert.equal(aDetail.getX(j), 0);
+        if (depths[id] >= 47) assert.equal(mesh, far);
+        if (depths[id] === 39) assert.ok(aDetail.getX(j) > 0 && aDetail.getX(j) < 1);
+      }
+    }
+    assert.deepEqual(visible.sort(), [0, 1, 2, 3]);
+  }
+  for (let i = 0; i < fish.count; i++) hideInstance(fish, i);
+  fish.sync(false, camera);
+  assert.ok(fish.parts.every(mesh => !mesh.visible && !mesh.count));
 });

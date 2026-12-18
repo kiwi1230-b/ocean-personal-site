@@ -3,7 +3,7 @@
 // 实例 i 分给第 i % N 个变体。静态物体再沿路线分块，各块共享模型几何和材质，独立剔除。
 import * as THREE from 'three';
 import { onModelReady, variantCount, modelGeometry, eachMaterial } from './models.js';
-import { detailGeometry, prepareDetail, updateStaticDetail, useDetailShadow } from './distance-detail.js';
+import { detailGeometry, detailProgress, focalPixels, prepareDetail, updateStaticDetail, useDetailShadow } from './distance-detail.js';
 
 const CHUNK_DEPTH = 32; // 每块沿路线的长度（米）
 // 指数雾中，剩余颜色占比 exp(-3²) 约万分之一。按区域雾浓度换算距离，水面附近比深海看得更远。
@@ -39,10 +39,14 @@ export class VariantInstances extends THREE.Group {
   }
 
   #rebuild() {
-    for (const { mesh, ownGeometry } of this.batches) {
+    const release = ({ mesh, ownGeometry }) => {
       mesh.dispose();
       if (ownGeometry) mesh.geometry.dispose();
       this.remove(mesh);
+    };
+    for (const batch of this.batches) {
+      release(batch);
+      if (batch.far) release(batch.far);
     }
     this.layoutDirty = false;
     const k = this.templates.length;
@@ -59,10 +63,13 @@ export class VariantInstances extends THREE.Group {
       groups.get(key).push(i);
     }
     const attributes = Object.entries(this.attributes);
-    this.batches = Array.from(groups.values(), (indices) => {
-      const p = this.templates[indices[0] % k];
+    const make = (p, indices, far) => {
       const ownGeometry = !!p.detail || (this.opts.chunked && attributes.length > 0);
       const geometry = p.detail ? detailGeometry(p.geometry, indices.length) : ownGeometry ? p.geometry.clone() : p.geometry;
+      if (far) {
+        geometry.setIndex(p.detail.reduced);
+        geometry.attributes.aDetail.array.fill(1);
+      }
       const mesh = new THREE.InstancedMesh(geometry, p.material, indices.length);
       mesh.castShadow = !!this.opts.castShadow;
       mesh.receiveShadow = !!this.opts.receiveShadow;
@@ -78,9 +85,16 @@ export class VariantInstances extends THREE.Group {
         return { array, size, attr };
       });
       this.add(mesh);
-      return { mesh, indices, local, ownGeometry, detail: p.detail };
+      return { mesh, local, ownGeometry };
+    };
+    this.batches = Array.from(groups.values(), (indices) => {
+      const p = this.templates[indices[0] % k];
+      const batch = make(p, indices, false);
+      // 游动的鱼按当前距离分流。每个变体最多增加一次远景绘制，两个队列只在初始化时分配。
+      const far = this.opts.dynamic && p.detail ? make(p, indices, true) : null;
+      return { ...batch, indices, detail: p.detail, far };
     });
-    this.parts = this.batches.map(({ mesh }) => mesh);
+    this.parts = this.batches.flatMap(({ mesh, far }) => far ? [mesh, far.mesh] : [mesh]);
   }
 
   setMatrixAt(i, matrix) {
@@ -119,31 +133,46 @@ export class VariantInstances extends THREE.Group {
   }
 
   /** 把 CPU 端的矩阵与颜色写到各个网格；静态物体（bounds = true）同时重算视锥剔除范围 */
-  sync(bounds = !this.opts.dynamic) {
+  sync(bounds = !this.opts.dynamic, camera = null) {
     if (this.layoutDirty) this.#rebuild();
-    for (const { mesh, indices, local } of this.batches) {
-      let j = 0;
+    const view = camera?.matrixWorldInverse.elements;
+    const focal = camera && this.opts.detail ? focalPixels(camera) : 0;
+    for (const batch of this.batches) {
+      const { mesh, indices, detail, far } = batch;
+      mesh.count = 0;
+      if (far) far.mesh.count = 0;
       const limit = Math.round(indices.length * this.density);
       for (let n = 0; n < limit; n++) {
         // 每块均匀抽取，保留原始变体和颜色，不会整片删掉一端的植物。
         const i = indices[limit === indices.length ? n : Math.floor(n * indices.length / limit)];
         if (this.opts.skipHidden && this.#isHidden(i)) continue;
-        mesh.setMatrixAt(j, _m.fromArray(this.matrices, i * 16));
-        if (this.colors) mesh.setColorAt(j, _c.fromArray(this.colors, i * 3));
-        // aPhase、aRate 跟随鱼的原始编号，压实后仍是各自的摆尾节奏。
-        for (const { array, size, attr } of local) {
+        const weight = far && view ? detailProgress(detail, this.matrices, i * 16, view, focal) : 0;
+        const dest = weight === 1 ? far : batch;
+        const j = dest.mesh.count++;
+        dest.mesh.setMatrixAt(j, _m.fromArray(this.matrices, i * 16));
+        if (this.colors) dest.mesh.setColorAt(j, _c.fromArray(this.colors, i * 3));
+        if (far && dest === batch) mesh.geometry.attributes.aDetail.setX(j, weight);
+        // aPhase、aRate 跟随鱼的原始编号，压实或进出远景后仍是各自的摆尾节奏。
+        for (const { array, size, attr } of dest.local) {
           for (let c = 0; c < size; c++) attr.array[j * size + c] = array[i * size + c];
         }
-        j++;
       }
-      mesh.count = j; // 实际写入的实例数（跳过隐藏实例时少于容量）
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      for (const { attr } of local) attr.needsUpdate = true;
-      if (bounds) {
-        mesh.computeBoundingSphere();
-        mesh.boundingSphere.radius += this.opts.padding || 0;
+      if (far) {
+        mesh.geometry.attributes.aDetail.needsUpdate = true;
+        this.#upload(far, bounds);
       }
+      this.#upload(batch, bounds);
+    }
+  }
+
+  #upload({ mesh, local }, bounds) {
+    if (this.opts.dynamic) mesh.visible = mesh.count > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    for (const { attr } of local) attr.needsUpdate = true;
+    if (bounds) {
+      mesh.computeBoundingSphere();
+      mesh.boundingSphere.radius += this.opts.padding || 0;
     }
   }
 

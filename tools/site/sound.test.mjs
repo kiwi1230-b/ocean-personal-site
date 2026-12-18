@@ -21,7 +21,7 @@ test('海声与短气泡能独立生成为带实际信号的单声道 WAV', asyn
   }
 });
 
-function phone(t, stored = 'off') {
+function phone(t, stored = 'off', mobile = true) {
   const win = new EventTarget(), doc = new EventTarget(), button = new EventTarget();
   const session = { type: 'auto' }, players = [];
   button.setAttribute = (name, value) => { button[name] = value; };
@@ -46,7 +46,7 @@ function phone(t, stored = 'off') {
     t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
   }
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const sound = createSound({ appendChild() {} }, true);
+  const sound = createSound({ appendChild() {} }, mobile);
   const tap = () => button.dispatchEvent(new Event('click'));
   const advance = () => { players[0].currentTime += 0.1; t.mock.timers.tick(100); };
   return { win, doc, button, session, players, sound, tap, advance };
@@ -101,4 +101,22 @@ test('播放遭拒时可再次点按，启动中关声后迟到的播放进度�
   advance();
   assert.equal(button['aria-pressed'], 'false');
   assert.equal(button['aria-busy'], 'false');
+});
+
+test('桌面两种播放通道都被拒绝后，主动重试会重新尝试 Web Audio', async (t) => {
+  const { win, button, tap, players } = phone(t, 'off', false);
+  let attempts = 0;
+  win.AudioContext = class {
+    constructor() { attempts++; throw new Error('暂时不可用'); }
+  };
+  t.mock.method(Audio.prototype, 'play', () => Promise.reject(new Error('媒体受限')), { times: 1 });
+  tap();
+  await Promise.resolve();
+  assert.match(button.textContent, /重试/);
+  tap();
+  assert.equal(attempts, 2);
+  assert.equal(players[0].paused, true);
+  players.at(-1).currentTime = 0.1;
+  t.mock.timers.tick(100);
+  assert.equal(button['aria-pressed'], 'true');
 });

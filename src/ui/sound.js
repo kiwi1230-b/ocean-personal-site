@@ -136,10 +136,13 @@ export function createSound(root, mobile = false) {
       if (id !== attempt || !starting) return;
       failed = gesture;
       pause();
-      if (gesture && preferMedia && !ctx && AudioEngine) {
+      // 备用媒体也被拒绝后，下一次主动点击应能从头尝试两种通道，不能一直复用出错的播放器。
+      if (gesture && !ctx && AudioEngine) {
         preferMedia = false;
+        track?.removeEventListener('pause', interrupted);
         if (track) URL.revokeObjectURL(track.src);
-        track = null;
+        if (effect) URL.revokeObjectURL(effect.src);
+        track = effect = null;
       }
     };
     // 部分内置浏览器的 resume() 既不报错也不完成。时钟确实前进后再显示已开启。

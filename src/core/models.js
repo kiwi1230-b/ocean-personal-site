@@ -3,8 +3,7 @@
 // 实例化物体（鱼、珊瑚、海草等）请用 core/variant-instances.js；单个物体（海龟、沉船）用 swapGroupWhenReady。
 // 模型要求见 docs/模型制作规范.md
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { createModelSource } from './model-source.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from './zones.js';
 
@@ -63,19 +62,11 @@ export function variantCount(slot) {
 }
 
 /**
- * 启动时调用一次，不需要等待：场景先用代码生成的版本显示，模型在后台下载，到了就自动替换。
- * 所有画质都加载模型（压缩后很小，是画面质感的关键）。清单不存在或某个模型失败都不影响网站运行
+ * 清单在构建时随三维模块载入，避免等单独的 JSON 请求返回后才能下载第一条鱼。
  * 清单格式：{ "槽位名": { "file": "x.glb", "rotateY": 90 } } 或 { "槽位名": [ {...}, {...} ] }（多个变体）
  */
-export async function loadModels(tier = 'high', warmup, sections = [], distance = 0) {
-  const directory = `${import.meta.env.BASE_URL}models/`;
-  let manifest = {};
-  try {
-    const res = await fetch(directory + 'models.json');
-    if (res.ok) manifest = await res.json();
-  } catch { /* 没有清单就全部用代码生成的版本 */ }
-
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+export async function loadModels(manifest, quality, warmup, sections = [], distance = 0) {
+  const load = createModelSource(quality);
   const priority = modelPriority(sections, distance);
   const queue = Object.entries(manifest).sort(([a], [b]) => priority(a) - priority(b));
   const swaps = [];
@@ -84,10 +75,7 @@ export async function loadModels(tier = 'high', warmup, sections = [], distance 
     const entries = (Array.isArray(value) ? value : [value]).filter((e) => e?.file);
     const variants = (await Promise.all(entries.map(async (entry) => {
       try {
-        // 两套文件共用清单。更新途中轻量版还没到时，回退到同名原版。
-        const url = directory + entry.file;
-        const gltf = tier === 'high' ? await loader.loadAsync(url)
-          : await loader.loadAsync(directory + 'lite/' + entry.file).catch(() => loader.loadAsync(url));
+        const gltf = await load(entry);
         normalize(gltf.scene, MODEL_SLOTS[slot], entry);
         return { scene: gltf.scene, animations: gltf.animations };
       } catch (err) {

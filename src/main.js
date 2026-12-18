@@ -39,6 +39,7 @@ import { createSound } from './ui/sound.js';
 import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels } from './core/models.js';
+import modelFiles from 'virtual:ocean-assets';
 import { createModelWarmup } from './core/model-warmup.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
@@ -163,7 +164,7 @@ else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get(
   travel.jumpTo(fishSchools.vortex.view);
 }
 restoreDistance(travel);
-const loading = loadModels(quality.tier, warmup, content.sections, travel.distance);
+const loading = loadModels(modelFiles, quality, warmup, content.sections, travel.distance);
 const sceneReady = warmup.start(fishSchools.preload);
 loader.waitFor(sceneReady);
 const pointer = new Pointer(renderer.domElement, quality.lens);

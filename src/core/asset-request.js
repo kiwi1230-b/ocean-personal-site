@@ -15,7 +15,7 @@ export function mirrorName(path, sha) {
 export function configureMirror(config, base, origin) {
   mirrors.clear();
   resumeAt = 0;
-  if (!config || origin !== config.site) return;
+  if (!config || origin !== config.site || !globalThis.crypto?.subtle?.digest) return;
   for (const [path, sha] of Object.entries(config.files)) {
     mirrors.set(base + path, { url: config.prefix + mirrorName(path, sha), sha });
   }

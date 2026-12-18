@@ -65,6 +65,18 @@ test('正式站预取复用广州文件，子路径、重试、非清单请求�
   ]);
 });
 
+test('缺少文件校验能力的内置浏览器直接用原站，避免下载两份', async (t) => {
+  const calls = [];
+  t.mock.getter(globalThis, 'crypto', () => ({}));
+  t.mock.method(globalThis, 'fetch', async (target) => {
+    calls.push(target);
+    return new Response(data);
+  });
+  configureMirror(config, root, SITE);
+  await get(origin);
+  assert.deepEqual(calls, [origin]);
+});
+
 test('广州单个文件损坏或缺失时重取同一路径，其他文件仍可加速', async (t) => {
   const calls = [];
   const results = [new Response(null, { status: 404 }), new Response('truncated'), new Response(data)];

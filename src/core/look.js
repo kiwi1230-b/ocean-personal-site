@@ -108,7 +108,7 @@ vec3 cinePool(vec3 wp) {
 
 // 在色调映射之前把光池乘到颜色上（接在 <opaque_fragment> 之后）。amount：阴影对这个材质的影响 0~1
 export const poolApplyGlsl = (amount) => (!LOOK_ON ? '' : /* glsl */ `
-gl_FragColor.rgb *= mix(vec3(1.0), cinePool(vCWorldPos), uCine * uGloom * ${f(amount)});`);
+if (uCine > 0.0) gl_FragColor.rgb *= mix(vec3(1.0), cinePool(vCWorldPos), uCine * uGloom * ${f(amount)});`);
 
 // 焦散：按电影感程度从原来的网格版光斑过渡到折射版。c 是最终的光斑颜色，scaleBase 是原来的网格密度
 export const causticLookGlsl = (scaleBase) => (!LOOK_ON

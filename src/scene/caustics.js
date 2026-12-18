@@ -7,43 +7,82 @@ const FAST_SURFACE_FOCUS = 3.55; // 水面和下潜前的亮纹比深处宽
 const FAST_SURFACE_SCALE = 1.35;
 
 export const CAUSTICS_GLSL = /* glsl */ `
-vec2 cHash(vec2 p) {
+vec2 cPoint(vec2 p, float t) {
   p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
-  return fract(sin(p) * 43758.5453);
+  vec2 seed = fract(sin(p) * 43758.5453);
+  return 0.5 + 0.45 * sin(t + 6.2831 * seed);
 }
 
 // 返回到最近两个细胞点距离之差：越接近 0 越靠近边缘
 float cEdge(vec2 p, float t) {
   vec2 i = floor(p);
   vec2 f = fract(p);
-  float d1 = 8.0;
-  float d2 = 8.0;
+  // 用平方距离筛出最近的两点，保留全部九个邻居，只对最终两项开方。
+  float d1 = 64.0;
+  float d2 = 64.0;
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
       vec2 g = vec2(float(x), float(y));
-      vec2 o = cHash(i + g);
-      o = 0.5 + 0.45 * sin(t + 6.2831 * o);
-      float d = length(g + o - f);
-      if (d < d1) { d2 = d1; d1 = d; }
-      else if (d < d2) { d2 = d; }
+      vec2 o = cPoint(i + g, t);
+      vec2 delta = g + o - f;
+      float d = dot(delta, delta);
+      d2 = min(d2, max(d1, d));
+      d1 = min(d1, d);
     }
   }
-  return d2 - d1;
+  return sqrt(d2) - sqrt(d1);
+}
+
+vec2 cWarp(vec2 p, float t) {
+  return p + 0.3 * vec2(sin(p.y * 1.7 + t * 0.8), cos(p.x * 1.3 + t * 0.7));
+}
+
+// 粗细两层光斑共用同一条亮度曲线，保留亮线外沿柔和的光晕。
+vec3 cLight(vec3 a, vec3 b) {
+  vec3 c = exp(-a * 16.0) * 0.8 + exp(-a * 5.0) * 0.2 + 0.5 * exp(-b * 18.0);
+  return c * c * 0.8;
 }
 
 float caustics(vec2 p, float t) {
-  vec2 w = p + 0.3 * vec2(sin(p.y * 1.7 + t * 0.8), cos(p.x * 1.3 + t * 0.7));
-  float a = cEdge(w, t);
-  float b = cEdge(w * 1.6 + 3.7, t * 1.3);
-  // 细亮线 + 一圈柔和的光晕，避免硬边网格像龟裂的地砖
-  float c = exp(-a * 16.0) * 0.8 + exp(-a * 5.0) * 0.2 + 0.5 * exp(-b * 18.0);
-  return c * c * 0.8;
+  vec2 w = cWarp(p, t);
+  return cLight(vec3(cEdge(w, t)), vec3(cEdge(w * 1.6 + 3.7, t * 1.3))).x;
 }
+
+#ifdef CAUSTIC_CHROMA
+// 三个颜色的偏移很小。落在同一格时，三色共用九个运动点，各自保留原采样坐标。
+// 跨格时仍逐色查找，边缘不会跳变。
+vec3 cEdges(vec2 r, vec2 g, vec2 b, float t) {
+  vec2 i = floor(g);
+  vec3 fx = fract(vec3(r.x, g.x, b.x));
+  vec3 fy = fract(vec3(r.y, g.y, b.y));
+  vec3 d1 = vec3(64.0), d2 = vec3(64.0);
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 offset = vec2(float(x), float(y));
+      vec2 o = offset + cPoint(i + offset, t);
+      vec3 dx = o.x - fx;
+      vec3 dy = o.y - fy;
+      vec3 d = dx * dx + dy * dy;
+      d2 = min(d2, max(d1, d));
+      d1 = min(d1, d);
+    }
+  }
+  vec3 edges = sqrt(d2) - sqrt(d1);
+  if (any(notEqual(i, floor(r)))) edges.r = cEdge(r, t);
+  if (any(notEqual(i, floor(b)))) edges.b = cEdge(b, t);
+  return edges;
+}
+#endif
 
 // 带极淡彩色边的焦散（三个颜色通道微微错开采样；错开太多会出现明显彩虹边）
 vec3 causticsRGB(vec2 p, float t) {
   #ifdef CAUSTIC_CHROMA
-    return vec3(caustics(p + vec2(0.006, 0.0), t), caustics(p, t), caustics(p - vec2(0.006, 0.0), t));
+    vec2 r = cWarp(p + vec2(0.006, 0.0), t);
+    vec2 g = cWarp(p, t);
+    vec2 b = cWarp(p - vec2(0.006, 0.0), t);
+    vec3 a = cEdges(r, g, b, t);
+    vec3 fine = cEdges(r * 1.6 + 3.7, g * 1.6 + 3.7, b * 1.6 + 3.7, t * 1.3);
+    return cLight(a, fine);
   #else
     return vec3(caustics(p, t));
   #endif

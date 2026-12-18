@@ -70,6 +70,8 @@ export function detectQuality() {
   if (mobile && tier === 'high') {
     preset.shadows = PHONE_SHADOWS;
     preset.dofTaps = PHONE_DOF_TAPS;
+    // 高清贴图与光影缓冲同时占用内存。让浏览器管理原图解码，画布重建时不复用旧位图。
+    preset.nativeImages = true;
   }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (params.get('dof') === '0') preset.dof = false; // ?dof=0 关闭景深

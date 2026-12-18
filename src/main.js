@@ -298,7 +298,7 @@ let lastJump = -1;
 const sunTarget = new THREE.Vector3();
 // ?debug&freeze 只手动逐帧推进，便于固定镜头、动画时间和鱼群位置做像素对比
 const frozen = quality.debug && params.has('freeze');
-const surface = surfaceTextures(shore, travel.distance);
+const surface = surfaceTextures(shore, travel.distance, quality);
 const firstView = [...surface.first, ...models.at(travel.distance).map((job) => job.ready)];
 let priming = !frozen && postfx && quality.tier === 'high' && !travel.distance
   ? startupMaterials(scene) : null;

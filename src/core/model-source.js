@@ -30,7 +30,7 @@ export function createModelSource(quality) {
   const base = import.meta.env.BASE_URL + 'models/';
   const packs = new Map();
   const parsers = createParsers();
-  let preferHtml = false;
+  let preferHtml = quality.nativeImages;
 
   async function bytesFor(entry, retry) {
     // 合包、手机或流畅版不可用时，独立请求原件。
@@ -43,12 +43,12 @@ export function createModelSource(quality) {
 
   return (entry) => retryAsset(async (retry) => {
     const [{ normal, html }, bytes] = await Promise.all([parsers, bytesFor(entry, retry)]);
-    if (preferHtml) return parse(html, bytes);
-    try { return await parse(normal, bytes); } catch (error) {
+    const useHtml = preferHtml;
+    try { return await parse(useHtml ? html : normal, bytes); } catch (error) {
       if (typeof createImageBitmap !== 'function') throw error;
-      // 同一份数据改走 Image。确认能成功才记住，避免每个模型都要解码两次。
-      const gltf = await parse(html, bytes);
-      preferHtml = true;
+      // 同一份数据改走另一条解码路径。单张原图失败不改变手机后续模型的首选方式。
+      const gltf = await parse(useHtml ? normal : html, bytes);
+      if (!quality.nativeImages) preferHtml = true;
       return gltf;
     }
   });

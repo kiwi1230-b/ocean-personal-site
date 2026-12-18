@@ -17,19 +17,23 @@ function load(path, srgb) {
   return tex;
 }
 
-async function decode(bytes) {
-  const blob = new Blob([bytes], { type: 'image/webp' });
-  // 避免第一次绘制时同步解码整张高清地表。位图上传忽略 WebGL 的翻转设置，在解码时完成。
-  if (typeof createImageBitmap === 'function') {
-    try {
-      return await createImageBitmap(blob, {
-        imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
-      });
-    } catch { /* 老浏览器可能无法解码 WebP 位图，沿用同一份文件 */ }
-  }
+async function loadImage(blob) {
   const url = URL.createObjectURL(blob);
-  try { return await loader.loadAsync(url); }
-  finally { URL.revokeObjectURL(url); }
+  try {
+    const image = await loader.loadAsync(url);
+    await image.decode?.();
+    return image;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export function decodeSurface(bytes, nativeImages) {
+  const blob = new Blob([bytes], { type: 'image/webp' });
+  if (typeof createImageBitmap !== 'function') return loadImage(blob);
+  // 原图由 WebGL 上传时翻转，位图则必须在解码时翻转。两条路径共用已下载的字节。
+  const bitmap = async () => createImageBitmap(blob, {
+    imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+  });
+  return nativeImages ? loadImage(blob).catch(bitmap) : bitmap().catch(() => loadImage(blob));
 }
 
 function install(asset, image) {
@@ -42,17 +46,17 @@ function install(asset, image) {
   }
 }
 
-export function surfaceTextures(pack, distance) {
+export function surfaceTextures(pack, distance, { nativeImages } = {}) {
   const root = import.meta.env.BASE_URL;
   let bundle;
   const details = [];
   const original = (asset) => retryAsset(async (retry) => {
     const bytes = await fetchAsset(root + 'textures/' + asset.path, retry);
-    install(asset, await decode(bytes));
+    install(asset, await decodeSurface(bytes, nativeImages));
   });
   async function overview(asset, slice) {
     bundle ??= fetchAsset(root + pack.file);
-    install(asset, await decode((await bundle).slice(...slice)));
+    install(asset, await decodeSurface((await bundle).slice(...slice), nativeImages));
   }
   const first = Array.from(assets.values(), async (asset) => {
     const slice = pack.images[asset.path];

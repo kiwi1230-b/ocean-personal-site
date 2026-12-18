@@ -45,11 +45,16 @@ test('手机自动保留高清光照与完整场景，记住手动流畅，临�
   assert.equal(q.preference, 'auto');
   assert.equal(q.tier, 'high');
   assert.equal(q.pixelRatio, 2);
+  assert.ok(q.nativeImages);
   assert.ok(q.dof && q.bloom && q.chroma && q.shadows && q.godrays === 16);
   saved.set(QUALITY_KEY, 'low');
   assert.equal(detectQuality().tier, 'low');
+  assert.ok(!detectQuality().nativeImages);
   location.search = '?quality=high';
   assert.equal(detectQuality().tier, 'high');
+  assert.ok(detectQuality().nativeImages);
+  globalThis.matchMedia = () => ({ matches: false });
+  assert.ok(!detectQuality().nativeImages);
   assert.equal(saved.get(QUALITY_KEY), 'low');
 });
 

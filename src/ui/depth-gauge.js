@@ -40,17 +40,28 @@ export function createDepthGauge(root, sections, { onSurface } = {}) {
   surface.addEventListener('click', () => onSurface?.());
   gauge.append(readout, surface, track, el('div', 'gauge-label', '深海'));
   root.appendChild(gauge);
+  let lastDepth, lastProgress, lastActive = -1;
 
   return {
     update(travel) {
       const p = travel.progress;
+      if (p === lastProgress) return;
+      lastProgress = p;
       fill.style.height = `${p * 100}%`;
       marker.style.top = `${p * 100}%`;
-      readout.textContent = `${Math.round(2 + p * (MAX_DEPTH_M - 2))} m`;
+      const depth = Math.round(2 + p * (MAX_DEPTH_M - 2));
+      if (depth !== lastDepth) {
+        readout.textContent = `${depth} m`;
+        lastDepth = depth;
+      }
       // 当前所在板块高亮：最后一个已经游过的站点
       let active = -1;
       stops.forEach((s, i) => { if (travel.distance >= s.section.distance - 8) active = i; });
-      stops.forEach((s, i) => s.stop.classList.toggle('is-active', i === active));
+      if (active !== lastActive) {
+        stops[lastActive]?.stop.classList.remove('is-active');
+        stops[active]?.stop.classList.add('is-active');
+        lastActive = active;
+      }
     },
   };
 }

@@ -38,7 +38,7 @@ import { createSound } from './ui/sound.js';
 import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels } from './core/models.js';
-import { compileForScene, createModelWarmup } from './core/model-warmup.js';
+import { createModelWarmup } from './core/model-warmup.js';
 import { createFishSchools } from './creatures/fish-school.js';
 import { createTurtles } from './creatures/turtle.js';
 import { createMantas } from './creatures/manta.js';
@@ -58,6 +58,8 @@ const container = document.getElementById('app');
 // —— 渲染器 / 场景 / 相机 ——
 // 有后期时由后期的多重采样负责抗锯齿，渲染器本身不再开
 const renderer = new THREE.WebGLRenderer({ antialias: !(quality.dof || quality.ao || quality.bloom), powerPreference: 'high-performance' });
+// Three 在第一次绘制时会同步读回三份编译日志。保留 ?debug 检查，正常游动不等待显卡回传。
+renderer.debug.checkShaderErrors = quality.debug;
 if (quality.debug) renderer.info.autoReset = false; // 调试计数覆盖整帧，包含最后的镜片绘制
 renderer.setDrawingBufferSize(innerWidth, innerHeight, quality.pixelRatio);
 renderer.toneMapping = THREE.NeutralToneMapping; // 保留高饱和色彩
@@ -155,7 +157,6 @@ const postfx = createPostFX(renderer, scene, camera, quality, dust);
 const directLens = !postfx ? createDirectLens(renderer, quality.lens, dust) : null;
 const sceneTarget = postfx?.sceneTarget ?? null;
 const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx && quality.tier === 'low' ? applyDirectGrade : null);
-loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
 
 // —— 输入 ——
 const travel = new Travel(window);
@@ -164,7 +165,9 @@ else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get(
   travel.jumpTo(fishSchools.vortex.view);
 }
 restoreDistance(travel);
-const modelsReady = loadModels(quality.tier, warmup, content.sections, travel.distance);
+const loading = loadModels(quality.tier, warmup, content.sections, travel.distance);
+const sceneReady = warmup.start(fishSchools.preload);
+loader.waitFor(sceneReady);
 const pointer = new Pointer(renderer.domElement, quality.lens);
 const rig = createCameraRig(camera, travel, pointer, quality, fishSchools.vortex);
 const details = quality.tier === 'high' ? new DetailView(quality.shadows ? lights.sun : null) : null;
@@ -254,16 +257,19 @@ const frozen = quality.debug && new URLSearchParams(location.search).has('freeze
 if (frozen) {
   // 冻结动画时仍需让预热队列跑完。
   let task;
-  const tick = () => { warmup.tick(); task = requestAnimationFrame(tick); };
+  const tick = () => { warmup.tick(true); task = requestAnimationFrame(tick); };
   tick();
-  modelsReady.finally(() => cancelAnimationFrame(task));
+  loading.finally(() => cancelAnimationFrame(task));
 }
-if (quality.debug) window.__ocean = { travel, camera, scene, renderer, pointer, postfx, shared, quality, modelsReady, frame, fpsGuard };
+if (quality.debug) {
+  const modelsReady = Promise.all([sceneReady, loading]);
+  window.__ocean = { travel, camera, scene, renderer, pointer, postfx, shared, quality, modelsReady, frame, fpsGuard };
+}
 if (!frozen) renderer.setAnimationLoop((stamp) => {
   const now = performance.now();
   // 编译未完成时直接绘制会迫使显卡同步等待。先准备模型，仍沿用加载页的超时保护。
   if (!loader.canRender) {
-    warmup.tick();
+    warmup.tick(true);
     last = now;
     return;
   }
@@ -291,7 +297,7 @@ if (!frozen) renderer.setAnimationLoop((stamp) => {
 
 function frame(dt, now = performance.now()) {
   if (quality.debug) renderer.info.reset();
-  if (warmup.tick() || lastJump !== travel.jumps) {
+  if (warmup.tick(!loader.isDone) || lastJump !== travel.jumps) {
     shadowFrame = 0;
     lastJump = travel.jumps;
     fpsGuard.pause(now);

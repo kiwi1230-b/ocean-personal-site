@@ -352,6 +352,8 @@ export function createFishSchools(quality, anemones = []) {
   return {
     object: group,
     vortex,
+    // 小鱼第一次出现时不再上传画布贴图。
+    preload: species.filter((sp) => sp.small).map((sp) => sp.small.material.map),
     /** 在 point 冒了气泡：附近的鱼群好奇地游过来（海葵住户不离开海葵） */
     lure(point) {
       for (const sp of species) for (const s of sp.schools) {

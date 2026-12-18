@@ -74,7 +74,7 @@
 }
 .gauge-marker {
   position: absolute; left: 50%; width: 10px; height: 10px; border-radius: 50%;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%); will-change: transform;
   background: #fff; box-shadow: 0 0 12px var(--accent);
 }
 .gauge-readout { font: var(--fw-regular) var(--fs-sm)/1 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; color: #fff; }
@@ -92,11 +92,17 @@
 .hero-on .gauge-stop.is-active .gauge-name { opacity: 0; } /* 首屏还没出发，不显示当前板块 */
 .hero-on .gauge-link:is(:hover, :focus-visible) .gauge-name { opacity: 1; }
 .gauge-dot {
-  display: block; width: 8px; height: 8px; border-radius: 50%;
+  display: block; position: relative; width: 8px; height: 8px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.85);
-  transition: transform 0.2s, background 0.2s;
+  transition: transform 0.2s;
 }
-.gauge-stop.is-active .gauge-dot, .gauge-link:hover .gauge-dot { background: var(--accent-warm); border-color: var(--accent-warm); transform: scale(1.35); }
+/* 在原刻度上淡入同色圆点，避免初次到站时一边放大一边逐帧重画背景色。 */
+.gauge-dot::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit;
+  background: var(--accent-warm); opacity: 0; transition: opacity 0.2s;
+}
+.gauge-stop.is-active .gauge-dot, .gauge-link:hover .gauge-dot { border-color: var(--accent-warm); transform: scale(1.35); }
+.gauge-stop.is-active .gauge-dot::after, .gauge-link:hover .gauge-dot::after { opacity: 1; }
 /* 空站点（还没填内容的板块）：只有一个淡一些的点，没有名字、不能点 */
 .gauge-blank { display: block; padding: 8px; }
 .gauge-stop.is-empty:not(.is-active) .gauge-dot { opacity: 0.45; }

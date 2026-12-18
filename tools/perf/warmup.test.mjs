@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderLib, Texture } from 'three';
 import { compileForScene, createModelWarmup } from '../../src/core/model-warmup.js';
 
-test('桌面进场的试绘不占第一帧，每次只准备一种材质，随后归还全部资源', async () => {
+test('高清进场的试绘不占第一帧，每次只准备一种材质，随后归还全部资源', async () => {
   globalThis.location = new URL('http://localhost/');
   const { startupMaterials } = await import('../../src/core/startup-materials.js');
   const scene = new Group();

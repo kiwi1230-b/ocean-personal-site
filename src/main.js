@@ -278,7 +278,7 @@ const sunTarget = new THREE.Vector3();
 const frozen = quality.debug && params.has('freeze');
 const surface = surfaceTextures(shore, travel.distance);
 const firstView = [...surface.first, ...models.at(travel.distance).map((job) => job.ready)];
-let priming = !frozen && !quality.mobile && quality.tier === 'high' && !travel.distance
+let priming = !frozen && postfx && quality.tier === 'high' && !travel.distance
   ? startupMaterials(scene) : null;
 if (priming) models.done.then(priming.dispose);
 // 固定场景的着色器和资源包同时准备，下载结束后不再串行地多等一轮编译。

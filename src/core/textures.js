@@ -18,7 +18,16 @@ function load(path, srgb) {
 }
 
 async function decode(bytes) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+  const blob = new Blob([bytes], { type: 'image/webp' });
+  // 避免第一次绘制时同步解码整张高清地表。位图上传忽略 WebGL 的翻转设置，在解码时完成。
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(blob, {
+        imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+      });
+    } catch { /* 老浏览器可能无法解码 WebP 位图，沿用同一份文件 */ }
+  }
+  const url = URL.createObjectURL(blob);
   try { return await loader.loadAsync(url); }
   finally { URL.revokeObjectURL(url); }
 }

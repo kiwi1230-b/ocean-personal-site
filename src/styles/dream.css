@@ -55,3 +55,13 @@
   .dream-reader footer { padding: 5px 12px; gap: 4px; }
   .dream-reader button { font-size: 14px; }
 }
+/* 手机阅读时让实色纸面完全盖住海景，不合成高清画布的模糊副本。 */
+.dream-fullscreen[open] {
+  width: 100%; height: 100%; height: 100dvh; max-height: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border: none; border-radius: 0; box-shadow: none; animation: none;
+  background: #071e30;
+}
+.dream-fullscreen::backdrop { background: #071e30; backdrop-filter: none; }
+.dream-fullscreen article { flex: 1; min-height: 0; mask-image: none; }
+.dream-fullscreen article > * { max-width: 580px; margin-inline: auto; }

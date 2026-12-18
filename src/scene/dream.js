@@ -15,7 +15,7 @@ const HOVER_LIGHT = 1.15;
 const PULSE = 0.11;
 const TAP_HOLD = 450; // 已经按下时给手指留一点抬起的时间，避免鱼恰好游离热区
 
-export function createDream(book, { fish, plants, halo, quality, startAt, sections }) {
+export function createDream(book, { fish, plants, halo, quality, startAt, sections, readerOptions }) {
   const isText = (s) => typeof s === 'string' && s.trim();
   if (!isText(book?.title) || !Array.isArray(book.scenes) || !book.scenes.length ||
     !book.scenes.every((s) => isText(s?.title) && Array.isArray(s.paragraphs) && s.paragraphs.length && s.paragraphs.every(isText))) {
@@ -30,9 +30,10 @@ export function createDream(book, { fish, plants, halo, quality, startAt, sectio
     const nearby = sections.find((s) => Math.abs(view - s.distance) < 10);
     if (nearby) view = nearby.distance + (view < nearby.distance ? -10.6 : 10.6);
   }
-  const reader = createDreamReader(book);
+  const reader = createDreamReader(book, { fullscreen: quality.mobile, ...readerOptions });
   const light = createDreamLight(halo, quality);
   const button = document.createElement('button');
+  button.type = 'button';
   button.className = 'dream-host';
   button.hidden = true;
   button.setAttribute('aria-haspopup', 'dialog');

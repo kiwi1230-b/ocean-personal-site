@@ -5,7 +5,24 @@ import { bindDisclosure, el } from './dom.js';
 export const DISTANCE_KEY = 'ocean-quality-distance';
 const LABELS = { auto: '自动', low: '流畅', high: '高清' };
 
+// 切换画质或显卡无法恢复时才走这里。禁止会话存储时用当前历史项兜底。
+export function restartAt(distance, url = new URL(location.href)) {
+  let state = history.state;
+  try { sessionStorage.setItem(DISTANCE_KEY, String(distance)); }
+  catch { state = { ...state, [DISTANCE_KEY]: distance }; }
+  // 带 #/ 路由时重访同一地址只会跳到锚点，必须显式刷新才能创建新画布。
+  if (state !== history.state || url.href !== location.href) history.replaceState(state, '', url.href);
+  location.reload();
+}
+
 export function restoreDistance(travel) {
+  if (Number.isFinite(history.state?.[DISTANCE_KEY])) {
+    const state = { ...history.state };
+    travel.jumpTo(state[DISTANCE_KEY]);
+    delete state[DISTANCE_KEY];
+    history.replaceState(state, '', location.href);
+    return;
+  }
   try {
     const saved = sessionStorage.getItem(DISTANCE_KEY);
     sessionStorage.removeItem(DISTANCE_KEY);
@@ -23,10 +40,7 @@ function switchTo(value, distance) {
   } catch {
     if (value !== 'auto') url.searchParams.set('quality', value);
   }
-  try { sessionStorage.setItem(DISTANCE_KEY, String(distance)); } catch { /* 存储受限 */ }
-  // 带 #/ 路由时重访同一地址只会跳到锚点，必须显式刷新才能创建新画布。
-  if (url.href !== location.href) history.replaceState(history.state, '', url.href);
-  location.reload();
+  restartAt(distance, url);
 }
 
 export function createQualityMenu(root, quality, travel) {

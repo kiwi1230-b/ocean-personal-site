@@ -29,6 +29,7 @@ import { createParticles } from './scene/particles.js';
 import { createBubbles } from './scene/bubbles.js';
 import { createStations, haloTexture } from './scene/stations.js';
 import { createDream } from './scene/dream.js';
+import { book, bookmark } from './ui/dream-book.js';
 import { loadContent } from './content/loader.js';
 import { createRouter } from './ui/router.js';
 import { createPanel } from './ui/panel.js';
@@ -36,7 +37,7 @@ import { createDepthGauge } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
-import { createQualityMenu, restoreDistance } from './ui/quality-menu.js';
+import { createQualityMenu, restartAt, restoreDistance } from './ui/quality-menu.js';
 import { createLoader } from './ui/loader.js';
 import { loadModels, registerModels } from './core/models.js';
 import { surfaceTextures } from './core/textures.js';
@@ -137,14 +138,13 @@ const modules = [
   stations,
 ];
 const params = new URLSearchParams(location.search);
-// 公开稿随三维场景载入。普通首页也能遇见微光，网址参数只决定从哪一段附近开始。
-const book = import.meta.glob('/content/dream.json', { eager: true, import: 'default' })['/content/dream.json'];
-let dream;
+let dream, parked = false;
 if (book) {
   try {
     dream = createDream(book, {
       fish: fishSchools.object, plants: plants.object, halo: haloTexture(), quality,
-      startAt: Number(params.get('dream')), sections: content.sections,
+      startAt: bookmark?.page ?? Number(params.get('dream')), sections: content.sections,
+      readerOptions: { distance: () => travel.distance, onOpen: pauseForDream, onClose: resumeAfterDream },
     });
     modules.push(dream);
   } catch (error) {
@@ -156,12 +156,12 @@ modules.forEach((m) => scene.add(m.object));
 const dust = quality.lensDust ? createLensDust(quality) : null;
 const postfx = createPostFX(renderer, scene, camera, quality, dust);
 const directLens = !postfx ? createDirectLens(renderer, quality.lens, dust) : null;
-const sceneTarget = postfx?.sceneTarget ?? null;
-const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx ? applyDirectGrade : null);
+const warmup = createModelWarmup(renderer, scene, camera, postfx?.sceneTarget ?? null, !postfx ? applyDirectGrade : null);
 
 // —— 输入 ——
 const travel = new Travel(window);
-if (dream?.view) travel.jumpTo(dream.view);
+const entryDistance = bookmark?.distance ?? dream?.view;
+if (entryDistance) travel.jumpTo(entryDistance);
 else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get('view'))) {
   travel.jumpTo(fishSchools.vortex.view);
 }
@@ -228,7 +228,27 @@ const debugEl = document.getElementById('debug');
 debugEl.hidden = !quality.debug;
 const fpsGuard = createFpsGuard(quality);
 
+function pauseForDream() {
+  travel.impulse = travel.velocity = 0;
+  travel.flyTarget = null;
+  if (!quality.mobile) return;
+  // 先释放手机的大画布、抗锯齿、景深和泛光缓冲。模型和贴图留在原处。
+  parked = true;
+  renderer.setDrawingBufferSize(1, 1, 1);
+  postfx?.setSize();
+}
+
+function resumeAfterDream() {
+  if (renderer.getContext().isContextLost()) return restartAt(travel.distance);
+  parked = false;
+  if (quality.mobile) resize();
+  shadowFrame = 0;
+  last = performance.now();
+  fpsGuard.pause();
+}
+
 function resize() {
+  if (parked) return;
   panelSince = null; // 旋转手机或改窗口后，重新画出面板背后的海
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -278,6 +298,7 @@ if (quality.debug) {
 }
 if (!frozen) renderer.setAnimationLoop((stamp) => {
   const now = performance.now();
+  if (parked) { last = now; return; }
   // 等当前海域的贴图、模型和着色器。后续区域在正常游动中预取。
   if (!loader.canRender) {
     warmup.tick(true);
@@ -321,10 +342,7 @@ function frame(dt, now = performance.now()) {
   const t = shared.uTime.value;
   ctx.time = t;
 
-  if (dream?.isOpen) {
-    travel.impulse = travel.velocity = 0;
-    travel.flyTarget = null;
-  } else travel.update(dt);
+  if (!dream?.isOpen) travel.update(dt);
   const pending = models.at(travel.distance);
   if (pending.length) {
     // 游得比下载快时暂留最后一张完整画面，准备好再推进相机。

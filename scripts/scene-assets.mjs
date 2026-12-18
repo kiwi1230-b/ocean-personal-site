@@ -132,7 +132,7 @@ export function sceneAssetPlugin(verified = {}) {
       // 正式站在解析首段 HTML 时就取三维模块，省去等待入口脚本的一次往返。静态阅读不下载。
       if (!bundle || !html.includes('<!-- scene-modules -->')) return;
       const modules = Object.values(bundle)
-        .filter((chunk) => chunk.type === 'chunk' && (chunk.name === 'three' || chunk.facadeModuleId?.endsWith('/src/main.js')))
+        .filter((chunk) => chunk.type === 'chunk' && (chunk.name === 'three' || chunk.name === 'dream-book' || chunk.facadeModuleId?.endsWith('/src/main.js')))
         .map((chunk) => base + chunk.fileName);
       const connect = mirror ? `
         if (location.origin === '${SITE}') {
@@ -143,7 +143,8 @@ export function sceneAssetPlugin(verified = {}) {
           document.head.append(link);
         }` : '';
       return html.replace('<!-- scene-modules -->', () => `<script>
-      if (!new URLSearchParams(location.search).has('read')) {${connect}
+      const oceanParams = new URLSearchParams(location.search);
+      if (!oceanParams.has('read') && !oceanParams.has('story')) {${connect}
         for (const href of ${JSON.stringify(modules)}) {
           const link = document.createElement('link');
           link.rel = 'modulepreload';

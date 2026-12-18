@@ -6,7 +6,7 @@
 }
 #read-now:hover, #read-now:focus-visible { background: #063e5b; }
 .is-loading .hero { pointer-events: none; }
-#reader, .is-reading > :not(#reader), #reader [hidden] { display: none; }
+#reader, .is-reading > :not(#reader, .dream-reader), #reader [hidden] { display: none; }
 .is-reading #reader {
   display: block; position: fixed; inset: 0; overflow-y: auto;
   background: radial-gradient(ellipse at 18% 0, #10536a 0%, transparent 58%), linear-gradient(#062c42, #031929);

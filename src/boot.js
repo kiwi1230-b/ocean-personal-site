@@ -69,20 +69,34 @@ function read(failed) {
   window.addEventListener('hashchange', syncReader);
 }
 
-if (document.body.classList.contains('is-reading')) {
-  read(false);
-} else {
+async function start() {
+  const recovering = new URLSearchParams(location.search).has('story');
+  if (recovering) {
+    try {
+      const { resumeDream } = await import('./ui/dream-book.js');
+      await resumeDream();
+    } catch (error) {
+      console.warn('无法恢复试读，继续加载海景。', error);
+    }
+  }
+  if (document.body.classList.contains('is-reading')) return read(false);
   configureMirror(mirror, import.meta.env.BASE_URL, location.origin);
   skip.href = modeUrl(true);
   // 复用静态首页的同机位海景。画布准备好之前就能看到完整的浅滩。
   const picture = reader.querySelector('.reader-home picture').cloneNode(true);
   picture.querySelector('img').loading = 'eager';
   document.getElementById('loader').prepend(picture);
-  document.getElementById('app').addEventListener('webglcontextlost', restartInReader, { capture: true, once: true });
+  document.getElementById('app').addEventListener('webglcontextlost', (event) => {
+    // 正文是独立的 HTML。显卡中断时保留阅读，允许浏览器在后台恢复画布。
+    if (document.querySelector('.dream-reader[open]')) return event.preventDefault();
+    restartInReader();
+  }, { capture: true });
   // 保留原链接的纯 HTML 入口，但在三维模式下移除重复锚点，避免浏览器把键盘焦点交给隐藏正文。
   import('./main.js').then(() => reader.remove(), (error) => {
     console.warn('无法启动三维场景', error);
     read(true);
   });
-  primeShallows();
+  if (!recovering) primeShallows();
 }
+
+start();

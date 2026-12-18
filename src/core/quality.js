@@ -52,6 +52,7 @@ export function detectQuality() {
 
   const preset = { ...PRESETS[tier] };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lensEnabled = params.get('lens') !== '0';
   if (params.get('dof') === '0') preset.dof = false; // ?dof=0 关闭景深
   if (params.get('shadows') === '0') preset.shadows = 0; // ?shadows=0 关闭阴影
   // 环境遮蔽默认关闭：它在远处细碎的珊瑚枝上会算出成片黑点，而且几乎让帧率减半；?ao=1 可临时打开对比
@@ -64,7 +65,8 @@ export function detectQuality() {
     pixelRatio: pixelLimit(tier),
     mobile,
     reducedMotion,
-    lens: params.get('lens') === '0' ? 0 : lensStrength(mobile, reducedMotion),
+    lens: lensEnabled ? lensStrength(mobile, reducedMotion, params.get('ior')) : 0,
+    lensDust: lensEnabled && params.get('dust') !== '0',
     debug: params.has('debug'),
   };
 }

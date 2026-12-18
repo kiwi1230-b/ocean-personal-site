@@ -24,6 +24,54 @@ test('面镜中心无畸变，两侧拉伸连续、不反转，画面与触点�
   }
 });
 
+test('折射率从中心的 1 逐渐升到边缘设定值，折射方向与入射方向匹配', () => {
+  for (const [mobile, edge] of [[false, 1.12], [true, 1.08]]) {
+    const strength = lensStrength(mobile, false);
+    for (const t of [0.01, 0.1, 0.25, 0.5, 0.9, 1]) {
+      const { x } = sampleLens({ x: 0.34 + 0.66 * t, y: 0 }, strength);
+      const incident = Math.atan(0.5 * t);
+      const refracted = Math.atan(0.5 * (x - 0.34) / 0.66);
+      const index = Math.sqrt(1 + (edge * edge - 1) * t * t);
+      assert.ok(Math.abs(Math.sin(incident) / Math.sin(refracted) - index) < 1e-10);
+    }
+    assert.ok(lensStrength(mobile, true) < strength);
+  }
+});
+
+test('清晰区外的拉伸从零平滑起步，视野外的标签沿切线移出', () => {
+  const strength = lensStrength(false, false);
+  const sample = x => sampleLens({ x, y: 0.6 }, strength).x;
+  const project = x => projectLens({ x, y: 0.6 }, strength).x;
+  const dt = 1e-5;
+  const curvature = (sample(0.34 + dt) + sample(0.34 - dt) - 0.68) / (dt * dt);
+  assert.ok(Math.abs(curvature) < 1e-4);
+  let prev = 1;
+  for (let i = 35; i <= 100; i++) {
+    const x = i / 100;
+    const stretch = dt / (sample(x) - sample(x - dt));
+    assert.ok(stretch > prev && stretch < 1.7);
+    prev = stretch;
+  }
+  const edge = sample(1);
+  assert.ok(Math.abs(project(edge) - 1) < 1e-10);
+  assert.ok(Math.abs((project(edge + dt) - project(edge)) / dt - prev) < 1e-4);
+  assert.ok(project(2) > project(1) && project(1) > 1);
+});
+
+test('可以单独关闭折射，越界和无效的镜片参数不会让画面折返', () => {
+  assert.equal(lensStrength(false, false, '1'), 0);
+  assert.equal(lensStrength(false, false, '1.08'), lensStrength(true, false));
+  for (const bad of [null, '', '0', '-1', 'Infinity', 'abc']) {
+    assert.equal(lensStrength(false, false, bad), lensStrength(false, false));
+  }
+  const max = lensStrength(false, false, '1.2');
+  assert.equal(lensStrength(false, false, '20'), max);
+  for (const x of [-1, -0.75, -0.5, 0.5, 0.75, 1]) {
+    const p = projectLens(sampleLens({ x, y: -0.84 }, max), max);
+    assert.ok(Math.abs(p.x - x) < 1e-10 && Math.abs(p.y + 0.84) < 1e-10);
+  }
+});
+
 test('关掉镜片时原有站点投影不变', () => {
   const p = { x: 0.93, y: -0.84 };
   assert.deepEqual(projectLens({ ...p }, 0), p);

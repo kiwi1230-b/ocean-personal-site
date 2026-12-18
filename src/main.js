@@ -149,9 +149,9 @@ if (import.meta.env.DEV && params.has('dream')) {
 }
 modules.forEach((m) => scene.add(m.object));
 
-const dust = quality.lens && params.get('dust') !== '0' ? createLensDust(quality) : null;
+const dust = quality.lensDust ? createLensDust(quality) : null;
 const postfx = createPostFX(renderer, scene, camera, quality, dust);
-const directLens = !postfx && quality.lens ? createDirectLens(renderer, quality.lens, dust) : null;
+const directLens = !postfx && (quality.lens || dust) ? createDirectLens(renderer, quality.lens, dust) : null;
 const sceneTarget = postfx?.sceneTarget ?? null;
 const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx && quality.tier === 'low' ? applyDirectGrade : null);
 loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));

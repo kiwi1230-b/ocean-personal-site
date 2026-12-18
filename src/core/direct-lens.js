@@ -16,8 +16,8 @@ export function createDirectLens(renderer, strength, dust) {
       uniform sampler2D tScreen;
       ${LENS_GLSL}
       void main() {
+        if (lensOffset(vUv) == 0.0) discard;
         vec2 uv = lensUV(vUv);
-        if (uv.x == vUv.x) discard;
         vec4 c = texture2D(tScreen, uv);
         gl_FragColor = vec4(lensScatter(c.rgb, vUv), c.a);
       }`,

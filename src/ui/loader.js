@@ -13,13 +13,22 @@ export function modeUrl(read) {
   return url.href;
 }
 
-export function createLoader() {
+export function offerRetry(loader, message) {
+  loader.classList.add('has-error');
+  loader.querySelector('.loader-text').textContent = message;
+  const retry = loader.querySelector('#retry-scene');
+  const skip = loader.querySelector('#read-now');
+  retry.onclick = () => location.reload();
+  retry.hidden = skip.hidden = false;
+  skip.href = modeUrl(true);
+  skip.textContent = '静态浏览';
+}
+
+export function createLoader(depth = null) {
   const loader = document.getElementById('loader');
   const bar = loader.querySelector('.loader-bar span');
   const status = loader.querySelector('.loader-text');
-  const retry = loader.querySelector('#retry-scene');
   const skip = loader.querySelector('#read-now');
-  retry.addEventListener('click', () => location.reload());
   window.addEventListener('hashchange', () => { skip.href = modeUrl(true); });
   let ready = false, frames = 0;
   let removeTimer, skipTimer;
@@ -54,14 +63,15 @@ export function createLoader() {
     const total = tasks.length + (route ? 0 : 1);
     const report = () => {
       bar.style.transform = `scaleX(${done / total})`;
-      status.textContent = (route ? '正在载入前方海域' : '正在潜入') + `　${done} / ${total}`;
+      const start = depth ? '正在回到 ' + depth : '正在潜入';
+      status.textContent = (route ? '正在载入前方海域' : start) + `　${done} / ${total}`;
     };
     report();
     try {
       const downloads = tasks.map(async (task) => {
         await task;
         if (!failed) { done++; report(); }
-        if (!failed && !route && done === tasks.length) status.textContent = '正在准备光影';
+        if (!failed && !route && !depth && done === tasks.length) status.textContent = '正在准备光影';
       });
       await Promise.all([...downloads, compiling]);
       bar.style.transform = 'scaleX(1)';
@@ -72,10 +82,7 @@ export function createLoader() {
       failed = true;
       console.warn('海景资源未就绪', error);
       show();
-      loader.classList.add('has-error');
-      status.textContent = '海景加载中断，请重试';
-      retry.hidden = skip.hidden = false;
-      skip.href = modeUrl(true);
+      offerRetry(loader, '海景加载中断，请重试');
       return false;
     } finally {
       clearTimeout(notice);

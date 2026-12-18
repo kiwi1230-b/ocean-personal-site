@@ -1,5 +1,6 @@
 // 阅读版不加载 Three.js。即使图形模块无法下载或显卡无法建立上下文，正文仍在当前页面。
-import { modeUrl } from './ui/loader.js';
+import { modeUrl, offerRetry } from './ui/loader.js';
+import { resumeDistance } from './core/dive-position.js';
 import { bindArticle } from './ui/article.js';
 import { DISTANCE_KEY } from './ui/quality-menu.js';
 import { detectQuality } from './core/quality.js';
@@ -16,7 +17,7 @@ let articleEvents;
 function primeShallows() {
   const params = new URLSearchParams(location.search);
   if ((location.hash && location.hash !== '#/') || params.has('dream') || params.has('view')) return;
-  if (history.state?.[DISTANCE_KEY]) return;
+  if (history.state?.[DISTANCE_KEY] || resumeDistance()) return;
   try { if (Number(sessionStorage.getItem(DISTANCE_KEY)) > 0) return; } catch { /* 隐私模式 */ }
   const root = import.meta.env.BASE_URL;
   // 浅滩贴图所有画质相同，让网络先动起来，不必等电脑唤醒显卡。
@@ -73,6 +74,13 @@ function read(failed) {
   window.addEventListener('hashchange', syncReader);
 }
 
+// 中途被系统重载且无法再次启动时，留在重试界面，避免自动返回静态首页或反复重建显卡。
+function unavailable() {
+  if (!resumeDistance()) return read(true);
+  clearGraphicsStart();
+  offerRetry(document.getElementById('loader'), '海景暂时中断，已保留潜水位置');
+}
+
 async function start() {
   const recovering = new URLSearchParams(location.search).has('story');
   if (recovering) {
@@ -84,7 +92,7 @@ async function start() {
     }
   }
   if (document.body.classList.contains('is-reading')) return read(false);
-  if (!beginGraphics(recovering)) return read(true);
+  if (!beginGraphics(recovering)) return unavailable();
   configureMirror(mirror, import.meta.env.BASE_URL, location.origin, document.getElementById('ocean-shore')?.href);
   skip.href = modeUrl(true);
   // 复用静态首页的同机位海景。画布准备好之前就能看到完整的浅滩。
@@ -94,7 +102,7 @@ async function start() {
   // 保留原链接的纯 HTML 入口，但在三维模式下移除重复锚点，避免浏览器把键盘焦点交给隐藏正文。
   import('./main.js').then(() => reader.remove(), (error) => {
     console.warn('无法启动三维场景', error);
-    read(true);
+    unavailable();
   });
   if (!recovering) primeShallows();
 }

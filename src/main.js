@@ -6,6 +6,7 @@ import { detectQuality, createFpsGuard, pixelLimit, rendererOptions } from './co
 import { DetailView } from './core/distance-detail.js';
 import { patchSettings } from './core/material-patch.js';
 import { Travel, isSceneKey } from './core/travel.js';
+import { resumeDistance, trackDive } from './core/dive-position.js';
 import { Pointer } from './core/pointer.js';
 import { createCameraRig } from './core/camera-rig.js';
 import { createPostFX, applyDirectGrade } from './core/postfx.js';
@@ -33,7 +34,7 @@ import { book, bookmark } from './ui/dream-book.js';
 import { loadContent } from './content/loader.js';
 import { createRouter } from './ui/router.js';
 import { createPanel } from './ui/panel.js';
-import { createDepthGauge } from './ui/depth-gauge.js';
+import { createDepthGauge, depthLabel } from './ui/depth-gauge.js';
 import { createToc } from './ui/toc.js';
 import { createVeil } from './ui/veil.js';
 import { createSound } from './ui/sound.js';
@@ -107,7 +108,6 @@ const content = loadContent(
 );
 buildZoneLayout(content.allSections); // 先算出各区域位置（空站点也占一段场景），地形和生物都依赖它
 document.title = content.site.title || document.title;
-const loader = createLoader();
 const water = createWaterVolume(quality);
 const bubbles = createBubbles(quality);
 const stations = createStations(content.sections, document.getElementById('labels'), (section) => router.go(section));
@@ -161,7 +161,8 @@ const warmup = createModelWarmup(renderer, scene, camera, postfx?.sceneTarget ??
 
 // —— 输入 ——
 const travel = new Travel(window);
-const entryDistance = bookmark?.distance ?? dream?.view;
+const savedDistance = bookmark?.distance ?? resumeDistance();
+const entryDistance = savedDistance ?? dream?.view;
 if (entryDistance) travel.jumpTo(entryDistance);
 else if (fishSchools.vortex && ['knot', 'mobius', 'vortex'].includes(params.get('view'))) {
   travel.jumpTo(fishSchools.vortex.view);
@@ -275,6 +276,9 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => fpsGuard.pause());
 router.start(); // 打开带 #/xxx 的链接时直接定位到对应内容
 initialRoute = false;
+hero.update(travel, panel.isOpen);
+const saveDive = trackDive(travel, renderer.domElement);
+const loader = createLoader(savedDistance ? depthLabel(travel.progress) : null);
 
 // —— 主循环 ——
 let last = performance.now();
@@ -360,6 +364,7 @@ function frame(dt, now = performance.now()) {
   ctx.time = t;
 
   if (!dream?.isOpen) travel.update(dt);
+  saveDive(now);
   const pending = models.at(travel.distance);
   if (pending.length) {
     // 游得比下载快时暂留最后一张完整画面，准备好再推进相机。

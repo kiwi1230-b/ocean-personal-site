@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, ShaderMaterial, Vector3 } from 'three';
 import { lensStrength, projectLens, sampleLens } from '../../src/core/lens.js';
+import { createLensDust } from '../../src/core/lens-dust.js';
 
 test('面镜中心无畸变，两侧拉伸连续、不反转，画面与触点可互相还原', () => {
   for (const mobile of [true, false]) for (const calm of [true, false]) {
@@ -27,6 +28,61 @@ test('关掉镜片时原有站点投影不变', () => {
   const p = { x: 0.93, y: -0.84 };
   assert.deepEqual(projectLens({ ...p }, 0), p);
   assert.deepEqual(sampleLens({ ...p }, 0), p);
+});
+
+function dustFixture(tier, reducedMotion = false) {
+  const dust = createLensDust({ tier, reducedMotion });
+  const material = new ShaderMaterial();
+  dust.attach(material);
+  const { uDustMap, uDustScale, uDustSun } = material.uniforms;
+  return { dust, map: uDustMap.value, scale: uDustScale.value, sun: uDustSun.value };
+}
+
+test('浮尘固定在镜片上，切换横竖屏保持光斑比例，低画质减小纹理', () => {
+  const camera = new PerspectiveCamera();
+  const sunDir = new Vector3(0.25, 1, -0.35).normalize();
+  let bytes = 0;
+  for (const tier of ['low', 'medium', 'high']) {
+    const { dust, map, scale } = dustFixture(tier);
+    const data = map.image.data;
+    assert.ok(data.byteLength > bytes && data.byteLength <= 1024 * 1024);
+    bytes = data.byteLength;
+    assert.ok(data.some(v => v > 100));
+    const copy = data.slice();
+    for (const aspect of [16 / 9, 1, 390 / 844, 21 / 9]) {
+      camera.aspect = aspect;
+      camera.position.z -= 20;
+      camera.rotateX(0.1);
+      camera.updateMatrixWorld();
+      dust.update(camera, sunDir, 1);
+      assert.equal(Math.max(scale.x, scale.y), 1);
+      assert.ok(Math.abs(scale.x / scale.y - aspect) < 1e-8);
+    }
+    assert.deepEqual(data, copy);
+    assert.deepEqual(dustFixture(tier).map.image.data, copy);
+  }
+});
+
+test('镜头微光迎光增强、背光减弱，深海熄灭，减少动态效果时更淡', () => {
+  const camera = new PerspectiveCamera();
+  const sunDir = new Vector3(0, 0, -1);
+  const { dust, sun } = dustFixture('low');
+  const calm = dustFixture('low', true);
+  dust.update(camera, sunDir, 1);
+  const front = sun.z;
+  assert.ok(front > 0 && front < 1);
+  calm.dust.update(camera, sunDir, 1);
+  assert.ok(calm.sun.z > 0 && calm.sun.z < front);
+  camera.rotateY(Math.PI);
+  camera.updateMatrixWorld();
+  dust.update(camera, sunDir, 1);
+  const back = sun.z;
+  assert.ok(back < front);
+  dust.update(camera, sunDir, 0.6);
+  assert.ok(sun.z > 0 && sun.z < back);
+  dust.update(camera, sunDir, 0.1);
+  assert.equal(sun.z, 0);
+  assert.deepEqual(sunDir.toArray(), [0, 0, -1]);
 });
 
 test('打开简历、切回普通面板或旋转设备时，焦点保持在可见海景中部', async (t) => {

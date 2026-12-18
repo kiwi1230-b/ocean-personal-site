@@ -9,6 +9,7 @@ import { Pointer } from './core/pointer.js';
 import { createCameraRig } from './core/camera-rig.js';
 import { createPostFX, applyDirectGrade } from './core/postfx.js';
 import { createDirectLens } from './core/direct-lens.js';
+import { createLensDust } from './core/lens-dust.js';
 import { createWaterVolume } from './scene/surface.js';
 import { createSeabed } from './scene/seabed.js';
 import { createReef } from './scene/reef.js';
@@ -148,8 +149,9 @@ if (import.meta.env.DEV && params.has('dream')) {
 }
 modules.forEach((m) => scene.add(m.object));
 
-const postfx = createPostFX(renderer, scene, camera, quality);
-const directLens = !postfx && quality.lens ? createDirectLens(renderer, quality.lens) : null;
+const dust = quality.lens && params.get('dust') !== '0' ? createLensDust(quality) : null;
+const postfx = createPostFX(renderer, scene, camera, quality, dust);
+const directLens = !postfx && quality.lens ? createDirectLens(renderer, quality.lens, dust) : null;
 const sceneTarget = postfx?.sceneTarget ?? null;
 const warmup = createModelWarmup(renderer, scene, camera, sceneTarget, !postfx && quality.tier === 'low' ? applyDirectGrade : null);
 loader.waitFor(compileForScene(renderer, scene, camera, scene, sceneTarget));
@@ -308,6 +310,7 @@ function frame(dt, now = performance.now()) {
   pointer.update(dt, camera);
   rig.update(dt, t);
   camera.updateMatrixWorld();
+  dust?.update(camera, water.sunDir, shared.uLight.value);
 
   // 太阳与阴影相机对准镜头前方 20 个单位处
   sunTarget.set(camera.position.x, camera.position.y - 6, camera.position.z - 20);

@@ -37,4 +37,24 @@ export const LENS_GLSL = /* glsl */ `
     float t = max(0.0, abs(p.x) - ${CENTER}) / ${WIDTH.toFixed(5)};
     float pull = uLens * t * t;
     return uv - 0.5 * pull * vec2(sign(p.x), ${VERTICAL} * p.y);
+  }
+  #ifdef LENS_DUST
+    uniform sampler2D uDustMap;
+    uniform vec2 uDustScale;
+    uniform vec3 uDustSun; // 镜头空间的太阳方向 xy，散光强度 z
+  #endif
+  vec3 lensScatter(vec3 c, vec2 uv) {
+    #ifdef LENS_DUST
+      float side = smoothstep(${CENTER}, 0.57, abs(uv.x * 2.0 - 1.0));
+      if (side > 0.0 && uDustSun.z > 0.0) {
+        float dust = texture2D(uDustMap, (uv - 0.5) * uDustScale + 0.5).r;
+        // 迎光侧的浮尘泛起柔光，暗处和镜片中央仍保留原来的颜色与清晰度。
+        vec2 delta = uv - 0.5 - uDustSun.xy * vec2(0.86, 0.43);
+        float beam = 1.0 - 0.77 * smoothstep(0.0, 0.9, length(delta));
+        float lit = smoothstep(0.12, 0.66, dot(c, vec3(0.21, 0.72, 0.07)));
+        float veil = dust * side * uDustSun.z * beam * lit;
+        c += (vec3(0.91, 0.98, 1.0) - 0.88 * c) * veil;
+      }
+    #endif
+    return c;
   }`;

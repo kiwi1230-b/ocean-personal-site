@@ -164,7 +164,7 @@ const GradeShader = {
         float n = fract(sin(dot(floor(gl_FragCoord.xy / uGrainSize) + uSeed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
         c += n * uGrain * (1.0 - 0.5 * lum);
       #endif
-      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+      gl_FragColor = vec4(clamp(lensScatter(c, vUv), 0.0, 1.0), 1.0);
     }`,
 };
 
@@ -229,7 +229,7 @@ export function applyDirectGrade(object) {
   });
 }
 
-export function createPostFX(renderer, scene, camera, quality) {
+export function createPostFX(renderer, scene, camera, quality, dust) {
   if (!quality.dof && !quality.ao && !quality.bloom) {
     if (quality.tier === 'low') {
       scene.onBeforeRender = () => renderer.getDrawingBufferSize(directSize.value);
@@ -265,6 +265,7 @@ export function createPostFX(renderer, scene, camera, quality) {
   const sanitize = new ShaderPass(SanitizeShader);
   const bloom = quality.bloom ? new UnrealBloomPass(size, BLOOM.strength, BLOOM.radius, BLOOM.threshold) : null;
   const grade = new ShaderPass(GradeShader);
+  dust?.attach(grade.material);
   if (!output) grade.material.defines.COMBINE_OUTPUT = '';
   grade.renderToScreen = true;
   grade.uniforms.uLens.value = quality.lens;

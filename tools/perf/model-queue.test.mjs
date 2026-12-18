@@ -43,6 +43,26 @@ test('直接跳到项目或往回游时，进入画面前必须等船舵和沉�
   assert.equal(calls.filter((s) => s === 'sign').length, 1);
 });
 
+test('预取先给船舵和沉船让路，直接跳远仍能立刻开始下载目标模型', async () => {
+  const calls = [];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const queue = createModelQueue(slots, zones, sections, async (id) => {
+    calls.push(id);
+    if (id === 'shipwreck') await gate;
+  });
+  await settle(queue.at(0));
+  queue.stream();
+  await new Promise(setImmediate);
+  assert.ok(calls.includes('sign') && calls.includes('shipwreck'));
+  assert.ok(!calls.includes('branchA') && !calls.includes('turtle'));
+  await settle(queue.at(212));
+  assert.ok(calls.includes('turtle'));
+  release();
+  await queue.done;
+  assert.equal(calls.length, slots.length);
+});
+
 test('远处模型失败不影响浅滩，到达对应区域时会报告失败', async () => {
   const queue = createModelQueue(slots, zones, sections, async (slot) => {
     if (slot === 'turtle') throw new Error('失败');

@@ -25,7 +25,7 @@ function ranges(zones, sections) {
 export function createModelQueue(slots, zones, sections, download) {
   const spans = ranges(zones, sections);
   const jobs = slots.map((slot) => {
-    const job = { slot, ranges: spans.get(slot) || [], needed: false };
+    const job = { slot, ranges: spans.get(slot) || [], priority: Infinity };
     job.ready = new Promise((resolve, reject) => {
       job.resolve = () => { job.complete = true; resolve(); };
       job.reject = reject;
@@ -33,16 +33,21 @@ export function createModelQueue(slots, zones, sections, download) {
     return job;
   });
   const pending = jobs.slice();
-  let active = 0, streaming = false;
+  const active = new Set();
+  let streaming = false;
   const done = Promise.allSettled(jobs.map((job) => job.ready));
 
   function pump() {
-    // 跳转后优先完成眼前的文件，避免最后一艘沉船和后两个海域抢带宽。
+    // 游览时先取下一片海域。沉船尚在下载时，远处的重型珊瑚不抢带宽。
+    // 跳转后重新排队，眼前尚缺的模型可以直接用空闲连接，不等之前的海域。
     const required = waiting.some((job) => !job.complete);
-    while (active < PARALLEL && pending.length && (pending[0].needed || (streaming && !required))) {
+    let nearest = pending[0]?.priority ?? Infinity;
+    for (const job of active) nearest = Math.min(nearest, job.priority);
+    const limit = streaming && !required ? nearest + AHEAD : 0;
+    while (active.size < PARALLEL && pending.length && pending[0].priority <= limit) {
       const job = pending.shift();
-      active++;
-      download(job.slot).then(job.resolve, job.reject).finally(() => { active--; pump(); });
+      active.add(job);
+      download(job.slot).then(job.resolve, job.reject).finally(() => { active.delete(job); pump(); });
     }
   }
 
@@ -68,8 +73,7 @@ export function createModelQueue(slots, zones, sections, download) {
         const delta = distance < start ? start - distance : distance >= end ? distance - end + 1 : 0;
         job.priority = Math.min(job.priority, delta);
       }
-      job.needed = job.priority === 0;
-      if (job.needed) waiting.push(job);
+      if (job.priority === 0) waiting.push(job);
     }
     pending.sort((a, b) => a.priority - b.priority);
     pump();

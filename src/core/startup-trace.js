@@ -3,6 +3,7 @@ import { EFFECTS, HISTORY_MS } from './graphics-safety.js';
 
 export const BUILD = typeof __OCEAN_BUILD__ === 'string' ? __OCEAN_BUILD__ : '本地开发';
 const KEY = 'ocean-startup';
+const OPEN = ['starting', 'hidden']; // 尚未得出结论的启动
 const STABLE_MS = 10000;
 const LOG_LIMIT = 3;
 const LOG_LENGTH = 240;
@@ -43,6 +44,7 @@ export function createTrace(trial, session = {}) {
   let renderer, size, lastCount = 0, swimming, stable = false;
   let frames = 0, written = false;
   const elapsed = () => Date.now() - data.start;
+  const visible = () => globalThis.document?.visibilityState !== 'hidden';
   function save() {
     if (concurrent) return;
     try {
@@ -54,12 +56,14 @@ export function createTrace(trial, session = {}) {
   }
   function profile(q) {
     const effects = { msaa: q.msaa !== false, shadows: q.shadows, dof: q.dof, bloom: q.bloom };
-    Object.assign(data, { tier: q.tier, level: q.level, off: q.off, effects });
+    Object.assign(data, { tier: q.tier, level: q.level, off: q.off, effects, mobile: !!q.mobile });
   }
   // 动态模块仍在下载时，正式画布也可能已被浏览器回收。同一个监听函数不会重复注册。
   function lost() {
     data.losses++;
     data.lostAt = elapsed();
+    // 访客正看着时启动途中画布中断，即使随后关掉页面也算这次失败。后台被系统回收画布不算。
+    if (plan && !stable && visible()) data.failed = true;
     swimming = null;
     lastCount = 0;
     save();
@@ -67,19 +71,29 @@ export function createTrace(trial, session = {}) {
   function watch(canvas) { canvas.addEventListener('webglcontextlost', lost); }
   if (session.initial) profile(session.initial);
   function finish() {
-    if (data.status !== 'starting') return;
-    data.status = 'ok';
-    data.misses = 0;
-    if (stable && data.source === 'manual' && data.level <= data.policy?.level) data.policy = null;
+    if (!OPEN.includes(data.status)) return;
+    data.status = data.failed ? 'failed' : 'ok';
+    if (!data.failed) {
+      data.misses = 0;
+      if (stable && data.source === 'manual' && data.level <= data.policy?.level) data.policy = null;
+    }
     save();
     release?.();
   }
-  if (plan) window.addEventListener('pagehide', finish, { once: true });
+  if (plan) {
+    window.addEventListener('pagehide', finish, { once: true });
+    // 启动途中切到后台，系统或微信可能直接回收页面而不发 pagehide。这种结束不能算作显卡出事。
+    globalThis.document?.addEventListener?.('visibilitychange', () => {
+      if (!OPEN.includes(data.status)) return;
+      data.status = visible() ? 'starting' : 'hidden';
+      save();
+    });
+  }
   function mark(step) {
     if (data.steps.some(([name]) => name === step)) return;
     data.steps.push([step, elapsed()]);
     if (size) Object.assign(data, size());
-    if (stable && data.status === 'starting') finish();
+    if (stable && OPEN.includes(data.status)) finish();
     else save();
   }
   // 只包住首次真正分配或绘制。调用返回后立刻撤销归因，后面的普通中断按整档处理。

@@ -5,7 +5,9 @@ import { EFFECTS, safetyPlan, safeProfile } from '../core/graphics-safety.js';
 
 const UNKNOWN = '未提供';
 const LEVEL_NAMES = ['完整高清', '高清（关景深、泛光）', '中档', '流畅', '静态版'];
-const STATUS = { starting: '启动中，尚未确认稳定', ok: '正常', static: '静态保护' };
+const STATUS = {
+  starting: '启动中，尚未确认稳定', hidden: '启动途中切到后台', failed: '启动途中画布中断', ok: '正常', static: '静态保护',
+};
 const SOURCE = { manual: '手动', url: '链接指定', auto: '自动', retry: '重新尝试' };
 export const TESTS = {
   low: ['流畅', 'quality=low'],

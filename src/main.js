@@ -75,7 +75,7 @@ await nextStartupFrame();
 await nextStartupFrame();
 const gl = drawingOptions.canvas.getContext('webgl2');
 if (!gl || gl.isContextLost()) throw new Error('画布在启动时中断');
-let startupFence = !frozen && !quality.mobile ? createStartupFence(gl) : null;
+let startupFence = !frozen && !quality.mobile ? createStartupFence(gl, () => startup.mark('显卡确认超时')) : null;
 if (startupFence) {
   // 等驱动确认第一批命令后再查询扩展。若浏览器已经丢失上下文，停止创建渲染器。
   startupFence.submit();

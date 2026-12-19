@@ -111,6 +111,37 @@ test('首次绘制只零等待查询，完成后删除同步对象，中断后�
   assert.equal(removed, 1);
 });
 
+test('驱动一直不报告完成时单次最多等 1.5 秒，连续两次超时后本次启动不再等待', () => {
+  let now = 0, fences = 0, timeouts = 0, signalled = false;
+  const gl = {
+    TIMEOUT_EXPIRED: 1, SYNC_GPU_COMMANDS_COMPLETE: 2,
+    isContextLost: () => false, flush() {},
+    fenceSync() { fences++; return {}; },
+    clientWaitSync: () => signalled ? 3 : 1,
+    deleteSync() {},
+  };
+  const fence = createStartupFence(gl, () => timeouts++, () => now);
+  fence.submit();
+  now = 1499;
+  assert.equal(fence.pending(), true);
+  now = 1500;
+  assert.equal(fence.pending(), false);
+  assert.equal(timeouts, 1);
+  fence.submit();
+  signalled = true;
+  assert.equal(fence.pending(), false);
+  signalled = false;
+  for (let i = 0; i < 2; i++) {
+    fence.submit();
+    now += 1500;
+    assert.equal(fence.pending(), false);
+  }
+  assert.equal(timeouts, 3);
+  fence.submit();
+  assert.equal(fence.pending(), false);
+  assert.equal(fences, 4);
+});
+
 test('离屏调色经过阴影模块时不提前记录启用，真实绘制时才登记', () => {
   const trace = createTrace(null, { concurrent: true });
   const shadow = { needsUpdate: false, render() { return trace.data.active; } };

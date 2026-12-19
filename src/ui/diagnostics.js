@@ -77,12 +77,13 @@ export function showDiagnostics(start) {
 
   const gpu = probeGraphics();
   const auto = automaticTier(gpu);
+  // 来测的多半是出过问题的设备。默认从最轻的流畅开始，由访客自己往上加。
   for (const [id, [label]] of Object.entries(TESTS)) {
-    const option = el('option', '', label + (id === auto ? ' · 推荐' : ''));
+    const option = el('option', '', label + (id === auto ? '（本机自动档）' : ''));
     option.value = id;
     list.append(option);
   }
-  list.value = auto;
+  list.value = Object.keys(TESTS)[0];
   if (!gpu.webgl2) {
     list.disabled = action.disabled = true;
     hint.textContent = '未检测到 WebGL2，可直接复制诊断。';
